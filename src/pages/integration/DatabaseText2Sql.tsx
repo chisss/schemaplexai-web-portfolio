@@ -1,11 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  ApartmentOutlined,
-  CheckCircleOutlined,
-  DatabaseOutlined,
-  ExclamationCircleOutlined,
-  SearchOutlined,
-  StopOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons';
 import {
@@ -13,167 +7,86 @@ import {
   Button,
   Card,
   Col,
+  Divider,
   Empty,
   Input,
   List,
   Row,
-  Select,
   Space,
   Statistic,
   Table,
   Tag,
+  Timeline,
   Typography,
 } from 'antd';
 import PageContainer from '@/components/PageContainer/PageContainer';
-import { useDatabaseSources } from '@/api/database';
+import OntologyDatasetAccess from '@/pages/semantic/components/OntologyDatasetAccess';
+import QueryResultValidation from '@/pages/semantic/components/QueryResultValidation';
+import { useAuthStore } from '@/store/useAuthStore';
+import { useTranslation } from 'react-i18next';
 import {
   useExecuteSemanticQuery,
+  useGrantedSemanticDatasets,
   useExplainSemanticQuery,
-  useInterpretSemanticQuery,
-  usePrepareSemanticQueryPlan,
-  useSemanticModels,
-  useSemanticVersions,
+  streamSemanticQueryPlans,
 } from '@/api/semantic';
-import { resolveDatabaseTypeMeta } from '@/pages/integration/database/databaseMeta';
 import type {
-  SemanticQueryDimension,
-  SemanticQueryFilter,
-  SemanticQueryInterpretation,
-  SemanticQueryMetric,
   SemanticQueryExecutionResult,
   SemanticQueryExplain,
   SemanticQueryPlan,
 } from '@/types/semantic';
 
-const { Text, Paragraph, Title } = Typography;
+const { Text, Paragraph } = Typography;
 
-const statusMeta = {
-  READY: { color: 'success', icon: <CheckCircleOutlined />, label: '已识别' },
-  CLARIFICATION: { color: 'warning', icon: <ExclamationCircleOutlined />, label: '需要澄清' },
-  REJECTED: { color: 'error', icon: <StopOutlined />, label: '无法处理' },
-} as const;
+type QueryAction = 'explain' | 'execute';
 
-function physicalReference(item: { physicalObject: string; physicalField: string }) {
-  return [item.physicalObject, item.physicalField].filter(Boolean).join('.');
+interface QueryEntry {
+  id: string;
+  question: string;
+  context?: string;
+  steps: string[];
+  plan?: SemanticQueryPlan;
+  explain?: SemanticQueryExplain;
+  execution?: SemanticQueryExecutionResult;
+  pending?: QueryAction;
+  error?: string;
 }
 
-function IntentItem({
-  item,
-  type,
-}: {
-  item: SemanticQueryMetric | SemanticQueryDimension | SemanticQueryFilter;
-  type: 'metric' | 'dimension' | 'filter';
-}) {
-  const detail = type === 'metric'
-    ? `${(item as SemanticQueryMetric).aggregation} · ${physicalReference(item)}`
-    : type === 'dimension'
-      ? `${(item as SemanticQueryDimension).timeGrain || '明细'} · ${physicalReference(item)}`
-      : `${(item as SemanticQueryFilter).operator} ${(item as SemanticQueryFilter).value} · ${physicalReference(item)}`;
-  return (
-    <List.Item>
-      <List.Item.Meta
-        title={<Text strong>{item.alias}</Text>}
-        description={(
-          <>
-            <Tag color="blue">{type === 'metric' ? '指标' : type === 'dimension' ? '维度' : '过滤器'}</Tag>
-            {detail}
-          </>
-        )}
-      />
-    </List.Item>
-  );
-}
+const queryLimits = { maxRows: 5000, timeoutSeconds: 30 };
 
-function InterpretationPanel({
-  interpretation,
-  onClarification,
-}: {
-  interpretation?: SemanticQueryInterpretation;
-  onClarification: (option: string) => void;
-}) {
-  if (!interpretation) {
-    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="输入自然语言问题并点击解释问题" />;
+function MonthlyComparison({ entries }: { entries: QueryEntry[] }) {
+  if (entries.length < 2) return null;
+  const series: Array<Map<string, unknown>> = [];
+  for (const { plan, execution } of entries) {
+    const columns = execution?.columns ?? [];
+    const metric = columns.find((column) => column.role === 'metric');
+    const dimension = columns.find((column) => column.role === 'dimension');
+    if (!execution || execution.truncated || execution.validation?.technicalStatus !== 'PASSED'
+        || columns.length !== 2 || !metric || !dimension || plan?.databaseType !== 'mysql'
+        || plan.intent?.dimensions[0]?.timeGrain !== 'month') return null;
+    const values = new Map<string, unknown>();
+    for (const row of execution.rows) {
+      const month = String(row[dimension.alias]);
+      if (!/^\d{4}-(0[1-9]|1[0-2])(-01)?$/.test(month) || values.has(month.slice(0, 7))) return null;
+      values.set(month.slice(0, 7), row[metric.alias]);
+    }
+    series.push(values);
   }
-
-  const meta = statusMeta[interpretation.status];
-  const intent = interpretation.intent;
+  const months = [...new Set(series.flatMap((values) => [...values.keys()]))].sort();
   return (
-    <Space direction="vertical" size={16} style={{ width: '100%' }}>
-      <Alert
-        type={meta.color}
-        showIcon
-        icon={meta.icon}
-        message={<Space><span>{meta.label}</span><Tag>{interpretation.status}</Tag></Space>}
-        description={interpretation.reasons.length ? interpretation.reasons.join('；') : '语义引擎已完成问题解析。'}
-      />
-
-      {interpretation.status === 'CLARIFICATION' && (
-        <Space direction="vertical" size={12} style={{ width: '100%' }}>
-          {interpretation.clarifications.map((clarification) => (
-            <Card key={clarification.code} size="small" title={clarification.question}>
-              <Space wrap>
-                {clarification.options.map((option) => (
-                  <Button key={option} size="small" onClick={() => onClarification(option)}>
-                    {option}
-                  </Button>
-                ))}
-              </Space>
-            </Card>
-          ))}
-        </Space>
-      )}
-
-      {interpretation.status === 'READY' && intent && (
-        <>
-          <Row gutter={[12, 12]}>
-            <Col xs={12} md={6}><Statistic title="指标" value={intent.metrics.length} /></Col>
-            <Col xs={12} md={6}><Statistic title="维度" value={intent.dimensions.length} /></Col>
-            <Col xs={12} md={6}><Statistic title="过滤器" value={intent.filters.length} /></Col>
-            <Col xs={12} md={6}><Statistic title="返回上限" value={intent.limit} /></Col>
-          </Row>
-          <Card size="small" title="语义意图">
-            <List
-              size="small"
-              dataSource={[
-                ...intent.metrics.map((item) => ({ item, type: 'metric' as const })),
-                ...intent.dimensions.map((item) => ({ item, type: 'dimension' as const })),
-                ...intent.filters.map((item) => ({ item, type: 'filter' as const })),
-              ]}
-              renderItem={({ item, type }) => <IntentItem item={item} type={type} />}
-            />
-            {intent.timeRange && (
-              <Alert
-                type="info"
-                showIcon
-                message="时间范围"
-                description={[
-                  intent.timeRange.relativeDays ? `最近 ${intent.timeRange.relativeDays} 天` : '',
-                  intent.timeRange.from && intent.timeRange.to
-                    ? `${intent.timeRange.from} 至 ${intent.timeRange.to}`
-                    : '',
-                ].filter(Boolean).join('，') || '已识别时间字段'}
-              />
-            )}
-          </Card>
-          <Card size="small" title="物理血缘">
-            <Space direction="vertical" size={6} style={{ width: '100%' }}>
-              {[...intent.metrics, ...intent.dimensions, ...intent.filters].map((item) => (
-                <div key={`${item.iri}-${item.physicalObject}-${item.physicalField}`}>
-                  <Text type="secondary">{item.alias}</Text>
-                  <Text code style={{ marginLeft: 8 }}>{physicalReference(item)}</Text>
-                </div>
-              ))}
-            </Space>
-          </Card>
-          <Alert
-            type="info"
-            showIcon
-            message={`建议输出：${intent.output.view}`}
-            description={`${intent.output.reason} 计划编译、EXPLAIN 和执行将在后续治理入口中完成。`}
-          />
-        </>
-      )}
-    </Space>
+    <section aria-label="按月对照">
+      <Typography.Title level={5}>按月对照</Typography.Title>
+      <Table size="small" rowKey="month" scroll={{ x: true }} pagination={{ pageSize: 10 }}
+        dataSource={months.map((month) => ({ month }))}
+        columns={[
+          { title: '月份', dataIndex: 'month' },
+          ...entries.map((entry, index) => ({
+            key: entry.id,
+            title: entry.question,
+            render: (_: unknown, row: { month: string }) => String(series[index].get(row.month) ?? '—'),
+          })),
+        ]} />
+    </section>
   );
 }
 
@@ -181,33 +94,61 @@ function QueryPlanPanel({
   plan,
   explain,
   execution,
+  canQuery,
+  datasetLabel,
+  routeLabel,
   explainLoading,
   executeLoading,
+  clarificationDisabled,
   onExplain,
   onExecute,
+  onClarification,
 }: {
   plan?: SemanticQueryPlan;
   explain?: SemanticQueryExplain;
   execution?: SemanticQueryExecutionResult;
+  canQuery: boolean;
+  datasetLabel?: string;
+  routeLabel?: string;
   explainLoading: boolean;
   executeLoading: boolean;
+  clarificationDisabled: boolean;
   onExplain: () => void;
   onExecute: () => void;
+  onClarification: (option: string) => void;
 }) {
   if (!plan) return null;
   if (plan.status !== 'READY') {
     return (
-      <Alert
-        type={plan.status === 'CLARIFICATION' ? 'warning' : 'error'}
-        showIcon
-        message={plan.status === 'CLARIFICATION' ? '计划生成仍需澄清' : '无法生成计划'}
-        description={plan.reasons.join('；') || '请调整问题后重试。'}
-      />
+      <Space orientation="vertical">
+        <Alert
+          type={plan.status === 'CLARIFICATION' ? 'warning' : 'error'}
+          showIcon
+          title={plan.status === 'CLARIFICATION' ? '计划生成仍需澄清' : '无法生成计划'}
+          description={plan.reasons.join('；') || '请调整问题后重试。'}
+        />
+        {plan.clarifications.map((item) => (
+          <div key={item.code}>
+            {!plan.reasons.includes(item.question) && <Paragraph>{item.question}</Paragraph>}
+            <Space wrap>{item.options.map((option) => (
+              <Button key={option} disabled={clarificationDisabled} onClick={() => onClarification(option)}>{option}</Button>
+            ))}</Space>
+          </div>
+        ))}
+      </Space>
     );
   }
 
+  const intent = plan.intent;
+  function columnTitle(column: SemanticQueryPlan['columns'][number]) {
+    const match = /^(metric|dimension)_(\d+)$/.exec(column.alias);
+    const items = match?.[1] === 'metric' ? intent?.metrics : intent?.dimensions;
+    const item = match ? items?.[Number(match[2]) - 1] : undefined;
+    return item && item.iri === column.semanticIri ? item.alias : column.alias;
+  }
+
   const resultColumns = (execution?.columns ?? []).map((column) => ({
-    title: column.alias,
+    title: columnTitle(column),
     dataIndex: column.alias,
     key: column.alias,
     ellipsis: true,
@@ -219,8 +160,10 @@ function QueryPlanPanel({
       <Alert
         type="success"
         showIcon
-        message={<Space><span>计划已生成</span><Tag color="green">{plan.language}</Tag></Space>}
-        description={plan.planHash ? `计划 hash：${plan.planHash}` : '计划 hash 不可用'}
+        message={<Space wrap><span>计划已生成</span>{routeLabel && <Tag color="blue">{routeLabel}</Tag>}
+          {datasetLabel && <Tag>{datasetLabel}</Tag>}
+          <Tag color="green">{plan.language}</Tag></Space>}
+        description={plan.routeReason}
       />
       {plan.statement && (
         <Card size="small" title="只读计划预览">
@@ -229,15 +172,29 @@ function QueryPlanPanel({
           </pre>
         </Card>
       )}
-      <Card size="small" title="计划列与物理血缘">
+      {intent && (
+        <section aria-label="统计口径">
+          <Space orientation="vertical">
+            <Text strong>统计口径</Text>
+            <Space wrap>
+            {intent.metrics.map((item) => <Tag key={`${item.iri}-${item.aggregation}`}>{item.alias} · {item.aggregation}</Tag>)}
+            {intent.dimensions.map((item) => <Tag key={`${item.iri}-${item.timeGrain}`}>按 {item.alias}{item.timeGrain ? ` · ${item.timeGrain}` : ''}</Tag>)}
+            {intent.filters.map((item, index) => <Tag key={`${item.iri}-${index}`}>{item.alias} {item.operator} {item.value}</Tag>)}
+            {intent.timeRange?.from && intent.timeRange?.to && <Tag>{intent.timeRange.from} 至 {intent.timeRange.to}</Tag>}
+            {intent.timeRange?.relativeDays != null && <Tag>最近 {intent.timeRange.relativeDays} 天</Tag>}
+            </Space>
+          </Space>
+        </section>
+      )}
+      <Card size="small" title={plan.lineage.length ? '计划列与物理血缘' : '返回字段'}>
         <List
           size="small"
           dataSource={plan.columns}
           renderItem={(column) => (
             <List.Item>
               <List.Item.Meta
-                title={<Text strong>{column.alias}</Text>}
-                description={<><Tag>{column.role}</Tag><Text code>{column.expression}</Text></>}
+                title={<Text strong>{columnTitle(column)}</Text>}
+                description={<><Tag>{column.role}</Tag>{column.expression && <Text code>{column.expression}</Text>}</>}
               />
             </List.Item>
           )}
@@ -252,19 +209,20 @@ function QueryPlanPanel({
       </Card>
       {plan.warnings.length > 0 && <Alert type="warning" showIcon message={plan.warnings.join('；')} />}
       <Space wrap>
-        <Button loading={explainLoading} onClick={onExplain}>查看 EXPLAIN</Button>
-        <Button type="primary" loading={executeLoading} onClick={onExecute}>确认并执行</Button>
+        <Button disabled={!canQuery || !plan.planHash || executeLoading} loading={explainLoading} onClick={onExplain}>查看 EXPLAIN</Button>
+        <Button type="primary" disabled={!canQuery || !plan.planHash || explainLoading} loading={executeLoading} onClick={onExecute}>确认并执行</Button>
       </Space>
       {explain && (
         <Alert
           type="info"
           showIcon
           message="EXPLAIN 已完成"
-          description={explain.warnings.length ? explain.warnings.join('；') : '资源检查通过，可以执行该计划。'}
+          description={explain.warnings.length ? explain.warnings.join('；') : '源端已完成计划检查。'}
         />
       )}
       {execution && (
         <Space direction="vertical" size={12} style={{ width: '100%' }}>
+          <QueryResultValidation evidence={execution.validation} auditId={execution.auditId} />
           <Row gutter={[12, 12]}>
             <Col xs={12} md={8}><Statistic title="返回行数" value={execution.rowCount} /></Col>
             <Col xs={12} md={8}><Statistic title="执行耗时" value={execution.elapsedMs} suffix="ms" /></Col>
@@ -285,251 +243,228 @@ function QueryPlanPanel({
   );
 }
 
+function ClarificationForm({ disabled, onSubmit }: { disabled: boolean; onSubmit: (value: string) => void }) {
+  const [value, setValue] = useState('');
+  return (
+    <Space.Compact style={{ width: '100%' }}>
+      <Input
+        aria-label="补充统计口径"
+        placeholder="补充业务范围、时间或统计口径"
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        maxLength={1000}
+        disabled={disabled}
+        onPressEnter={() => { if (!disabled && value.trim()) onSubmit(value); }}
+      />
+      <Button disabled={disabled || !value.trim()} onClick={() => onSubmit(value)}>更新计划</Button>
+    </Space.Compact>
+  );
+}
+
 export default function DatabaseText2Sql() {
-  const { data: sourcePage } = useDatabaseSources({ page: 1, size: 200 });
-  const { data: modelPage } = useSemanticModels({ page: 1, size: 100, status: 'active' });
-  const interpretMutation = useInterpretSemanticQuery();
-  const planMutation = usePrepareSemanticQueryPlan();
+  const { t } = useTranslation(undefined, { keyPrefix: 'semantic.queryProfile' });
+  const canInterpret = useAuthStore((auth) => auth.hasPermission('semantic:query:interpret'));
+  const canExecute = useAuthStore((auth) => auth.hasPermission('semantic:query:execute'));
+  const canViewSources = useAuthStore((auth) => auth.hasPermission('database:source:view'));
+  const canManageSources = useAuthStore((auth) => auth.hasPermission('database:source:manage'));
+  const datasets = useGrantedSemanticDatasets(canInterpret);
   const explainMutation = useExplainSemanticQuery();
   const executeMutation = useExecuteSemanticQuery();
-  const [selectedSourceId, setSelectedSourceId] = useState<string>();
-  const [selectedModelId, setSelectedModelId] = useState<string>();
-  const [selectedVersionId, setSelectedVersionId] = useState<string>();
   const [question, setQuestion] = useState('');
-  const [context, setContext] = useState('');
-  const [interpretation, setInterpretation] = useState<SemanticQueryInterpretation>();
-  const [plan, setPlan] = useState<SemanticQueryPlan>();
-  const [explain, setExplain] = useState<SemanticQueryExplain>();
-  const [execution, setExecution] = useState<SemanticQueryExecutionResult>();
-  const sources = sourcePage?.records ?? [];
-  const models = modelPage?.records ?? [];
-  const effectiveSourceId = selectedSourceId ?? (sources.length === 1 ? sources[0].id : undefined);
-  const effectiveModelId = selectedModelId ?? models[0]?.id;
-  const { data: versions = [] } = useSemanticVersions(effectiveModelId);
-  const publishedVersions = useMemo(
-    () => versions.filter((version) => version.status === 'published'),
-    [versions],
-  );
-  const effectiveVersionId = selectedVersionId && publishedVersions.some((version) => version.id === selectedVersionId)
-    ? selectedVersionId
-    : publishedVersions[0]?.id;
-  const selectedSource = sources.find((source) => source.id === effectiveSourceId);
-  const selectedModel = models.find((model) => model.id === effectiveModelId);
-  const selectedVersion = publishedVersions.find((version) => version.id === effectiveVersionId);
+  const [entries, setEntries] = useState<QueryEntry[]>([]);
+  const [alignMonths, setAlignMonths] = useState(false);
+  const [steps, setSteps] = useState<string[]>([]);
+  const [planning, setPlanning] = useState(false);
+  const [planningError, setPlanningError] = useState<string>();
+  const stream = useRef<AbortController | null>(null);
+  const sequence = useRef(0);
+  useEffect(() => () => stream.current?.abort(), []);
 
-  const interpret = async (nextContext = context) => {
-    if (!effectiveSourceId || !effectiveVersionId || !question.trim()) return;
+  const routeLabels = {
+    PUBLISHED_ONTOLOGY: t('semanticRoute'), LEGACY_SEMANTIC: t('legacyRoute'), NL2SQL: t('explorationRoute'),
+  };
+
+  const updateEntry = (id: string, update: (entry: QueryEntry) => QueryEntry) => {
+    setEntries((current) => current.map((entry) => entry.id === id ? update(entry) : entry));
+  };
+
+  const changeQuestion = (value: string) => {
+    stream.current?.abort();
+    stream.current = null;
+    setQuestion(value);
+    setPlanning(false);
+    setPlanningError(undefined);
+    setSteps([]);
+    setAlignMonths(false);
+    setEntries([]);
+  };
+
+  const preparePlan = async (submittedQuestion: string, context?: string, retryId?: string) => {
+    if (!canInterpret || !submittedQuestion.trim()) return;
+    stream.current?.abort();
+    const controller = new AbortController();
+    stream.current = controller;
+    const group = ++sequence.current;
+    setPlanning(true);
+    setPlanningError(undefined);
+    if (!retryId) setAlignMonths(false);
+    setSteps([]);
+    setEntries((current) => retryId ? current.map((entry) => entry.id === retryId
+      ? { id: retryId, question: submittedQuestion, context, steps: [] }
+      : entry) : []);
+
     try {
-      const response = await interpretMutation.mutateAsync({
-        question: question.trim(),
-        semanticVersionId: effectiveVersionId,
-        sourceId: effectiveSourceId,
-        context: nextContext.trim() || undefined,
-      });
-      setInterpretation(response.data);
-      setPlan(undefined);
-      setExplain(undefined);
-      setExecution(undefined);
-    } catch {
-      setInterpretation(undefined);
-      setPlan(undefined);
-      setExplain(undefined);
-      setExecution(undefined);
+      await streamSemanticQueryPlans({ question: submittedQuestion.trim(), context, ...queryLimits }, (event) => {
+        if (stream.current !== controller) return;
+        if (event.type === 'done' && !retryId) setAlignMonths(event.presentation === 'ALIGN_MONTH');
+        if (event.index == null) {
+          if (event.type === 'progress' && event.message) {
+            const message = event.message;
+            setSteps((current) => [...current, message]);
+          }
+          return;
+        }
+        const id = retryId ?? `${group}-${event.index}`;
+        setEntries((current) => {
+          const existing = current.find((entry) => entry.id === id);
+          const entry = existing ?? { id, question: event.question ?? submittedQuestion, context, steps: [] };
+          const next = {
+            ...entry,
+            question: event.question ?? entry.question,
+            steps: event.type === 'progress' && event.message ? [...entry.steps, event.message] : entry.steps,
+            plan: event.plan ?? entry.plan,
+            error: event.type === 'error' ? event.message ?? '无法生成查询计划' : entry.error,
+          };
+          return existing ? current.map((item) => item.id === id ? next : item) : [...current, next];
+        });
+      }, controller.signal);
+    } catch (error) {
+      if (stream.current === controller && !controller.signal.aborted) {
+        setPlanningError(error instanceof Error ? error.message : '查询计划生成失败，请重试。');
+      }
+    } finally {
+      if (stream.current === controller) {
+        stream.current = null;
+        setPlanning(false);
+      }
     }
   };
 
-  const handleClarification = (option: string) => {
-    const nextContext = [context.trim(), `澄清选择：${option}`].filter(Boolean).join('\n');
-    setContext(nextContext);
-    void interpret(nextContext);
+  const chooseClarification = (entry: QueryEntry, option: string) => {
+    const context = [entry.context, option.trim()].filter(Boolean).join('\n').slice(0, 1000);
+    if (context) void preparePlan(entry.question, context, entry.id);
   };
 
-  const queryRequest = (expectedPlanHash?: string) => ({
-    question: question.trim(),
-    semanticVersionId: effectiveVersionId as string,
-    sourceId: effectiveSourceId as string,
-    context: context.trim() || undefined,
-    expectedPlanHash,
-    maxRows: 5000,
-    timeoutSeconds: 30,
-  });
-
-  const handlePreparePlan = async () => {
-    if (interpretation?.status !== 'READY' || !effectiveSourceId || !effectiveVersionId || !question.trim()) return;
+  const confirmPlan = async (entry: QueryEntry, action: QueryAction) => {
+    const { plan } = entry;
+    if (!plan?.planHash || !plan.datasetId || !canExecute || entry.pending) return;
+    const request = {
+      datasetId: plan.datasetId,
+      question: plan.question,
+      context: entry.context,
+      expectedPlanHash: plan.planHash,
+      ...queryLimits,
+    };
+    updateEntry(entry.id, (current) => ({ ...current, pending: action, error: undefined }));
     try {
-      const response = await planMutation.mutateAsync(queryRequest());
-      setPlan(response.data);
-      setExplain(undefined);
-      setExecution(undefined);
-    } catch {
-      setPlan(undefined);
+      if (action === 'explain') {
+        const response = await explainMutation.mutateAsync(request);
+        updateEntry(entry.id, (current) => ({ ...current, explain: response.data }));
+      } else {
+        const response = await executeMutation.mutateAsync(request);
+        updateEntry(entry.id, (current) => ({ ...current, execution: response.data }));
+      }
+    } catch (error) {
+      updateEntry(entry.id, (current) => ({
+        ...current,
+        error: error instanceof Error ? error.message : '查询操作失败，请重试。',
+      }));
+    } finally {
+      updateEntry(entry.id, (current) => ({ ...current, pending: undefined }));
     }
-  };
-
-  const handleExplain = async () => {
-    if (!plan?.planHash) return;
-    try {
-      const response = await explainMutation.mutateAsync(queryRequest(plan.planHash));
-      setExplain(response.data);
-    } catch {
-      setExplain(undefined);
-    }
-  };
-
-  const handleExecute = async () => {
-    if (!plan?.planHash) return;
-    try {
-      const response = await executeMutation.mutateAsync(queryRequest(plan.planHash));
-      setExecution(response.data);
-    } catch {
-      setExecution(undefined);
-    }
-  };
-
-  const changeModel = (modelId: string) => {
-    setSelectedModelId(modelId);
-    setSelectedVersionId(undefined);
-    setInterpretation(undefined);
-    setPlan(undefined);
-    setExplain(undefined);
-    setExecution(undefined);
-  };
-
-  const clearQueryArtifacts = (setter: (value: string) => void, value: string) => {
-    setter(value);
-    setInterpretation(undefined);
-    setPlan(undefined);
-    setExplain(undefined);
-    setExecution(undefined);
   };
 
   return (
-    <PageContainer title="语义查询工作台">
-      <Space direction="vertical" size={20} style={{ width: '100%' }}>
-        <Card>
-          <Row gutter={[16, 16]}>
-            <Col xs={24} md={8}>
-              <Statistic title="可用数据源" value={sources.length} prefix={<DatabaseOutlined />} />
-            </Col>
-            <Col xs={24} md={8}>
-              <Statistic title="已发布语义模型" value={models.filter((model) => model.activeVersionId).length} prefix={<ApartmentOutlined />} />
-            </Col>
-            <Col xs={24} md={8}>
-              <Statistic title="当前状态" value={interpretation ? statusMeta[interpretation.status].label : '待解释'} prefix={<ThunderboltOutlined />} />
-            </Col>
-          </Row>
-        </Card>
-
-        <Row gutter={[20, 20]}>
-          <Col xs={24} xl={9}>
-            <Card title="问题解释" style={{ height: '100%' }}>
-              <Space direction="vertical" size={16} style={{ width: '100%' }}>
-                <Select
-                  placeholder="选择数据源"
-                  value={effectiveSourceId}
-                  onChange={(value) => clearQueryArtifacts(setSelectedSourceId, value)}
-                  options={sources.map((source) => ({
-                    label: `${source.name} · ${resolveDatabaseTypeMeta(source.databaseType).label}`,
-                    value: source.id,
-                  }))}
-                />
-                <Select
-                  placeholder="选择已发布语义模型"
-                  value={effectiveModelId}
-                  onChange={changeModel}
-                  options={models.map((model) => ({ label: `${model.name} · ${model.domain}`, value: model.id }))}
-                  notFoundContent="暂无可用语义模型"
-                />
-                <Select
-                  placeholder="选择已发布版本"
-                  value={effectiveVersionId}
-                  onChange={(value) => clearQueryArtifacts(setSelectedVersionId, value)}
-                  disabled={!effectiveModelId}
-                  options={publishedVersions.map((version) => ({
-                    label: `v${version.versionNo} · ${version.tripleCount} 个语义节点`,
-                    value: version.id,
-                  }))}
-                  notFoundContent="当前模型暂无已发布版本"
-                />
-                <Input.TextArea
-                  rows={6}
-                  value={question}
-                  onChange={(event) => clearQueryArtifacts(setQuestion, event.target.value)}
-                  placeholder="描述你想要的分析，例如：统计最近30天各城市新增订单金额趋势"
-                  maxLength={2000}
-                  showCount
-                />
-                <Input.TextArea
-                  rows={3}
-                  value={context}
-                  onChange={(event) => clearQueryArtifacts(setContext, event.target.value)}
-                  placeholder="补充业务口径或澄清选择，可选"
-                  maxLength={1000}
-                  showCount
-                />
-                {selectedSource && (
-                  <Alert
-                    type="info"
-                    showIcon
-                    message={`${selectedSource.name} · ${resolveDatabaseTypeMeta(selectedSource.databaseType).label}`}
-                    description={[selectedSource.database, selectedSource.schema].filter(Boolean).join(' · ') || '已选择数据源'}
-                  />
-                )}
-                {selectedModel && selectedVersion && (
-                  <Text type="secondary">语义模型：{selectedModel.name} · 已发布 v{selectedVersion.versionNo}</Text>
-                )}
-                <Button
-                  type="primary"
-                  icon={<SearchOutlined />}
-                  loading={interpretMutation.isPending}
-                  disabled={!effectiveSourceId || !effectiveVersionId || !question.trim()}
-                  onClick={() => void interpret()}
-                  block
-                >
-                  解释问题
-                </Button>
-                <Button
-                  icon={<ThunderboltOutlined />}
-                  loading={planMutation.isPending}
-                  disabled={interpretation?.status !== 'READY'}
-                  onClick={() => void handlePreparePlan()}
-                  block
-                >
-                  生成只读计划
-                </Button>
-                <Text type="secondary">语义引擎只接收自然语言和已发布语义版本，浏览器不会生成或提交 SQL。</Text>
-              </Space>
-            </Card>
-          </Col>
-
-          <Col xs={24} xl={15}>
-            <Card title="语义解释结果" extra={<Tag color="blue">QueryIntent</Tag>}>
-              <InterpretationPanel interpretation={interpretation} onClarification={handleClarification} />
-            </Card>
-            <Card title="计划与执行" style={{ marginTop: 20 }}>
-              <QueryPlanPanel
-                plan={plan}
-                explain={explain}
-                execution={execution}
-                explainLoading={explainMutation.isPending}
-                executeLoading={executeMutation.isPending}
-                onExplain={() => void handleExplain()}
-                onExecute={() => void handleExecute()}
+    <PageContainer title={t('workbenchTitle')} extra={
+      canViewSources && canManageSources ? <OntologyDatasetAccess /> : undefined
+    }>
+      <Row gutter={[20, 20]}>
+        <Col xs={24} xl={9}>
+          <Card title={t('questionTitle')}>
+            <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+              <Input.TextArea
+                aria-label={t('questionTitle')}
+                rows={6}
+                value={question}
+                onChange={(event) => changeQuestion(event.target.value)}
+                placeholder={t('questionPlaceholder')}
+                maxLength={2000}
+                showCount
               />
-              {!plan && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="先完成问题解释，再生成只读计划" />}
-            </Card>
-          </Col>
-        </Row>
+              <Button
+                type="primary"
+                icon={<ThunderboltOutlined />}
+                loading={planning}
+                disabled={!canInterpret || !question.trim()}
+                onClick={() => void preparePlan(question)}
+                block
+              >
+                {t('prepareQuestion')}
+              </Button>
+            </Space>
+          </Card>
+        </Col>
 
-        {!models.length && (
-          <Alert
-            type="warning"
-            showIcon
-            message="暂无已发布语义模型"
-            description={<><Title level={5}>先在语义模型库完成本体映射并发布版本</Title><Paragraph>发布后的版本才可用于自然语言分析，草稿和校验失败版本不会出现在这里。</Paragraph></>}
-          />
-        )}
-      </Space>
+        <Col xs={24} xl={15}>
+          <Typography.Title level={4}>计划与执行</Typography.Title>
+          <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+            <div role="status" aria-live="polite">
+              {steps.length > 0 && <Timeline items={steps.map((step) => ({ content: step }))} />}
+              {planning && <Text type="secondary">正在生成查询计划…</Text>}
+            </div>
+            {planningError && <Alert type="error" showIcon title={planningError} />}
+            {alignMonths && <MonthlyComparison entries={entries} />}
+            {entries.map((entry, index) => {
+              const { plan } = entry;
+              const dataset = datasets.data?.find((item) => item.id === plan?.datasetId);
+              return (
+                <section key={entry.id} aria-label={entry.question}>
+                  {index > 0 && <Divider />}
+                  <Typography.Title level={5}>{entry.question}</Typography.Title>
+                  <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+                    {entry.steps.length > 0 && (
+                      <div role="log" aria-label="查询过程">
+                        <Timeline items={entry.steps.map((step) => ({ content: step }))} />
+                      </div>
+                    )}
+                    <QueryPlanPanel
+                      plan={plan}
+                      explain={entry.explain}
+                      execution={entry.execution}
+                      canQuery={canExecute && !!plan?.datasetId && (dataset?.canQuery ?? true)}
+                      datasetLabel={plan?.datasetName ?? dataset?.name}
+                      routeLabel={plan?.queryPath ? routeLabels[plan.queryPath] : undefined}
+                      explainLoading={entry.pending === 'explain'}
+                      executeLoading={entry.pending === 'execute'}
+                      clarificationDisabled={planning}
+                      onExplain={() => void confirmPlan(entry, 'explain')}
+                      onExecute={() => void confirmPlan(entry, 'execute')}
+                      onClarification={(option) => chooseClarification(entry, option)}
+                    />
+                    {plan?.status === 'CLARIFICATION' && (
+                      <ClarificationForm disabled={planning} onSubmit={(value) => chooseClarification(entry, value)} />
+                    )}
+                    {entry.error && <Alert type="error" showIcon title={entry.error} />}
+                  </Space>
+                </section>
+              );
+            })}
+            {entries.length === 0 && !planning && !planningError && (
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('queryPlanEmpty')} />
+            )}
+          </Space>
+        </Col>
+      </Row>
     </PageContainer>
   );
 }

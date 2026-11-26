@@ -71,11 +71,33 @@ Buttons keep visible labels or accessible names. Node and issue collections use 
 ## Known Limitations
 
 - Phase 1 assumes the backend HTTP controllers implement the contract in `src/api/semantic.ts`.
-- Graph creation and relationship editing are not yet exposed; this delivery edits metadata and mappings for nodes returned by the backend.
+- Query profiles are scoped to one mapped table or view in a pinned PostgreSQL or MySQL snapshot. MySQL supports measures, unbucketed grouping and named text filters.
 - Validation results are page-local until the backend returns a persisted report with version details.
-- Natural-language query planning and result visualization are Phase 2 work.
+- Exploratory NL2SQL runs against a fixed PostgreSQL or MySQL table or authorized view. Each query is scoped to one source object.
+
+## Structured authoring
+
+Draft entry points select a business system and domain, then choose a blank form or an immutable Schema snapshot. The configuration layout keeps source metadata beside the editor and the review panel. Suggestions show semantic differences and require explicit application and saving. Published configuration uses separate read-only and permission-aware actions, and shows context/query readiness independently.
+
+The server checks scope, approved snapshot bindings and revisions. The client routes structured edits through configuration PUT. Graph-oriented legacy edits remain in the graph workbench. The separate publish capability is checked on both the page and its endpoint.
+
+## Query publication and consumption
+
+The query profile editor shares the draft and snapshot with the structured editor. It lists mapped fields on the selected concept and exposes the aggregations and time grains supported by the compiler. Agent suggestions preserve the existing query profile. Database-source managers register the released object and approved fields, then grant employee access. Source-side access policies control rows.
+
+The query workbench streams planning from the submitted question. It renders the server's progress as it arrives and shows each subquestion with its own route, business definition, dataset, clarification, and result. Each explain or execute action sends the question, dataset ID, and hash for that plan. A clarification retries the affected subquestion and retains the other results. Editing the main question clears the current plans and drops late responses. The server rechecks the current grant and release for each request.
+
+Source administrators can register an exploration-only dataset from a completed PostgreSQL or MySQL snapshot and approve its table and fields. A published dataset can also support exploration when at least one permitted field is eligible for exploration and outside all of that object's ontology mappings. Existing published fields can be retained when opening exploration. Employee exploration requires a separate platform role permission.
+
+## Result verification
+
+For PostgreSQL, the published dataset drawer lets a source administrator select a measure, reference view and exact numeric column from the fixed snapshot. The administrator can map up to three granted dimensions and the granted business time field to matching PostgreSQL column types. The query workbench displays validation, completeness, group difference counts, the comparison window, and the audit ID when present. Historical responses without group counts remain readable.
 
 ## Change History
+
+### 2026-11-26 · Published query reconciliation
+
+Source administrators can register grouped and date-window reference bindings. Query results expose the comparison scope and aggregate discrepancy counts for review.
 
 ### 2026-09-17 - Phase 1 catalog and ontology workbench
 

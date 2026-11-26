@@ -20,6 +20,7 @@ import {
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageContainer from '@/components/PageContainer/PageContainer';
+import AgentOntologyBindings from './components/AgentOntologyBindings';
 import {
   useAgentDetail, useActivateAgent, useDeactivateAgent,
   useTeamMembers, useContextBindings,
@@ -1120,6 +1121,9 @@ export default function AgentDetail() {
               description={t('agent.memberScopedContextTip')}
             />
           )}
+          {!isTeamAgent && !agent?.isSystemAgent && id && hasPermission('agent:manage') && hasPermission('semantic:model:view') && (
+            <AgentOntologyBindings key={id} agentId={id} />
+          )}
           <div className="mb-3 flex justify-end">
             <Tooltip title={!isTeamAgent && contextBindings.length >= 5 ? t('agent.maxContextBindings') : undefined}>
               <Button
@@ -1564,7 +1568,7 @@ export default function AgentDetail() {
       }
     >
       {/* 配置未完成警告：按类型分开检查，各自展示对应提示 */}
-      {agent.agentType === 'team' && agent.teamConfigDone === false && (
+      {isTeamAgent && agent.teamConfigDone === false && (
         <Alert
           type="warning"
           showIcon
@@ -1585,7 +1589,7 @@ export default function AgentDetail() {
           }
         />
       )}
-      {agent.contextBindingDone === false && (
+      {!isTeamAgent && agent.contextBindingDone === false && (
         <Alert
           type="warning"
           showIcon

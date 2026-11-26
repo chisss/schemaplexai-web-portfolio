@@ -429,7 +429,7 @@ export default function CostList() {
                             </div>
                           )}
                         />
-                        <Tag color="red">{strategyLabel(item.strategy || 'block')}</Tag>
+                        <Tag color="red">{strategyLabel(item.strategy || 'block', t)}</Tag>
                       </List.Item>
                     )}
                   />

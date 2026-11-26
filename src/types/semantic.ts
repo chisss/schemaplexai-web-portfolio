@@ -5,10 +5,17 @@ export type SemanticMappingKind = 'table' | 'column' | 'collection' | 'field';
 export type SchemaScanStatus = 'scanning' | 'completed' | 'partial' | 'failed';
 export type SemanticValidationSeverity = 'info' | 'warning' | 'error';
 
+export interface OntologyScope {
+  id: string;
+  systemName: string;
+  domainName: string;
+}
+
 export interface SemanticModel {
   id: string;
   name: string;
   domain: string;
+  scopeId?: string;
   description?: string;
   status: SemanticModelStatus;
   activeVersionId?: string;
@@ -25,12 +32,14 @@ export interface SemanticModelQueryDTO {
   size?: number;
   keyword?: string;
   domain?: string;
+  scopeId?: string;
   status?: SemanticModelStatus;
 }
 
 export interface SemanticModelCreateDTO {
   name: string;
   domain: string;
+  scopeId?: string;
   description?: string;
 }
 
@@ -39,6 +48,7 @@ export interface SemanticModelUpdateDTO extends SemanticModelCreateDTO {
 }
 
 export interface SemanticVersion {
+  readiness?: OntologyReleaseReadiness;
   id: string;
   modelId: string;
   versionNo: number;
@@ -54,6 +64,7 @@ export interface SemanticVersion {
 }
 
 export interface SemanticVersionCreateDTO {
+  structured?: boolean;
   sourceSnapshotId?: string;
 }
 
@@ -161,11 +172,21 @@ export interface SemanticValidationResult {
   validatedAt: string;
 }
 
+export type OntologyPublishPurpose = 'CONTEXT' | 'QUERY';
+
 export interface SemanticVersionActionDTO {
+  purpose?: OntologyPublishPurpose;
   expectedRevision: number;
 }
 
+export interface OntologyReleaseReadiness {
+  contextReady: boolean;
+  validationReady: boolean;
+  queryReady: boolean;
+}
+
 export interface SemanticPublishResult {
+  readiness?: OntologyReleaseReadiness;
   modelId: string;
   version: SemanticVersion;
   activated: boolean;
@@ -174,6 +195,7 @@ export interface SemanticPublishResult {
 export type SemanticQueryInterpretationStatus = 'READY' | 'CLARIFICATION' | 'REJECTED';
 
 export interface SemanticQueryInterpretRequest {
+  datasetId?: string;
   question: string;
   semanticVersionId: string;
   sourceId: string;
@@ -246,9 +268,10 @@ export interface SemanticQueryInterpretation {
 }
 
 export interface SemanticQueryExecutionRequest {
+  datasetId?: string;
   question: string;
-  semanticVersionId: string;
-  sourceId: string;
+  semanticVersionId?: string;
+  sourceId?: string;
   context?: string;
   expectedPlanHash?: string;
   maxRows?: number;
@@ -258,7 +281,7 @@ export interface SemanticQueryExecutionRequest {
 export interface SemanticQueryPlanColumn {
   role: string;
   alias: string;
-  expression: string;
+  expression?: string;
   semanticIri: string;
 }
 
@@ -271,6 +294,11 @@ export interface SemanticQueryPlanLineage {
 
 export interface SemanticQueryPlan {
   status: SemanticQueryInterpretationStatus;
+  datasetId?: string;
+  datasetName?: string;
+  queryPath?: 'PUBLISHED_ONTOLOGY' | 'LEGACY_SEMANTIC' | 'NL2SQL';
+  routeReason?: string;
+  intent?: SemanticQueryIntent;
   question: string;
   semanticVersionId: string;
   sourceId: string;
@@ -284,6 +312,15 @@ export interface SemanticQueryPlan {
   warnings: string[];
   clarifications: SemanticQueryClarification[];
   reasons: string[];
+}
+
+export interface SemanticQueryPlanEvent {
+  type: 'progress' | 'plan' | 'done' | 'error';
+  presentation?: 'SEPARATE' | 'ALIGN_MONTH' | 'DISTINCT' | 'JOINT';
+  index?: number;
+  question?: string;
+  message?: string;
+  plan?: SemanticQueryPlan;
 }
 
 export interface SemanticQueryExplain {
@@ -306,4 +343,136 @@ export interface SemanticQueryExecutionResult {
   elapsedMs: number;
   auditId?: string;
   warnings: string[];
+  queryPath?: SemanticQueryPlan['queryPath'];
+  validation?: SemanticResultValidation;
+}
+
+export interface SemanticResultValidation {
+  technicalStatus: 'PASSED' | 'NOT_CHECKED';
+  resultStatus: 'COMPLETE' | 'EMPTY' | 'TRUNCATED';
+  businessStatus: 'MATCHED' | 'MISMATCH' | 'NOT_CHECKED';
+  businessReason?: string;
+  checkedAt?: string;
+  baselineLabel?: string;
+  comparedRows?: number;
+  missingReferenceGroups?: number;
+  extraReferenceGroups?: number;
+  differingGroups?: number;
+  comparedWindow?: { from: string; to: string; timeZone: string };
+}
+
+export interface SemanticQueryReference {
+  measurePropertyId: string;
+  aggregation: OntologyQueryProfile['measures'][number]['aggregation'];
+  referenceObject: string;
+  referenceColumn: string;
+  dimensions: { propertyId: string; referenceColumn: string }[];
+  timeReferenceColumn?: string;
+  label: string;
+  tolerance?: string;
+}
+
+export interface OntologySchemaObject {
+  key: string;
+  namespace?: string;
+  name: string;
+  type: string;
+  fields: { name: string; dataType: string; nullable: boolean }[];
+  primaryKey: string[];
+  foreignKeys: {
+    name?: string;
+    columns: string[];
+    referencedSchema?: string;
+    referencedObject: string;
+    referencedColumns: string[];
+  }[];
+}
+
+export interface OntologySchemaSnapshot {
+  databaseType?: string;
+  id: string;
+  sourceId: string;
+  status: SchemaScanStatus;
+  schema: { catalog?: string; schema?: string; objects: OntologySchemaObject[] };
+}
+
+export type OntologyDataType = 'string' | 'integer' | 'decimal' | 'boolean' | 'date' | 'dateTime';
+
+interface OntologyNamedItem {
+  id: string;
+  name: string;
+  label: string;
+}
+
+export interface OntologyClass extends OntologyNamedItem {
+  description?: string;
+  sourceObject?: string;
+}
+
+export interface OntologyProperty extends OntologyNamedItem {
+  classId: string;
+  dataType: OntologyDataType;
+  required: boolean;
+  sourceField?: string;
+}
+
+export interface OntologyRelationship extends OntologyNamedItem {
+  fromClassId: string;
+  toClassId: string;
+  kind: 'RELATION' | 'SUBCLASS';
+}
+
+export interface OntologyQueryProfile {
+  classId: string;
+  timeZone: string;
+  measures: { propertyId: string; aggregation: 'sum' | 'count' | 'avg' | 'min' | 'max' }[];
+  dimensions: { propertyId: string }[];
+  filters: { propertyId: string; values: { label: string; value: string }[] }[];
+  time?: { propertyId: string; grains: ('day' | 'week' | 'month')[] };
+}
+
+export interface GrantedSemanticDataset {
+  id: string;
+  name: string;
+  sourceId: string;
+  publishedVersionId?: string | null;
+  schemaSnapshotId?: string | null;
+  allowNl2sql?: boolean;
+  canExplore?: boolean;
+  policyRevision: number;
+  canQuery: boolean;
+  canExport: boolean;
+}
+
+export interface OntologyConfiguration {
+  queryProfile?: OntologyQueryProfile | null;
+  classes: OntologyClass[];
+  properties: OntologyProperty[];
+  relationships: OntologyRelationship[];
+}
+
+export interface OntologyConfigurationState {
+  readiness?: OntologyReleaseReadiness;
+  revision: number;
+  editable: boolean;
+  configuration: OntologyConfiguration | null;
+  sourceId?: string;
+  sourceSnapshotId?: string;
+}
+
+export interface OntologyArtifacts {
+  ontologyTurtle: string;
+  shapesTurtle: string;
+}
+
+export interface OntologySuggestion {
+  configuration: OntologyConfiguration;
+  summary: string;
+  assumptions: string[];
+}
+
+export interface OntologySuggestionRequest {
+  expectedRevision: number;
+  goal: string;
+  selectedObjects: string[];
 }

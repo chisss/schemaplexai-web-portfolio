@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeftOutlined,
   BranchesOutlined,
@@ -27,9 +27,10 @@ import {
 } from 'antd';
 import { useTranslation } from 'react-i18next';
 import PageContainer from '@/components/PageContainer/PageContainer';
+import { useAuthStore } from '@/store/useAuthStore';
 import {
-  useCreateSemanticVersion,
   usePublishSemanticVersion,
+  useOntologyConfiguration,
   useSemanticGraph,
   useSemanticModel,
   useSemanticVersion,
@@ -65,6 +66,8 @@ const selectInitialVersion = (versions: SemanticVersion[], requested?: string, a
 
 export default function SemanticWorkbench() {
   const { t } = useTranslation();
+  const canManage = useAuthStore((auth) => auth.hasPermission('semantic:model:manage'));
+  const canPublish = useAuthStore((auth) => auth.hasPermission('semantic:model:publish'));
   const { message, modal } = AntApp.useApp();
   const navigate = useNavigate();
   const { modelId } = useParams<{ modelId: string }>();
@@ -91,6 +94,7 @@ export default function SemanticWorkbench() {
   }, [manualVersionId, modelQuery.data?.activeVersionId, searchParams, versionsQuery.data]);
 
   const versionQuery = useSemanticVersion(selectedVersionId);
+  const configuration = useOntologyConfiguration(selectedVersionId);
   const graphQuery = useSemanticGraph(selectedVersionId, {
     keyword: graphKeyword,
     focusNodeId,
@@ -98,7 +102,6 @@ export default function SemanticWorkbench() {
     page: 1,
     size: 500,
   });
-  const createVersion = useCreateSemanticVersion();
   const updateNode = useUpdateSemanticNode();
   const validateVersion = useValidateSemanticVersion();
   const publishVersion = usePublishSemanticVersion();
@@ -108,7 +111,8 @@ export default function SemanticWorkbench() {
     () => graph?.nodes.find((node) => node.id === selectedNodeId),
     [graph?.nodes, selectedNodeId],
   );
-  const editable = version?.status === 'draft' || version?.status === 'invalid';
+  const draftVersion = version?.status === 'draft' || version?.status === 'invalid';
+  const editable = canManage && draftVersion && !configuration.isPending && !configuration.data?.configuration;
   const effectiveRevision = commandRevision ?? validationResult?.revision ?? version?.revision ?? 0;
 
   const statusLabel = (status: SemanticVersionStatus) => t(`semantic.status.version.${status}`);
@@ -176,23 +180,19 @@ export default function SemanticWorkbench() {
       okText: t('semantic.workbench.publish'),
       onOk: async () => {
         try {
-          await publishVersion.mutateAsync({
+          const { data } = await publishVersion.mutateAsync({
             versionId: selectedVersionId,
             data: { expectedRevision: effectiveRevision },
           });
-          message.success(t('semantic.workbench.publishSuccess'));
+          setCommandRevision(data.version.revision);
+          setValidationResult(undefined);
+          if (data.activated) message.success(t('semantic.workbench.publishSuccess'));
+          else message.error(t('semantic.configuration.publishRejected'));
         } catch {
           message.error(t('semantic.workbench.publishFailed'));
         }
       },
     });
-  };
-
-  const createDraft = async () => {
-    if (!modelId) return;
-    const response = await createVersion.mutateAsync({ modelId, data: {} });
-    changeVersion(response.data.id);
-    message.success(t('semantic.catalog.draftCreated'));
   };
 
   const nodePanel = (
@@ -239,9 +239,9 @@ export default function SemanticWorkbench() {
           <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/data-management/semantic-models')}>
             {t('semantic.workbench.back')}
           </Button>
-          <Button icon={<BranchesOutlined />} loading={createVersion.isPending} onClick={() => void createDraft()}>
-            {t('semantic.catalog.newDraft')}
-          </Button>
+          <Link to={`/data-management/semantic-models/${modelId}/configuration${selectedVersionId ? `?version=${selectedVersionId}` : ''}`}>
+            <Button type="primary" icon={<BranchesOutlined />}>{t('semantic.configuration.navTitle')}</Button>
+          </Link>
         </Space>
       )}
     >
@@ -269,7 +269,7 @@ export default function SemanticWorkbench() {
           )}
           <Button
             icon={<CheckCircleOutlined />}
-            disabled={!editable || !version}
+            disabled={!(canManage || canPublish) || !draftVersion || !!configuration.data?.configuration}
             loading={validateVersion.isPending}
             onClick={() => void runValidation()}
           >
@@ -278,7 +278,7 @@ export default function SemanticWorkbench() {
           <Button
             type="primary"
             icon={<RocketOutlined />}
-            disabled={!editable || !version}
+            disabled={!canPublish || !draftVersion || !!configuration.data?.configuration}
             loading={publishVersion.isPending}
             onClick={confirmPublish}
           >
@@ -291,7 +291,7 @@ export default function SemanticWorkbench() {
         <div className="semantic-no-version">
           <BranchesOutlined />
           <strong>{t('semantic.workbench.noVersion')}</strong>
-          <Button type="primary" icon={<BranchesOutlined />} onClick={() => void createDraft()}>{t('semantic.catalog.newDraft')}</Button>
+          <Button type="primary" icon={<BranchesOutlined />} onClick={() => navigate(`/data-management/semantic-models/${modelId}/configuration?new=1`)}>{t('semantic.catalog.newDraft')}</Button>
         </div>
       ) : (
         <div className="semantic-workbench">

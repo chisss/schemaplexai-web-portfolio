@@ -12,8 +12,10 @@ import {
   Popconfirm,
   Progress,
   Row,
+  Segmented,
   Select,
   Spin,
+  Switch,
   Table,
   Tabs,
   Tag,
@@ -40,14 +42,23 @@ import {
   useSaveEvaluationDatasetItems,
   useUpdateEvaluationDataset,
 } from '@/api/evaluation';
+import {
+  fetchEvaluationTaskVerdict,
+  fetchEvaluationDatasetTemplates,
+  fetchEvaluationGateConfig,
+  saveEvaluationGateConfig,
+} from '@/api/evaluation';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAiModels } from '@/api/system';
+import { useAllAgents } from '@/api/agent';
 import { formatDateTime } from '@/utils/date';
 import type {
   EvalDataset,
   EvalDatasetCreateDTO,
   EvalDatasetItem,
-  EvalTask,
+  EvalTaskModelSummary,
   EvalTaskResultItem,
+  EvalTaskSummary,
 } from '@/types/evaluation';
 
 const { Paragraph, Text } = Typography;
@@ -57,8 +68,16 @@ const STATUS_COLOR_MAP: Record<string, string> = {
   PENDING: 'default',
   RUNNING: 'processing',
   DONE: 'success',
+  PARTIAL: 'warning',
   FAILED: 'error',
 };
+
+/** 任务对比行（两任务的同名模型汇总并排） */
+interface EvalTaskSummaryCardRow {
+  modelName: string;
+  a?: EvalTaskModelSummary;
+  b?: EvalTaskModelSummary;
+}
 
 function normalizeStatus(status?: string) {
   return status ? status.toUpperCase() : 'PENDING';
@@ -120,9 +139,17 @@ export default function EvaluationCenter() {
   const [taskQuery, setTaskQuery] = useState({ page: 1, size: 10, status: undefined as string | undefined });
   const [datasetModalOpen, setDatasetModalOpen] = useState(false);
   const [taskModalOpen, setTaskModalOpen] = useState(false);
+  const [compareModalOpen, setCompareModalOpen] = useState(false);
+  const [compareTaskIdA, setCompareTaskIdA] = useState<string>();
+  const [compareTaskIdB, setCompareTaskIdB] = useState<string>();
   const [editingDatasetId, setEditingDatasetId] = useState<string>();
+  const [templateId, setTemplateId] = useState<string>();
+  const [gateTabActive, setGateTabActive] = useState(false);
 
   const activeTab = useMemo(() => {
+    if (gateTabActive) {
+      return 'gate';
+    }
     if (taskId) {
       return 'results';
     }
@@ -134,9 +161,60 @@ export default function EvaluationCenter() {
 
   const datasetPage = useEvaluationDatasets(datasetQuery);
   const editingDataset = useEvaluationDataset(editingDatasetId);
+  const datasetTemplates = useQuery({
+    queryKey: ['evaluation-dataset-templates'],
+    queryFn: () => fetchEvaluationDatasetTemplates(),
+    select: (res) => res.data ?? [],
+  });
+  // 门禁配置（后台管理 Tab）
+  const queryClient = useQueryClient();
+  const gateConfig = useQuery({
+    queryKey: ['evaluation-gate-config'],
+    queryFn: () => fetchEvaluationGateConfig(),
+    select: (res) => res.data,
+  });
+  const [gateDraft, setGateDraft] = useState({ enabled: false, taskId: undefined as string | undefined, passRateThreshold: 100 });
+  const [gateDraftSynced, setGateDraftSynced] = useState(false);
+  useEffect(() => {
+    if (gateConfig.data && !gateDraftSynced) {
+      setGateDraft({
+        enabled: gateConfig.data.enabled,
+        taskId: gateConfig.data.taskId,
+        passRateThreshold: gateConfig.data.passRateThreshold ?? 100,
+      });
+      setGateDraftSynced(true);
+    }
+  }, [gateConfig.data, gateDraftSynced]);
+  const gateVerdictPreview = useQuery({
+    queryKey: ['evaluation-gate-verdict', gateDraft.taskId, gateDraft.passRateThreshold],
+    queryFn: () => fetchEvaluationTaskVerdict(String(gateDraft.taskId), gateDraft.passRateThreshold),
+    select: (res) => res.data,
+    enabled: !!gateDraft.taskId && activeTab === 'gate',
+  });
+  const saveGateConfigMutation = useMutation({
+    mutationFn: (payload: { enabled: boolean; taskId: string; passRateThreshold: number }) =>
+      saveEvaluationGateConfig(payload),
+    onSuccess: () => {
+      message.success(t('common.saveSuccess'));
+      queryClient.invalidateQueries({ queryKey: ['evaluation-gate-config'] });
+      setGateDraftSynced(false);
+    },
+  });
   const taskPage = useEvaluationTasks(taskQuery);
   const taskDetail = useEvaluationTask(taskId, true);
   const aiModels = useAiModels();
+  // 门禁判定（结果 Tab 顶部 PASS/FAIL 徽标）
+  const verdict = useQuery({
+    queryKey: ['evaluation-task-verdict', taskId],
+    queryFn: () => fetchEvaluationTaskVerdict(String(taskId)),
+    select: (res) => res.data,
+    enabled: !!taskId,
+  });
+  // 纵向对比：两个任务详情
+  const compareTaskA = useEvaluationTask(compareTaskIdA, true);
+  const compareTaskB = useEvaluationTask(compareTaskIdB, true);
+  const allAgents = useAllAgents();
+  const watchedTaskType = Form.useWatch('taskType', taskForm) ?? 'QA';
   const createDatasetMutation = useCreateEvaluationDataset();
   const updateDatasetMutation = useUpdateEvaluationDataset();
   const saveDatasetItemsMutation = useSaveEvaluationDatasetItems();
@@ -160,6 +238,7 @@ export default function EvaluationCenter() {
       datasetForm.setFieldsValue({
         name: editingDataset.data.name,
         description: editingDataset.data.description,
+        passScoreThreshold: editingDataset.data.passScoreThreshold,
         items: editingDataset.data.items?.length
           ? editingDataset.data.items.map((item) => ({
               inputText: item.inputText,
@@ -189,6 +268,7 @@ export default function EvaluationCenter() {
       const payload: EvalDatasetCreateDTO = {
         name: values.name,
         description: values.description,
+        passScoreThreshold: values.passScoreThreshold ?? undefined,
         items,
       };
       await createDatasetMutation.mutateAsync(payload);
@@ -199,6 +279,7 @@ export default function EvaluationCenter() {
         data: {
           name: values.name,
           description: values.description,
+          passScoreThreshold: values.passScoreThreshold ?? undefined,
         },
       });
       await saveDatasetItemsMutation.mutateAsync({
@@ -217,10 +298,14 @@ export default function EvaluationCenter() {
 
   const handleCreateTask = async () => {
     const values = await taskForm.validateFields();
+    const isTrajectory = values.taskType === 'TRAJECTORY';
     await createTaskMutation.mutateAsync({
       name: values.name,
       datasetId: values.datasetId,
-      modelIds: values.modelIds,
+      taskType: values.taskType,
+      modelIds: isTrajectory ? undefined : values.modelIds,
+      agentIds: isTrajectory ? values.agentIds : undefined,
+      judgeModelIds: values.judgeModelIds?.length ? values.judgeModelIds : undefined,
     });
     message.success(t('common.createSuccess'));
     setTaskModalOpen(false);
@@ -312,12 +397,13 @@ export default function EvaluationCenter() {
     const modelColumns = taskSummaryCards.map((summary) => ({
       title: summary.modelName,
       key: summary.modelId,
-      width: 300,
+      width: 320,
       render: (_: unknown, record: EvalTaskResultItem) => {
         const result = record.modelResults.find((item) => item.modelId === summary.modelId);
         if (!result) {
           return <Text type="secondary">-</Text>;
         }
+        const judgeDetail = result.judgeDetail;
         return (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <Tag color={STATUS_COLOR_MAP[normalizeStatus(result.status)] || 'default'}>
@@ -328,9 +414,44 @@ export default function EvaluationCenter() {
             </Paragraph>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
               <Text type="secondary">{t('evaluation.radar.score')}: {result.score ?? 0}</Text>
+              {result.judgeScore != null && (
+                <Text type="secondary">{t('evaluation.judgeScore')}: {result.judgeScore}</Text>
+              )}
               <Text type="secondary">{t('evaluation.latency')}: {result.latencyMs ?? 0}ms</Text>
               <Text type="secondary">{t('evaluation.cost')}: ${(result.cost ?? 0).toFixed(4)}</Text>
             </div>
+            {judgeDetail && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 4, borderTop: '1px dashed #f0f0f0' }}>
+                {judgeDetail.executionStatus && (
+                  <Text type="secondary">
+                    {t('evaluation.executionStatus')}: {judgeDetail.executionStatus}
+                    {judgeDetail.timedOut ? `（${t('evaluation.timedOut')}）` : ''}
+                    {judgeDetail.rounds != null ? ` · ${t('evaluation.rounds')} ${judgeDetail.rounds}` : ''}
+                  </Text>
+                )}
+                {judgeDetail.spanSummary && (
+                  <Text type="secondary">
+                    {t('evaluation.spanSummary')}: {judgeDetail.spanSummary.failed}/{judgeDetail.spanSummary.total}
+                    {judgeDetail.spanSummary.failureCategories?.length
+                      ? ` · ${judgeDetail.spanSummary.failureCategories.join(', ')}` : ''}
+                  </Text>
+                )}
+                {judgeDetail.summary && <Text type="secondary">{judgeDetail.summary}</Text>}
+                {(judgeDetail.findings || []).slice(0, 3).map((finding, index) => (
+                  <Tag
+                    key={`${finding.title}-${index}`}
+                    color={finding.severity === 'critical' ? 'red' : finding.severity === 'warning' ? 'orange' : 'blue'}
+                    style={{ marginInlineEnd: 0, width: 'fit-content' }}
+                    title={`${finding.description}${finding.suggestion ? `\n建议: ${finding.suggestion}` : ''}`}
+                  >
+                    {finding.type}{finding.consensusCount ? ` · ${t('evaluation.consensus')}${finding.consensusCount}` : ''}
+                  </Tag>
+                ))}
+                {(judgeDetail.findings || []).length > 3 && (
+                  <Text type="secondary">… {t('evaluation.moreFindings', { count: judgeDetail.findings!.length - 3 })}</Text>
+                )}
+              </div>
+            )}
           </div>
         );
       },
@@ -369,11 +490,15 @@ export default function EvaluationCenter() {
                   { label: 'PENDING', value: 'PENDING' },
                   { label: 'RUNNING', value: 'RUNNING' },
                   { label: 'DONE', value: 'DONE' },
+                  { label: 'PARTIAL', value: 'PARTIAL' },
                   { label: 'FAILED', value: 'FAILED' },
                 ]}
               />
               <Button type="primary" icon={<PlusOutlined />} onClick={() => setTaskModalOpen(true)}>
                 {t('evaluation.createTask')}
+              </Button>
+              <Button onClick={() => setCompareModalOpen(true)} disabled={taskRecords.length < 2}>
+                {t('evaluation.compareTasks')}
               </Button>
             </>
           )}
@@ -395,6 +520,11 @@ export default function EvaluationCenter() {
       <Tabs
         activeKey={activeTab}
         onChange={(key) => {
+          if (key === 'gate') {
+            setGateTabActive(true);
+            return;
+          }
+          setGateTabActive(false);
           if (key === 'datasets') {
             navigate('/evaluation/datasets');
             return;
@@ -502,9 +632,9 @@ export default function EvaluationCenter() {
                       key: 'datasetName',
                     },
                     {
-                      title: t('evaluation.models'),
-                      dataIndex: 'modelNames',
-                      key: 'modelNames',
+                      title: t('evaluation.targets'),
+                      dataIndex: 'targetNames',
+                      key: 'targetNames',
                       render: (value: string[]) => (
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                           {(value || []).map((item) => <Tag key={item}>{item}</Tag>)}
@@ -528,13 +658,13 @@ export default function EvaluationCenter() {
                       title: t('common.updateTime'),
                       dataIndex: 'finishedAt',
                       key: 'finishedAt',
-                      render: (value: string, record: EvalTask) => formatDateTime(value || record.createdAt),
+                      render: (value: string, record: EvalTaskSummary) => formatDateTime(value || record.createdAt),
                     },
                     {
                       title: t('common.actions'),
                       key: 'actions',
                       width: 180,
-                      render: (_: unknown, record: EvalTask) => (
+                      render: (_: unknown, record: EvalTaskSummary) => (
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                           <Button type="link" icon={<EyeOutlined />} onClick={() => navigate(`/evaluation/${record.id}`)}>
                             {t('common.detail')}
@@ -547,6 +677,90 @@ export default function EvaluationCenter() {
                     },
                   ]}
                 />
+              </ReportSectionCard>
+            ),
+          },
+          {
+            key: 'gate',
+            label: t('evaluation.gateTab'),
+            children: (
+              <ReportSectionCard title={t('evaluation.gateTabTitle')} description={t('evaluation.gateTabDescription')}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 720 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <Text strong>{t('evaluation.gateEnabled')}</Text>
+                    <Switch
+                      checked={gateDraft.enabled}
+                      onChange={(checked) => setGateDraft((prev) => ({ ...prev, enabled: checked }))}
+                    />
+                    {gateConfig.data?.enabled && (
+                      <Tag color="success">{t('evaluation.gateCurrentlyOn')}</Tag>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <Text strong>{t('evaluation.gateTask')}</Text>
+                    <Select
+                      style={{ width: '100%' }}
+                      placeholder={t('evaluation.gateTaskPlaceholder')}
+                      value={gateDraft.taskId}
+                      onChange={(value) => setGateDraft((prev) => ({ ...prev, taskId: value }))}
+                      showSearch
+                      optionFilterProp="label"
+                      options={taskRecords.map((item) => ({
+                        label: `${item.name}（${normalizeStatus(item.status)}）`,
+                        value: item.id,
+                      }))}
+                    />
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <Text strong>{t('evaluation.gatePassRateThreshold')}</Text>
+                    <InputNumber
+                      min={1}
+                      max={100}
+                      style={{ width: '100%' }}
+                      value={gateDraft.passRateThreshold}
+                      onChange={(value) => setGateDraft((prev) => ({ ...prev, passRateThreshold: value ?? 100 }))}
+                    />
+                    <Text type="secondary">{t('evaluation.gateThresholdHint')}</Text>
+                  </div>
+                  {gateDraft.taskId && gateVerdictPreview.data && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <Text strong>{t('evaluation.gatePreview')}</Text>
+                      {gateVerdictPreview.data.enabled ? (
+                        <>
+                          <Tag color={gateVerdictPreview.data.pass ? 'success' : 'error'}>
+                            {gateVerdictPreview.data.pass ? 'PASS' : 'FAIL'}
+                          </Tag>
+                          <Text type="secondary">
+                            {t('evaluation.passRate')}: {gateVerdictPreview.data.passRate.toFixed(1)}%
+                            {gateVerdictPreview.data.reason ? ` · ${gateVerdictPreview.data.reason}` : ''}
+                          </Text>
+                        </>
+                      ) : (
+                        <Text type="secondary">{gateVerdictPreview.data.reason}</Text>
+                      )}
+                    </div>
+                  )}
+                  <div>
+                    <Button
+                      type="primary"
+                      loading={saveGateConfigMutation.isPending}
+                      disabled={!gateDraft.taskId}
+                      onClick={() => {
+                        if (!gateDraft.taskId) {
+                          message.warning(t('evaluation.gateTaskPlaceholder'));
+                          return;
+                        }
+                        saveGateConfigMutation.mutate({
+                          enabled: gateDraft.enabled,
+                          taskId: gateDraft.taskId,
+                          passRateThreshold: gateDraft.passRateThreshold,
+                        });
+                      }}
+                    >
+                      {t('common.save')}
+                    </Button>
+                  </div>
+                </div>
               </ReportSectionCard>
             ),
           },
@@ -568,6 +782,18 @@ export default function EvaluationCenter() {
                         {normalizeStatus(taskDetailData.status)}
                       </Tag>
                       <Tag>{taskDetailData.datasetName || '-'}</Tag>
+                      {verdict.data?.enabled && (
+                        <Tag color={verdict.data.pass ? 'success' : 'error'}>
+                          {t('evaluation.verdict')}: {verdict.data.pass ? 'PASS' : 'FAIL'}
+                          {verdict.data.threshold != null && ` (≥${verdict.data.threshold})`}
+                        </Tag>
+                      )}
+                      {verdict.data?.enabled && !verdict.data.pass && verdict.data.reason && (
+                        <Tag color="default" title={verdict.data.reason}>{verdict.data.reason}</Tag>
+                      )}
+                      {taskDetailData.passRate != null && (
+                        <Tag color="geekblue">{t('evaluation.passRate')}: {taskDetailData.passRate.toFixed(1)}%</Tag>
+                      )}
                     </div>
                   )}
                   stats={[
@@ -635,6 +861,45 @@ export default function EvaluationCenter() {
           <Form.Item name="description" label={t('common.description')}>
             <TextArea rows={3} />
           </Form.Item>
+          <Form.Item name="passScoreThreshold" label={t('evaluation.passScoreThreshold')}>
+            <InputNumber min={0} max={100} style={{ width: '100%' }} placeholder={t('evaluation.passScoreThresholdPlaceholder')} />
+          </Form.Item>
+          <div style={{ display: 'flex', gap: 8, marginBottom: 16, alignItems: 'center' }}>
+            <Select
+              style={{ flex: 1 }}
+              placeholder={t('evaluation.importFromTemplate')}
+              allowClear
+              value={templateId}
+              onChange={setTemplateId}
+              options={(datasetTemplates.data || []).map((template) => ({
+                label: `${template.name}（${template.items.length} 条）`,
+                value: template.id,
+              }))}
+            />
+            <Button
+              onClick={() => {
+                const template = (datasetTemplates.data || []).find((item) => item.id === templateId);
+                if (!template) {
+                  message.warning(t('evaluation.selectTemplateFirst'));
+                  return;
+                }
+                datasetForm.setFieldsValue({
+                  name: datasetForm.getFieldValue('name') || template.name,
+                  description: datasetForm.getFieldValue('description') || template.description,
+                  passScoreThreshold: datasetForm.getFieldValue('passScoreThreshold')
+                    ?? template.suggestedPassScoreThreshold,
+                  items: template.items.map((item) => ({
+                    inputText: item.inputText,
+                    expectedOutput: item.expectedOutput,
+                    metadata: item.metadata,
+                  })),
+                });
+                message.success(t('evaluation.templateApplied'));
+              }}
+            >
+              {t('evaluation.applyTemplate')}
+            </Button>
+          </div>
           <Form.List name="items">
             {(fields, { add, remove }) => (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12, width: '100%' }}>
@@ -698,9 +963,17 @@ export default function EvaluationCenter() {
         confirmLoading={createTaskMutation.isPending}
         destroyOnHidden
       >
-        <Form form={taskForm} layout="vertical">
+        <Form form={taskForm} layout="vertical" initialValues={{ taskType: 'QA' }}>
           <Form.Item name="name" label={t('common.name')}>
             <Input placeholder={t('evaluation.taskNamePlaceholder')} />
+          </Form.Item>
+          <Form.Item name="taskType" label={t('evaluation.taskType')}>
+            <Segmented
+              options={[
+                { label: t('evaluation.taskTypeQA'), value: 'QA' },
+                { label: t('evaluation.taskTypeTrajectory'), value: 'TRAJECTORY' },
+              ]}
+            />
           </Form.Item>
           <Form.Item
             name="datasetId"
@@ -714,13 +987,51 @@ export default function EvaluationCenter() {
               }))}
             />
           </Form.Item>
+          {watchedTaskType === 'TRAJECTORY' ? (
+            <Form.Item
+              name="agentIds"
+              label={t('evaluation.agents')}
+              rules={[{ required: true, message: t('evaluation.agentsRequired') }]}
+            >
+              <Select
+                mode="multiple"
+                optionFilterProp="label"
+                options={(allAgents.data || []).map((item) => ({
+                  label: item.name,
+                  value: item.id,
+                }))}
+              />
+            </Form.Item>
+          ) : (
+            <Form.Item
+              name="modelIds"
+              label={t('evaluation.models')}
+              rules={[{ required: true, message: t('evaluation.modelsRequired') }]}
+            >
+              <Select
+                mode="multiple"
+                optionFilterProp="label"
+                options={(aiModels.data || []).map((item) => ({
+                  label: item.name,
+                  value: item.id,
+                }))}
+              />
+            </Form.Item>
+          )}
           <Form.Item
-            name="modelIds"
-            label={t('evaluation.models')}
-            rules={[{ required: true, message: t('evaluation.modelsRequired') }]}
+            name="judgeModelIds"
+            label={t('evaluation.judgeModels')}
+            rules={
+              watchedTaskType === 'TRAJECTORY'
+                ? [{ required: true, message: t('evaluation.judgeModelsTrajectoryRequired') }]
+                : undefined
+            }
           >
             <Select
               mode="multiple"
+              allowClear
+              optionFilterProp="label"
+              placeholder={t('evaluation.judgeModelsPlaceholder')}
               options={(aiModels.data || []).map((item) => ({
                 label: item.name,
                 value: item.id,
@@ -728,6 +1039,88 @@ export default function EvaluationCenter() {
             />
           </Form.Item>
         </Form>
+      </Modal>
+
+      <Modal
+        title={t('evaluation.compareTasks')}
+        open={compareModalOpen}
+        onCancel={() => setCompareModalOpen(false)}
+        footer={null}
+        width={900}
+        destroyOnHidden
+      >
+        <div style={{ display: 'flex', gap: 12, marginBottom: 16 }}>
+          <Select
+            style={{ flex: 1 }}
+            placeholder={t('evaluation.compareTaskA')}
+            value={compareTaskIdA}
+            onChange={setCompareTaskIdA}
+            options={taskRecords.map((item) => ({ label: `${item.name} (${normalizeStatus(item.status)})`, value: item.id }))}
+          />
+          <Select
+            style={{ flex: 1 }}
+            placeholder={t('evaluation.compareTaskB')}
+            value={compareTaskIdB}
+            onChange={setCompareTaskIdB}
+            options={taskRecords.map((item) => ({ label: `${item.name} (${normalizeStatus(item.status)})`, value: item.id }))}
+          />
+        </div>
+        {compareTaskA.data && compareTaskB.data && (
+          <Table
+            rowKey="modelName"
+            pagination={false}
+            size="small"
+            dataSource={(() => {
+              type CompareRow = { modelName: string; a?: EvalTaskModelSummary; b?: EvalTaskModelSummary };
+              const byName = new Map<string, CompareRow>();
+              for (const summary of compareTaskA.data.modelSummaries) {
+                byName.set(summary.modelName, { modelName: summary.modelName, a: summary });
+              }
+              for (const summary of compareTaskB.data.modelSummaries) {
+                const row = byName.get(summary.modelName);
+                if (row) {
+                  row.b = summary;
+                } else {
+                  byName.set(summary.modelName, { modelName: summary.modelName, b: summary });
+                }
+              }
+              return Array.from(byName.values());
+            })()}
+            columns={[
+              { title: t('evaluation.targets'), dataIndex: 'modelName', key: 'modelName' },
+              {
+                title: `${compareTaskA.data.name} ${t('evaluation.radar.score')}`,
+                key: 'scoreA',
+                render: (_: unknown, record: EvalTaskSummaryCardRow) => record.a ? (
+                  <div>
+                    <Text strong>{record.a.avgScore.toFixed(1)}</Text>
+                    <div><Text type="secondary">{record.a.avgLatencyMs.toFixed(0)}ms / ${record.a.avgCost.toFixed(4)}{record.a.invokeFailCount ? ` / 失败${record.a.invokeFailCount}` : ''}</Text></div>
+                  </div>
+                ) : <Text type="secondary">-</Text>,
+              },
+              {
+                title: `${compareTaskB.data.name} ${t('evaluation.radar.score')}`,
+                key: 'scoreB',
+                render: (_: unknown, record: EvalTaskSummaryCardRow) => record.b ? (
+                  <div>
+                    <Text strong>{record.b.avgScore.toFixed(1)}</Text>
+                    <div><Text type="secondary">{record.b.avgLatencyMs.toFixed(0)}ms / ${record.b.avgCost.toFixed(4)}{record.b.invokeFailCount ? ` / 失败${record.b.invokeFailCount}` : ''}</Text></div>
+                  </div>
+                ) : <Text type="secondary">-</Text>,
+              },
+            ]}
+          />
+        )}
+        {compareTaskA.data && compareTaskB.data && (
+          <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+            {compareTaskA.data.passRate != null && (
+              <Tag color="geekblue">{t('evaluation.passRate')}: {compareTaskA.data.passRate.toFixed(1)}%</Tag>
+            )}
+            {compareTaskB.data.passRate != null && (
+              <Tag color="geekblue">{t('evaluation.passRate')}: {compareTaskB.data.passRate.toFixed(1)}%</Tag>
+            )}
+          </div>
+        )}
       </Modal>
     </PageContainer>
   );

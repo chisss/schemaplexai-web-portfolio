@@ -46,6 +46,7 @@ export interface ChatMessageItem {
     approvalId?: string;
     toolCode: string;
     command: string;
+    actions?: string[];
   };
   /** 对话轮次索引（用于回滚） */
   turnIndex?: number;
@@ -190,6 +191,7 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [conversationId, setConversationId] = useState<string>();
   const [isPending, setIsPending] = useState(false);
+  const [requiredInputExecutionId, setRequiredInputExecutionId] = useState<string>();
   const [error, setError] = useState<string>();
 
   const abortRef = useRef<AbortController | null>(null);
@@ -316,45 +318,45 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
     setMessages([]);
     setError(undefined);
     setIsPending(false);
+    setRequiredInputExecutionId(undefined);
     persistConversation(undefined);
   }, [persistConversation]);
 
   useEffect(() => {
-    abortRef.current?.abort();
-    abortRef.current = null;
-    connectTokenRef.current += 1;
+    const restoreToken = ++connectTokenRef.current;
+    const savedConversationId = storageKey ? localStorage.getItem(storageKey) || undefined : undefined;
     setMessages([]);
     setError(undefined);
-    setIsPending(false);
-    if (!storageKey) {
-      setConversationId(undefined);
-      return;
-    }
-    const savedConversationId = localStorage.getItem(storageKey) || undefined;
+    setRequiredInputExecutionId(undefined);
     setConversationId(savedConversationId);
-  }, [storageKey]);
+    setIsPending(Boolean(savedConversationId));
 
-  useEffect(() => {
-    if (!conversationId) {
-      setMessages([]);
-      return;
+    // 只恢复进入对话时已保存的历史，避免首次提交返回会话 ID 后覆盖当前流式消息。
+    if (savedConversationId) {
+      fetchConversationHistory(savedConversationId)
+        .then((response) => {
+          if (restoreToken === connectTokenRef.current) {
+            setMessages(toChatMessages(response.data));
+          }
+        })
+        .catch(() => {
+          if (restoreToken === connectTokenRef.current) {
+            setError('对话历史恢复失败');
+          }
+        })
+        .finally(() => {
+          if (restoreToken === connectTokenRef.current) {
+            setIsPending(false);
+          }
+        });
     }
-    let cancelled = false;
-    fetchConversationHistory(conversationId)
-      .then((response) => {
-        if (!cancelled) {
-          setMessages(toChatMessages(response.data));
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setError('对话历史恢复失败');
-        }
-      });
+
     return () => {
-      cancelled = true;
+      connectTokenRef.current += 1;
+      abortRef.current?.abort();
+      abortRef.current = null;
     };
-  }, [conversationId]);
+  }, [storageKey]);
 
   const rollbackToTurn = useCallback(async (turnIndex: number) => {
     if (!conversationId || isPending) {
@@ -378,7 +380,9 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
     executionId: string,
     retryCount = 0,
     connectToken = connectTokenRef.current,
+    onConnected?: () => Promise<void>,
   ): Promise<void> => {
+    if (connectToken !== connectTokenRef.current) return;
     const controller = abortRef.current;
     const headers: Record<string, string> = { Accept: 'text/event-stream' };
     if (accessToken) {
@@ -388,6 +392,7 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
       headers['X-Tenant-Id'] = tenantId;
     }
 
+    let submittingInput = false;
     try {
       const response = await fetch(`/api/agents/${agentId}/executions/${executionId}/events`, {
         method: 'GET',
@@ -398,12 +403,23 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
         throw new Error('SSE connect failed');
       }
       const reader = response.body.getReader();
+      if (onConnected) {
+        if (connectToken !== connectTokenRef.current) {
+          void reader.cancel().catch(() => undefined);
+          return;
+        }
+        submittingInput = true;
+        await onConnected();
+        submittingInput = false;
+        onConnected = undefined;
+      }
       const decoder = new TextDecoder('utf-8');
       let buffer = '';
       let completed = false;
 
       while (true) {
         const { done, value } = await reader.read();
+        if (connectToken !== connectTokenRef.current) return;
         if (done) {
           break;
         }
@@ -457,7 +473,9 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
             appendAssistantChunk(content);
           } else if (event.eventType === 'APPROVAL_REQUIRED') {
             const approvalPayload = payload as Record<string, unknown> | undefined;
-            const command = String(approvalPayload?.command ?? approvalPayload?.args ?? '');
+            const args = approvalPayload?.toolCommand ?? approvalPayload?.command ?? approvalPayload?.args;
+            const command = typeof args === 'string' ? args : args == null ? '' : JSON.stringify(args);
+            setRequiredInputExecutionId(undefined);
             replaceAssistantMessage(content || '需要您的审批才能继续执行', {
               timestamp: event.timestamp,
               elapsedMs: event.elapsedMs,
@@ -467,10 +485,11 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
                 ? {
                     ...m,
                     approvalMeta: {
-                      executionId: event.executionId ?? '',
+                      executionId,
                       approvalId: typeof approvalPayload?.approvalId === 'string' ? approvalPayload.approvalId : undefined,
                       toolCode: String(approvalPayload?.toolCode ?? ''),
                       command,
+                      actions: stringArrayValue(approvalPayload?.actions),
                     },
                   }
                 : m
@@ -505,13 +524,16 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
             setError(failureMessage);
             completed = true;
             break;
-          } else if (event.eventType === 'PAUSED') {
+          } else if (event.eventType === 'REQUIRE_INPUT' || event.eventType === 'PAUSED') {
             const pausedMessage = content || '执行已暂停，等待人工处理';
             replaceAssistantMessage(pausedMessage, {
               timestamp: event.timestamp,
               elapsedMs: event.elapsedMs,
               executionState: resolveExecutionStateSnapshot(event, 'PAUSED', pausedMessage),
             });
+            if (event.eventType === 'REQUIRE_INPUT') {
+              setRequiredInputExecutionId(executionId);
+            }
             completed = true;
             break;
           } else if (event.eventType === 'FALLBACK_USED') {
@@ -532,10 +554,9 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
             completed = true;
             break;
           } else if (event.eventType === 'COMPLETED' || event.eventType === 'CANCELLED') {
-            const completedContent = typeof payload?.content === 'string' && payload.content
-              ? (payload.content as string) : undefined;
+            const finalOutput = payload?.finalOutput || payload?.content;
             finishAssistantMessage({
-              content: completedContent,
+              content: typeof finalOutput === 'string' && finalOutput ? finalOutput : undefined,
               timestamp: event.timestamp,
               elapsedMs: event.elapsedMs,
             });
@@ -552,20 +573,20 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
       if (!completed) {
         throw new Error('SSE disconnected');
       }
+      void reader.cancel().catch(() => undefined);
     } catch (exception) {
+      if (connectToken !== connectTokenRef.current) return;
+      if (submittingInput) throw exception;
       const message = exception instanceof Error ? exception.message : '连接中断';
       if (exception instanceof Error && exception.name === 'AbortError') {
         finishAssistantMessage({ content: '已取消当前请求' });
-        return;
-      }
-      if (connectToken !== connectTokenRef.current) {
         return;
       }
       if (retryCount < MAX_SSE_RETRY) {
         await new Promise((resolve) => {
           window.setTimeout(resolve, SSE_RETRY_DELAYS[retryCount]);
         });
-        return connectExecutionStream(agentId, executionId, retryCount + 1, connectToken);
+        return connectExecutionStream(agentId, executionId, retryCount + 1, connectToken, onConnected);
       }
       replaceAssistantMessage(message || '连接中断，请重试');
       setError(message || '连接中断，请重试');
@@ -589,6 +610,7 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
       reasoningStrength?: string;
       outputFormat?: string;
     },
+    connectToken: number,
   ): Promise<void> => {
     const controller = abortRef.current;
     const headers: Record<string, string> = {
@@ -618,6 +640,7 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
 
       while (true) {
         const { done, value } = await reader.read();
+        if (connectToken !== connectTokenRef.current) return;
         if (done) {
           break;
         }
@@ -662,6 +685,7 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
       }
       finishAssistantMessage();
     } catch (exception) {
+      if (connectToken !== connectTokenRef.current) return;
       if (exception instanceof Error && exception.name === 'AbortError') {
         finishAssistantMessage({ content: '已取消当前请求' });
         return;
@@ -711,7 +735,7 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
             attachmentIds,
             reasoningStrength,
             outputFormat,
-          });
+          }, connectToken);
         } else {
           const startedAt = Date.now();
           const response = await directChat({
@@ -722,6 +746,7 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
             reasoningStrength,
             outputFormat,
           } satisfies DirectChatDTO);
+          if (connectToken !== connectTokenRef.current) return;
           persistConversation(response.data.conversationId);
           const completedAt = response.data.createdAt ?? new Date().toISOString();
           replaceAssistantMessage(response.data.reply || '', {
@@ -745,6 +770,7 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
         executionMode,
         model,
       });
+      if (connectToken !== connectTokenRef.current) return;
       const submitResult = response.data;
       persistConversation(submitResult.conversationId);
 
@@ -786,12 +812,15 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
       }
       await connectExecutionStream(targetId, submitResult.executionId, 0, connectToken);
     } catch (exception) {
+      if (connectToken !== connectTokenRef.current) return;
       const messageText = exception instanceof Error ? exception.message : '发送失败';
       replaceAssistantMessage(messageText);
       setError(messageText);
     } finally {
-      setIsPending(false);
-      abortRef.current = null;
+      if (connectToken === connectTokenRef.current) {
+        setIsPending(false);
+        abortRef.current = null;
+      }
     }
   }, [
     appendAssistantPlaceholder,
@@ -807,63 +836,88 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
     targetId,
   ]);
 
-  const submitApproval = useCallback(async (
+  const resumeExecution = useCallback(async (
     executionId: string,
-    decision: 'approve' | 'deny' | 'approve_always',
+    input: Parameters<typeof submitExecutionInput>[2],
+  ) => {
+    if (!targetId || isPending) return false;
+
+    setError(undefined);
+    setIsPending(true);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const connectToken = ++connectTokenRef.current;
+    let accepted = false;
+    try {
+      // 事件流不重放旧事件，先建立订阅再恢复执行。
+      await connectExecutionStream(targetId, executionId, 0, connectToken, async () => {
+        await submitExecutionInput(targetId, executionId, input);
+        if (connectToken !== connectTokenRef.current) return;
+
+        setRequiredInputExecutionId(undefined);
+        if ('approvalDecision' in input) {
+          setMessages((current) => current.map((message) => {
+            const approval = message.approvalMeta;
+            return approval?.executionId === executionId && approval.approvalId === input.approvalId
+              ? { ...message, approvalMeta: undefined }
+              : message;
+          }));
+        } else if (input.message) {
+          appendUserMessage(input.message);
+        }
+        appendAssistantPlaceholder();
+        accepted = true;
+      });
+      return accepted;
+    } catch (exception) {
+      if (connectToken === connectTokenRef.current) {
+        setError(exception instanceof Error ? exception.message : '提交执行输入失败');
+      }
+      return false;
+    } finally {
+      if (connectToken === connectTokenRef.current) {
+        controller.abort();
+        abortRef.current = null;
+        setIsPending(false);
+      }
+    }
+  }, [appendAssistantPlaceholder, appendUserMessage, connectExecutionStream, isPending, targetId]);
+
+  const submitApproval = useCallback((
+    executionId: string,
+    approvalDecision: 'approve' | 'deny' | 'approve_always',
     toolCode?: string,
     toolCommand?: string,
     approvalId?: string,
-  ) => {
-    if (!targetId || isPending) {
-      return;
-    }
-    setError(undefined);
-    setIsPending(true);
-    appendAssistantPlaceholder();
-    abortRef.current = new AbortController();
-    connectTokenRef.current += 1;
-    const connectToken = connectTokenRef.current;
+  ) => resumeExecution(executionId, { approvalDecision, approvalId, toolCode, toolCommand }), [resumeExecution]);
 
-    try {
-      await submitExecutionInput(targetId, executionId, {
-        approvalDecision: decision,
-        approvalId,
-        toolCode,
-        toolCommand,
-      });
-      await connectExecutionStream(targetId, executionId, 0, connectToken);
-    } catch (exception) {
-      const messageText = exception instanceof Error ? exception.message : '审批提交失败';
-      replaceAssistantMessage(messageText);
-      setError(messageText);
-    } finally {
-      setIsPending(false);
-      abortRef.current = null;
-    }
-  }, [
-    appendAssistantPlaceholder,
-    connectExecutionStream,
-    isPending,
-    replaceAssistantMessage,
-    targetId,
-  ]);
+  const provideExecutionInput = useCallback((input: string) => {
+    const message = input.trim();
+    return requiredInputExecutionId && message
+      ? resumeExecution(requiredInputExecutionId, { message })
+      : Promise.resolve(false);
+  }, [requiredInputExecutionId, resumeExecution]);
 
   const cancel = useCallback(() => {
+    connectTokenRef.current += 1;
     abortRef.current?.abort();
     abortRef.current = null;
+    finishAssistantMessage({ content: '已取消当前请求' });
     setIsPending(false);
-  }, []);
+  }, [finishAssistantMessage]);
 
   return {
     messages,
     conversationId,
     isPending,
+    requiredInputExecutionId,
     error,
     sendMessage,
     appendUserMessage,
     appendAssistantPlaceholder,
     replaceAssistantMessage,
     submitApproval,
+    provideExecutionInput,
     cancel,
     resetConversation,
     rollbackToTurn,

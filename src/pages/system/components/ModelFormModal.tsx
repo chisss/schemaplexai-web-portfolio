@@ -10,14 +10,11 @@ import { ThunderboltOutlined, CheckCircleOutlined, CloseCircleOutlined } from '@
 import { useTranslation } from 'react-i18next';
 import { useCreateAiModel, useUpdateAiModel, useTestModelConnectivity, useDictItems } from '@/api/system';
 import AiModelIcon from '@/components/model/AiModelIcon';
+import { formatModelUseCaseLabel } from '@/utils/aiModel';
 import type { AiModel, AiModelCreateDTO, AiModelUpdateDTO, ConnectivityTestResult } from '@/types/system';
 
 const DOUBAO_MULTIMODAL_BASE_URL = 'https://ark.cn-beijing.volces.com/api/v3/embeddings/multimodal';
 const DOUBAO_EMBEDDING_BASE_URL = 'https://ark.cn-beijing.volces.com/api/v3/embeddings';
-const PROTOCOL_OPTIONS = [
-  { label: 'OpenAI 协议', value: 'openai' },
-  { label: 'Anthropic 协议', value: 'anthropic' },
-];
 
 const EXTRA_PROVIDER_OPTIONS = [
   'Claude', 'Ollama', 'Azure', 'Meta', 'Midjourney', 'HuggingFace', 'ByteDance', 'OpenRouter',
@@ -213,7 +210,7 @@ export default function ModelFormModal({
   }));
 
   const useCaseOptions = useCaseItems.map((item) => ({
-    label: item.itemLabel,
+    label: formatModelUseCaseLabel(item.itemValue, item.itemLabel),
     value: item.itemValue,
   }));
 
@@ -278,7 +275,10 @@ export default function ModelFormModal({
             name="protocol"
             rules={[{ required: true, message: t('system.model.protocolRequired') }]}
           >
-            <Select options={PROTOCOL_OPTIONS} placeholder={t('system.model.protocolPlaceholder')} />
+            <Select options={[
+              { label: t('system.model.protocolOpenai'), value: 'openai' },
+              { label: t('system.model.protocolAnthropic'), value: 'anthropic' },
+            ]} placeholder={t('system.model.protocolPlaceholder')} />
           </Form.Item>
         </div>
 

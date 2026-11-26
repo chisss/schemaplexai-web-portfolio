@@ -5,6 +5,7 @@ import {
   SoundOutlined,
 } from '@ant-design/icons';
 import type { ComponentType } from 'react';
+import i18n from '@/i18n';
 
 type UseCaseMeta = {
   key: string;
@@ -69,15 +70,20 @@ export function normalizeModelUseCase(useCase?: string): string {
 
 export function getModelUseCaseMeta(useCase?: string): UseCaseMeta {
   const key = normalizeModelUseCase(useCase);
-  return USE_CASE_META_MAP[key] ?? {
+  const meta = USE_CASE_META_MAP[key];
+  if (meta) {
+    return { ...meta, label: i18n.t(`system.model.useCases.${key}`, { defaultValue: meta.label }) };
+  }
+  return {
     ...DEFAULT_META,
     key,
     label: useCase?.trim() || DEFAULT_META.label,
   };
 }
 
-export function formatModelUseCaseLabel(useCase?: string): string {
-  return getModelUseCaseMeta(useCase).label;
+export function formatModelUseCaseLabel(useCase?: string, fallbackLabel?: string): string {
+  const meta = getModelUseCaseMeta(useCase);
+  return i18n.t(`system.model.useCases.${meta.key}`, { defaultValue: fallbackLabel || meta.label });
 }
 
 export function isEmbeddingUseCase(useCase?: string): boolean {

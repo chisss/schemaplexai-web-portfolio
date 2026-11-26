@@ -173,8 +173,8 @@ export default function RouteRuleFormModal({
           type="info"
           showIcon
           className="mb-4"
-          message="路由规则使用说明"
-          description="当 Agent 绑定的是单个模型时，模型调用失败会按这里配置的降级链路继续尝试。每条链路只允许使用同一 use_case 的模型。"
+          message={t('system.route.usageTitle')}
+          description={t('system.route.usageDescription')}
         />
 
         {/* 基础信息 */}
@@ -209,7 +209,9 @@ export default function RouteRuleFormModal({
           label={t('system.route.primaryModel')}
           name="primaryModelId"
           rules={[{ required: true, message: t('system.route.primaryModelRequired') }]}
-          extra={primaryModel ? `当前链路用途：${formatModelUseCaseLabel(primaryModel.useCase)}` : '请选择主模型后，备用/兜底模型将自动限制为同一用途'}
+          extra={primaryModel
+            ? t('system.route.currentUseCase', { useCase: formatModelUseCaseLabel(primaryModel.useCase) })
+            : t('system.route.selectPrimaryHint')}
         >
           <Select
             showSearch

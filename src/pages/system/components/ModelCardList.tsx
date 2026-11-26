@@ -168,7 +168,7 @@ function ModelCard({
       <div style={{ padding: '16px 20px', flex: 1 }}>
         {/* Model ID */}
         <div style={{ marginBottom: 14 }}>
-          <Tooltip title="Model ID">
+          <Tooltip title={t('system.model.modelId')}>
             <code
               style={{
                 fontSize: 12,
@@ -222,7 +222,7 @@ function ModelCard({
             </Tooltip>
           )}
           {model.maxQuotaTokens != null && (
-            <Tooltip title="模型累计 Tokens 限额">
+            <Tooltip title={t('system.model.maxQuotaTokens')}>
               <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13, color: isDark ? '#86909C' : '#4E5969' }}>
                 <ThunderboltOutlined style={{ color: 'var(--color-primary)' }} />
                 {model.maxQuotaTokens}
@@ -243,7 +243,7 @@ function ModelCard({
 
         <div style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Tag color={(model.runtimeErrorRate1m ?? 0) >= 20 ? 'red' : (model.runtimeErrorRate1m ?? 0) >= 5 ? 'gold' : 'green'}>
-            Error {(model.runtimeErrorRate1m ?? 0).toFixed(2)}%
+            {t('system.model.runtimeErrorRate', { rate: (model.runtimeErrorRate1m ?? 0).toFixed(2) })}
           </Tag>
           <Tag color="blue">
             P95 {model.runtimeP95LatencyMs ?? 0}ms
@@ -457,7 +457,7 @@ export default function ModelCardList({
       render: (protocol: string) => <Tag color="geekblue">{protocol || 'openai'}</Tag>,
     },
     {
-      title: '模型用途',
+      title: t('system.model.useCase'),
       dataIndex: 'useCase',
       key: 'useCase',
       render: (useCase: string) => {
@@ -499,12 +499,12 @@ export default function ModelCardList({
       },
     },
     {
-      title: '实时指标',
+      title: t('system.model.runtimeMetrics'),
       key: 'runtimeMetrics',
       render: (_: unknown, record: AiModel) => (
         <Space size={[4, 4]} wrap>
           <Tag color={(record.runtimeErrorRate1m ?? 0) >= 20 ? 'red' : (record.runtimeErrorRate1m ?? 0) >= 5 ? 'gold' : 'green'}>
-            Error {(record.runtimeErrorRate1m ?? 0).toFixed(2)}%
+            {t('system.model.runtimeErrorRate', { rate: (record.runtimeErrorRate1m ?? 0).toFixed(2) })}
           </Tag>
           <Tag color="blue">P95 {record.runtimeP95LatencyMs ?? 0}ms</Tag>
         </Space>

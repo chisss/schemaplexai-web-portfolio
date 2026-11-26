@@ -880,9 +880,9 @@ export default function SecurityComplianceCenter() {
   });
 
   useEffect(() => {
-    const next = policiesQuery.data?.records?.[0]?.id;
-    if (next && !selectedPolicyId) {
-      setSelectedPolicyId(next);
+    const records = policiesQuery.data?.records ?? [];
+    if (!records.some((item) => item.id === selectedPolicyId)) {
+      setSelectedPolicyId(records[0]?.id);
     }
   }, [policiesQuery.data?.records, selectedPolicyId]);
 
@@ -1657,7 +1657,7 @@ export default function SecurityComplianceCenter() {
             getKey: (item) => item.id,
             renderItem: (item) => (
               <Space orientation="vertical" size={2}>
-                <Text strong>{scopeLabel(item.bindingType)}</Text>
+                <Text strong>{scopeLabel(item.bindingType, t)}</Text>
                 <Text type="secondary">{item.targetName || t('security.common.currentTenant')}</Text>
               </Space>
             ),
@@ -2208,7 +2208,7 @@ export default function SecurityComplianceCenter() {
                   getKey: (item) => item.id,
                   renderItem: (item) => (
                     <Space orientation="vertical" size={2}>
-                      <Text strong>{scopeLabel(item.bindingType)}</Text>
+                      <Text strong>{scopeLabel(item.bindingType, t)}</Text>
                       <Text type="secondary">{item.targetName || t('security.common.currentTenant')}</Text>
                     </Space>
                   ),
@@ -2664,12 +2664,7 @@ export default function SecurityComplianceCenter() {
                       <Row gutter={12}>
                         <Col span={8}>
                           <Form.Item {...field} label={t('security.label.matchType')} name={[field.name, 'matchType']}>
-                            <Select options={[
-                              { label: t('security.matchType.contains'), value: 'contains' },
-                              { label: t('security.matchType.exact'), value: 'exact' },
-                              { label: t('security.matchType.regex'), value: 'regex' },
-                            ]}
-                            />
+                            <Select options={getMatchTypeOptions(t)} />
                           </Form.Item>
                         </Col>
                         <Col span={8}>

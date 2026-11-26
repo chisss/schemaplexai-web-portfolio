@@ -29,7 +29,6 @@ interface ProjectOption {
 
 type ContextCreateFormValues = ContextCreateDTO & {
   initialContent?: string;
-  linkedProjectIds?: string[];
 };
 
 /** 上下文层级对应颜色 */
@@ -49,6 +48,7 @@ export default function ContextCreate() {
   const [form] = Form.useForm<ContextCreateFormValues>();
   const createContext = useCreateContext();
   const [selectedLevel, setSelectedLevel] = useState<string>('project');
+  const requiresProject = selectedLevel === 'project' || selectedLevel === 'task';
 
   // 加载已有上下文列表，用于关联多选
   const { data: contextPage } = useContextList({ page: 1, size: 100 });
@@ -69,8 +69,8 @@ export default function ContextCreate() {
     }));
   }, [allWorkspaces]);
 
-  // 选中的项目
-  const [selectedProjects, setSelectedProjects] = useState<string[]>([]);
+  const selectedProjectId = Form.useWatch('projectId', form);
+  const selectedProject = projectOptions.find((project) => project.value === selectedProjectId);
 
   // Agent 辅助编写：按内置位置筛选，返回该位置内置Agent
   const { data: agentPage } = useAgentList({ page: 1, size: 100, builtinPosition: 'context-create' });
@@ -90,17 +90,9 @@ export default function ContextCreate() {
   const { status, logs, result, executionId, startExecution, provideInput, cancel } = useAgentExecution(selectedAgentId);
 
   // 拼接项目路径前缀（不可编辑）
-  const projectPathBlock = useMemo(() => {
-    if (selectedProjects.length === 0) return '';
-    const paths = selectedProjects
-      .map((pid) => {
-        const proj = projectOptions.find((p) => p.value === pid);
-        return proj?.localPath ? `【${proj.label}】: ${proj.localPath}` : null;
-      })
-      .filter(Boolean);
-    if (paths.length === 0) return '';
-    return PROJECT_PATH_PREFIX + paths.join('\n') + '\n\n';
-  }, [selectedProjects, projectOptions]);
+  const projectPathBlock = selectedProject?.localPath
+    ? `${PROJECT_PATH_PREFIX}【${selectedProject.label}】: ${selectedProject.localPath}\n\n`
+    : '';
 
   // 项目变更时，自动将路径前缀填入 agentPrompt（仅首次追加）
   useEffect(() => {
@@ -165,11 +157,8 @@ export default function ContextCreate() {
   }, [form, result, status, t]);
 
   const onFinish = (values: ContextCreateFormValues) => {
-    // 关联项目取选中的 workspace ID 列表
-    const linkedProjectIds = selectedProjects.filter(Boolean);
-    const payload: ContextCreateFormValues = { ...values, linkedProjectIds };
     createContext.mutate(
-      payload,
+      values,
       {
         onSuccess: () => {
           message.success(t('common.createSuccess'));
@@ -242,17 +231,17 @@ export default function ContextCreate() {
 
             {selectedLevel !== 'global' && (
               <Form.Item
+                name="projectId"
                 label={t('context.create.linkedProject')}
                 extra={t('context.create.linkedProjectHint')}
+                preserve={false}
+                rules={[{ required: requiresProject }]}
               >
                 <Select
-                  mode="multiple"
                   size="large"
-                  placeholder={t('context.create.linkedProjectPlaceholder')}
+                  placeholder={t('context.create.linkedProject')}
                   allowClear
                   showSearch
-                  value={selectedProjects}
-                  onChange={setSelectedProjects}
                   filterOption={(input, opt) =>
                     String(opt?.label ?? '').toLowerCase().includes(input.toLowerCase())
                   }
@@ -313,8 +302,8 @@ export default function ContextCreate() {
                   <Space>
                     <RobotOutlined style={{ color: '#165DFF' }} />
                     <span style={{ fontWeight: 500 }}>{t('context.agentAssist.title')}</span>
-                    {selectedProjects.length > 0 && (
-                      <Tag color="blue">{selectedProjects.length} {t('context.create.projectSelected') || '个项目'}</Tag>
+                    {selectedProject && (
+                      <Tag color="blue">{selectedProject.label}</Tag>
                     )}
                   </Space>
                 ),
@@ -350,12 +339,7 @@ export default function ContextCreate() {
                             message={
                               <Space direction="vertical" size={2} style={{ width: '100%' }}>
                                 <span style={{ fontWeight: 500 }}>{t('context.agentAssist.projectPaths')}:</span>
-                                {selectedProjects.map((pid) => {
-                                  const proj = projectOptions.find((p) => p.value === pid);
-                                  return proj?.localPath ? (
-                                    <code key={pid} style={{ fontSize: 12 }}>{proj.localPath}</code>
-                                  ) : null;
-                                })}
+                                <code style={{ fontSize: 12 }}>{selectedProject?.localPath}</code>
                               </Space>
                             }
                             style={{ marginBottom: 8, background: '#f6ffed', borderColor: '#b7eb8f' }}

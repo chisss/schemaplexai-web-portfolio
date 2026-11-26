@@ -195,13 +195,15 @@ export function resolveRouteContext(pathname: string, t: TFunction): RouteContex
   const isSemanticWorkbench = segments.length === 3
     && segments[0] === 'data-management'
     && segments[1] === 'semantic-models';
-  const pageLabel = isSemanticWorkbench
+  const isOntologyConfiguration = segments.length === 4
+    && segments[0] === 'data-management' && segments[1] === 'semantic-models' && segments[3] === 'configuration';
+  const pageLabel = isOntologyConfiguration ? t('semantic.configuration.navTitle') : isSemanticWorkbench
     ? t('semantic.workbench.title')
     : exactLabelKey
       ? t(exactLabelKey)
       : translatePathSegment(segments[segments.length - 1], t);
   const trailLabel = segments
-    .map((segment, index) => (isSemanticWorkbench && index === segments.length - 1
+    .map((segment, index) => ((isSemanticWorkbench || isOntologyConfiguration) && index === segments.length - 1
       ? pageLabel
       : translatePathSegment(segment, t)))
     .join(' / ');

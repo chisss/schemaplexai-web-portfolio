@@ -23,70 +23,6 @@ function normalizeChunkName(value: string) {
   return value.replaceAll('@', '').replaceAll('/', '-').replaceAll('.', '-');
 }
 
-function resolveAntdChunk(modulePath: string) {
-  if (modulePath.startsWith('@ant-design/')) {
-    return 'vendor-antd-core';
-  }
-
-  const normalizedPath = modulePath.replace(/^antd\/(?:es|lib)\//, '');
-  const componentName = normalizedPath.split('/')[0];
-
-  const groupMap: Record<string, string> = {
-    app: 'core',
-    alert: 'core',
-    avatar: 'core',
-    badge: 'core',
-    breadcrumb: 'core',
-    button: 'core',
-    'config-provider': 'core',
-    divider: 'core',
-    drawer: 'core',
-    dropdown: 'core',
-    flex: 'core',
-    grid: 'core',
-    layout: 'core',
-    locale: 'core',
-    menu: 'core',
-    message: 'core',
-    modal: 'core',
-    notification: 'core',
-    pagination: 'core',
-    popconfirm: 'core',
-    popover: 'core',
-    result: 'core',
-    space: 'core',
-    spin: 'core',
-    steps: 'core',
-    style: 'core',
-    switch: 'core',
-    theme: 'core',
-    typography: 'core',
-    card: 'async',
-    collapse: 'async',
-    'date-picker': 'async',
-    descriptions: 'async',
-    empty: 'async',
-    form: 'async',
-    image: 'async',
-    input: 'async',
-    'input-number': 'async',
-    list: 'async',
-    mentions: 'async',
-    progress: 'async',
-    radio: 'async',
-    select: 'async',
-    skeleton: 'async',
-    table: 'async',
-    tabs: 'async',
-    tag: 'async',
-    'time-picker': 'async',
-    tooltip: 'async',
-  };
-
-  const group = groupMap[componentName] ?? 'core';
-  return `vendor-antd-${group}`;
-}
-
 function resolveVendorChunk(id: string) {
   const modulePath = getNodeModulePath(id);
   if (!modulePath) {
@@ -101,7 +37,8 @@ function resolveVendorChunk(id: string) {
     return 'vendor-antd-icons';
   }
   if (modulePath.startsWith('antd/') || modulePath.startsWith('@ant-design/')) {
-    return resolveAntdChunk(modulePath);
+    // Ant Design 组件和基础模块相互引用，统一分包以保留模块初始化顺序。
+    return 'vendor-antd';
   }
   if (modulePath.startsWith('@lobehub/icons/')) {
     return 'vendor-ai-icons';
@@ -171,8 +108,7 @@ export default defineConfig({
           return deps;
         }
 
-        return deps.filter((dependency) => !dependency.includes('vendor-antd-async')
-          && !dependency.includes('vendor-ai-icons'));
+        return deps.filter((dependency) => !dependency.includes('vendor-ai-icons'));
       },
     },
     rollupOptions: {

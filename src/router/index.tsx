@@ -47,6 +47,7 @@ const ApiGatewayDetail = lazy(() => import('@/pages/integration/gateway/ApiGatew
 const DatabaseConnection = lazy(() => import('@/pages/integration/DatabaseConnection'));
 const DatabaseText2Sql = lazy(() => import('@/pages/integration/DatabaseText2Sql'));
 const SemanticModelCatalog = lazy(() => import('@/pages/semantic/SemanticModelCatalog'));
+const SemanticConfigurationPage = lazy(() => import('@/pages/semantic/SemanticConfigurationPage'));
 const SemanticWorkbench = lazy(() => import('@/pages/semantic/SemanticWorkbench'));
 const InAppInbox = lazy(() => import('@/pages/notification/InAppInbox'));
 const NotificationRecordList = lazy(() => import('@/pages/notification/NotificationRecordList'));
@@ -187,6 +188,10 @@ const router = createBrowserRouter([
       {
         path: 'data-management/semantic-models',
         element: renderLazy(SemanticModelCatalog),
+      },
+      {
+        path: 'data-management/semantic-models/:modelId/configuration',
+        element: renderLazy(SemanticConfigurationPage),
       },
       {
         path: 'data-management/semantic-models/:modelId',

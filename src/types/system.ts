@@ -406,77 +406,9 @@ export interface AiModelRouteUpdateDTO {
   status?: string;
 }
 
-// ============ RAG 管理 ============
+// ============ RAG 管理（v2 定义迁至 ./rag，这里仅保持旧引用路径可用） ============
 
-export interface RagConfig {
-  tenantId?: string;
-  enabled: boolean;
-  // 向量模型
-  embeddingSource: string; // 'builtin' | 'api'
-  builtinEmbeddingModelId?: string;
-  builtinEmbeddingModelName?: string;
-  builtinEmbeddingDimension?: number;
-  vectorModelId?: string;
-  vectorModelName?: string;
-  provider?: string;
-  modelId?: string;
-  // 通用配置
-  collectionName: string;
-  chunkSize: number;
-  chunkOverlap: number;
-  retrievalTopK: number;
-  retrievalMinScore: number;
-  embeddingDimension?: number;
-  maxQuotaTokens?: number;
-  textCleaningEnabled: boolean;
-  // Reranker
-  rerankerEnabled: boolean;
-  rerankerSource: string; // 'builtin' | 'api'
-  builtinScoringModelId?: string;
-  builtinScoringModelName?: string;
-  rerankerTopN: number;
-  rerankerMinScore: number;
-  updatedAt?: string;
-}
-
-export interface RagConfigUpdateDTO {
-  enabled?: boolean;
-  embeddingSource?: string;
-  builtinEmbeddingModelId?: string;
-  vectorModelId?: string;
-  collectionName?: string;
-  chunkSize?: number;
-  chunkOverlap?: number;
-  retrievalTopK?: number;
-  retrievalMinScore?: number;
-  embeddingDimension?: number;
-  textCleaningEnabled?: boolean;
-  rerankerEnabled?: boolean;
-  rerankerSource?: string;
-  rerankerTopN?: number;
-  rerankerMinScore?: number;
-}
-
-export interface RagOperationLog {
-  id: string;
-  operationType: string;
-  sourceType?: string;
-  sourceId?: string;
-  contextId?: string;
-  modelConfigId?: string;
-  modelName?: string;
-  provider?: string;
-  collectionName?: string;
-  status: string;
-  chunkCount?: number;
-  retrievedCount?: number;
-  vectorDimension?: number;
-  requestChars?: number;
-  durationMs?: number;
-  errorMessage?: string;
-  metadata?: Record<string, any>;
-  createdAt?: string;
-}
+export type { RagConfig, RagConfigUpdateDTO, RagOperationLog } from './rag';
 
 // ============ 国际化管理 ============
 

@@ -32,6 +32,7 @@ import { useBeforeUnload, useBlocker, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageContainer from '@/components/PageContainer/PageContainer';
 import { useAvailableTools, useCreateAgent, useSaveTeamMembers, useCreateContextBinding, useDeleteContextBinding, useSaveAgentToolBindings } from '@/api/agent';
+import { useContextList } from '@/api/context';
 import { useAiModels, useTeamTemplates, useDictItemsByCode, useModelGroups } from '@/api/system';
 import type { AgentTeamMember, AvailableTool } from '@/types/agent';
 import { formatModelUseCaseLabel, isEmbeddingModel, isEmbeddingUseCase } from '@/utils/aiModel';
@@ -70,6 +71,68 @@ interface BindingEntry {
   sourceType: BindingSourceType;
 }
 
+function ExistingContextBindingForm({
+  agentType,
+  isSaving,
+  onBind,
+}: {
+  agentType: Step1Values['agentType'];
+  isSaving: boolean;
+  onBind: (contextId: string, title: string) => Promise<boolean>;
+}) {
+  const { t } = useTranslation();
+  const [selectedContext, setSelectedContext] = useState<{ value: string; label: string }>();
+  const [search, setSearch] = useState('');
+  const { data, isFetching } = useContextList({ page: 1, size: 50, keyword: search.trim() || undefined });
+
+  const handleBind = async () => {
+    if (selectedContext && await onBind(selectedContext.value, selectedContext.label)) {
+      setSelectedContext(undefined);
+      setSearch('');
+    }
+  };
+
+  return (
+    <Card size="small" className="mb-6 bg-gray-50 border-gray-200">
+      <Form layout="vertical">
+        <Form.Item
+          label={agentType === 'team'
+            ? `${t('agent.selectContext')}（${t('agent.allMembers')}）`
+            : t('agent.selectContext')}
+          htmlFor="agent-create-context"
+          extra={agentType === 'team'
+            ? `${t('agent.memberScopedContextTipTitle')} · ${t('agent.detail')} → ${t('agent.contextBinding')}`
+            : undefined}
+        >
+          <Select
+            id="agent-create-context"
+            showSearch
+            allowClear
+            labelInValue
+            filterOption={false}
+            onSearch={setSearch}
+            placeholder={t('agent.selectContextToBind')}
+            loading={isFetching}
+            value={selectedContext}
+            onChange={setSelectedContext}
+            options={(data?.records ?? []).map((item) => ({ value: item.id, label: item.name }))}
+          />
+        </Form.Item>
+        <Button
+          type="primary"
+          ghost
+          icon={<PlusOutlined />}
+          loading={isSaving}
+          disabled={!selectedContext}
+          onClick={handleBind}
+        >
+          {t('agent.create.addBinding')}
+        </Button>
+      </Form>
+    </Card>
+  );
+}
+
 export default function AgentCreate() {
   const { t } = useTranslation();
   const { message, modal } = AntApp.useApp();
@@ -104,9 +167,10 @@ export default function AgentCreate() {
 
   // -- 表单实例 --
   const [step1Form] = Form.useForm<Step1Values>();
-  const step1Values = Form.useWatch([], step1Form);
+  const step1Values = Form.useWatch([], { form: step1Form, preserve: true });
   const restorePromptShownRef = useRef(false);
   const leavePromptShownRef = useRef(false);
+  const completingRef = useRef(false);
   const draftReadyRef = useRef(false);
   const currentAgentId = agentId;
 
@@ -294,14 +358,14 @@ export default function AgentCreate() {
   ]);
 
   useBeforeUnload((event) => {
-    if (!hasDraftContent) {
+    if (!hasDraftContent || completingRef.current) {
       return;
     }
     event.preventDefault();
     event.returnValue = '';
   });
 
-  const blocker = useBlocker(hasDraftContent);
+  const blocker = useBlocker(() => hasDraftContent && !completingRef.current);
 
   useEffect(() => {
     if (blocker.state !== 'blocked' || leavePromptShownRef.current) {
@@ -515,22 +579,44 @@ export default function AgentCreate() {
     }
   };
 
+  const handleAddContextBinding = async (contextId: string, title: string) => {
+    if (!currentAgentId) return false;
+    try {
+      const { data } = await createContextBinding({
+        id: currentAgentId,
+        data: { sourceType: 'context_module', contextId, title },
+      });
+      const bindingId = data.id;
+      if (!bindingId) throw new Error(t('agent.create.bindingFail'));
+      setBindings((previous) => [...previous, {
+        key: bindingId,
+        title,
+        content: '',
+        sourceType: 'context_module',
+      }]);
+      message.success(t('agent.create.bindingAdded'));
+      return true;
+    } catch {
+      message.error(t('agent.create.bindingFail'));
+      return false;
+    }
+  };
+
   const handleToolSelectorConfirm = (tools: AvailableTool[]) => {
     setSelectedToolKeys(new Set(tools.map((tool) => buildToolSelectionKey(tool))));
     setToolSelectorOpen(false);
   };
 
-  // ===== 步骤3：完成配置 =====
-  const handleFinish = () => {
+  // ===== 步骤3：结束向导 =====
+  const exitWizard = () => {
+    completingRef.current = true;
     clearDraft();
-    message.success(t('agent.create.configSuccess'));
     navigate(`/agent/${agentIdRef.current || agentId}`);
   };
 
-  // ===== 步骤3：跳过绑定 =====
-  const handleSkip = () => {
-    clearDraft();
-    navigate(`/agent/${agentIdRef.current || agentId}`);
+  const handleFinish = () => {
+    message.success(t('agent.create.configSuccess'));
+    exitWizard();
   };
 
   // ===== 成员表格列定义 =====
@@ -941,12 +1027,12 @@ export default function AgentCreate() {
         </Card>
       )}
 
-      {/* 从上下文模块（开发中） */}
       {bindingSourceType === 'context_module' && (
-        <div className="flex flex-col items-center justify-center py-12 text-gray-400 mb-6">
-          <InfoCircleOutlined style={{ fontSize: 40, marginBottom: 12 }} />
-          <p className="text-base">{t('agent.create.featureComingSoon')}</p>
-        </div>
+        <ExistingContextBindingForm
+          agentType={agentType}
+          isSaving={isSavingBinding}
+          onBind={handleAddContextBinding}
+        />
       )}
 
       {/* GitLab 导入 */}
@@ -997,7 +1083,7 @@ export default function AgentCreate() {
           {t('agent.create.prevStep')}
         </Button>
         <Space>
-          <Button size="large" ghost onClick={handleSkip}>
+          <Button size="large" ghost onClick={exitWizard}>
             {t('agent.create.skipForNow')}
           </Button>
           <Button

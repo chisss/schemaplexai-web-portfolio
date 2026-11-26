@@ -437,10 +437,10 @@ export default function AIChatAssistant() {
     toolCommand: string,
     approvalId?: string,
   ) => {
-    try {
-      await chat.submitApproval(executionId, decision, toolCode, toolCommand, approvalId);
+    const accepted = await chat.submitApproval(executionId, decision, toolCode, toolCommand, approvalId);
+    if (accepted) {
       message.success(decision === 'deny' ? '已拒绝' : '已批准');
-    } catch {
+    } else {
       message.error('审批操作失败');
     }
   }, [chat, message]);
@@ -684,6 +684,12 @@ export default function AIChatAssistant() {
   }, [chat.isPending, closeImmersive, immersiveVisible]);
 
   const handleSend = async () => {
+    if (chat.requiredInputExecutionId) {
+      if (await chat.provideExecutionInput(inputValue)) {
+        setInputValue('');
+      }
+      return;
+    }
     if (imageMode) {
       await handleImageGenerate();
       return;
@@ -1071,7 +1077,12 @@ export default function AIChatAssistant() {
           ) : (
             chat.messages.map((item, index) => (
               <div key={item.id}>
-                <ChatBubble message={item} onRollback={handleRollback} onApprovalDecision={handleApprovalDecision} />
+                <ChatBubble
+                  message={item}
+                  onRollback={handleRollback}
+                  onApprovalDecision={handleApprovalDecision}
+                  approvalPending={chat.isPending}
+                />
                 {item.role === 'assistant' ? (
                   <ExecutionStateCard
                     state={item.executionState}
@@ -1168,7 +1179,9 @@ export default function AIChatAssistant() {
                 value={inputValue}
                 onChange={(event) => setInputValue(event.target.value)}
                 onFocus={scheduleOpenImmersiveOnFocus}
-                placeholder={imageMode ? t('chat.imageInputPlaceholder') : t('chat.taskInputPlaceholder')}
+                placeholder={chat.requiredInputExecutionId
+                  ? t('execution.inputPlaceholder')
+                  : t(imageMode ? 'chat.imageInputPlaceholder' : 'chat.taskInputPlaceholder')}
                 autoSize={{ minRows: 3, maxRows: 10 }}
                 variant="borderless"
                 onPressEnter={(event) => {

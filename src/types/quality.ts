@@ -288,6 +288,23 @@ export interface QualityIssueStatistics {
   ignored: number;
 }
 
+export interface QualityAssessmentCoverage {
+  rules?: {
+    mode: 'configured' | 'all_detectors' | 'no_content';
+    configuredRuleCount: number;
+    enabledRuleCount: number;
+    detectorsAttempted: number;
+    detectorsCompleted: number;
+    detectorsFailed: number;
+  };
+  model?: {
+    status: 'skipped' | 'unknown' | 'failed' | 'completed';
+    reason?: string;
+    resolvedProfileId?: string;
+    resolvedModelId?: string;
+  };
+}
+
 export interface QualityTask {
   id: string;
   taskNo: string;
@@ -308,6 +325,7 @@ export interface QualityTask {
   failedItems?: number;
   skippedItems?: number;
   errorMessage?: string;
+  resultSummary?: { coverage?: QualityAssessmentCoverage };
   createdAt?: string;
   startedAt?: string;
   completedAt?: string;

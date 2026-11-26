@@ -1,6 +1,6 @@
 # Semantic Catalog Frontend
 
-This module owns the Phase 1 semantic catalog and ontology workbench.
+This module owns the business ontology catalog, configuration workbench and versioned graph.
 
 ## Why It Exists
 
@@ -14,13 +14,14 @@ Enterprise data is distributed across heterogeneous databases and uses physical 
 - Validate draft versions with SHACL and publish an active version.
 - Render loading, empty, read-only, conflict, and unavailable-service states.
 
-Natural-language query execution and SQL generation are outside this module and remain in Phase 2.
+The configuration workbench publishes PostgreSQL and MySQL query semantics and links to dataset access management. The query workbench streams planning progress and displays each confirmed query result with its business definition and validation.
 
 ## Routes
 
 - `/data-management/semantic-models`: semantic model catalog.
 - `/data-management/semantic-models/:modelId`: model version and graph workbench.
-- `/data-management/semantic-query`: Phase 2 compatibility entry.
+- `/data-management/semantic-models/:modelId/configuration`: structured authoring and release.
+- `/data-management/database-text2sql` opens the natural-language query workbench.
 
 The model catalog uses server-side pagination and supports filtering, model creation, draft creation, and archived-model deletion. The workbench provides version selection, bounded two-hop graph exploration, node editing, SHACL issue navigation, validation, and publishing. On narrow viewports, the node directory and inspector move into drawers.
 
@@ -34,7 +35,7 @@ The model catalog uses server-side pagination and supports filtering, model crea
 - API status values use lowercase strings at the web boundary.
 - Graph reads are bounded neighborhood queries. The browser does not issue SPARQL or edit Turtle.
 
-Natural-language query execution remains outside Phase 1. The compatibility route only directs users to publish a semantic model first.
+Validation and publication accept an explicit `purpose` of `CONTEXT` or `QUERY`. Query releases require a saved profile and a PostgreSQL or MySQL snapshot. The query workbench starts planning with `POST /semantic/query/plan-stream`. For explain and execution, it submits the dataset ID, question and plan hash returned for that part of the request.
 
 ## Dependencies
 
@@ -46,9 +47,13 @@ Natural-language query execution remains outside Phase 1. The compatibility rout
 ## Quick Use
 
 1. Open `/data-management/semantic-models` and create a model for one business domain.
-2. Open the model workbench, create or select a draft, then choose a graph node.
-3. Edit labels, aliases, data types, and physical mappings in the inspector.
-4. Run validation, locate reported nodes, and publish only after the constraints pass.
+2. Choose a business system and domain. Create a blank draft or pin a database Schema snapshot.
+3. Add concepts, properties and relationships manually or review a proposal from the ontology assistant.
+4. Save and validate before asking a publisher to release. Review the release capabilities in the configuration page.
+5. For data queries, configure a measure and any grouping or filter fields. PostgreSQL also supports business time fields. Select the business query purpose before validation and publication.
+6. A source administrator creates a dataset from the published configuration and grants employee access. The employee asks a question, reviews the route and business definition in each plan, and confirms the plans independently.
+7. For an exploration-only dataset, use the data query workbench to select a completed PostgreSQL or MySQL snapshot, object, and approved fields. To enable exploration on a published dataset, authorize at least one supported column outside the ontology mappings. Grant the employee dataset access and the independent exploration role permission.
+8. For source reconciliation, select a published dataset and register the approved reference view for a published measure. For grouped or date-window comparisons, map the authorized dimensions and event time. Results show verification status, the available discrepancy counts and comparison window, and the audit ID.
 
 ## Interaction Constraints
 

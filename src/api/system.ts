@@ -12,7 +12,6 @@ import type {
   Tenant, TenantCreateDTO, TenantUpdateDTO,
   AiModel, AiModelCreateDTO, AiModelUpdateDTO,
   AiModelRoute, AiModelRouteCreateDTO, AiModelRouteUpdateDTO,
-  RagConfig, RagConfigUpdateDTO, RagOperationLog,
   TeamTemplate, ConnectivityTestResult, DictItem, SysDict,
   I18nLocale, I18nMessage, MpPage,
   AiModelGroup, AiModelGroupCreateDTO, AiModelGroupUpdateDTO,
@@ -166,16 +165,16 @@ export const deleteRoute = (id: string) =>
 export const fetchRouteAnalysis = () =>
   request.get<any, R<RouteAnalysis>>('/system/routes/analysis');
 
-// ============ RAG 管理 ============
+// ============ RAG 管理（v2 已迁至 @/api/rag，此处仅保持旧引用可用） ============
 
-export const fetchRagConfig = () =>
-  request.get<any, R<RagConfig>>('/system/rag/config');
-
-export const updateRagConfig = (data: RagConfigUpdateDTO) =>
-  request.put<any, R<RagConfig>>('/system/rag/config', data);
-
-export const fetchRagOperations = (params?: { contextId?: string; sourceType?: string; limit?: number }) =>
-  request.get<any, R<RagOperationLog[]>>('/system/rag/operations', { params });
+export {
+  fetchRagConfig,
+  updateRagConfig,
+  fetchRagOperations,
+  useRagConfig,
+  useUpdateRagConfig,
+  useRagOperations,
+} from './rag';
 
 // ============ 团队模板 ============
 
@@ -266,39 +265,12 @@ export function useCreateRole() {
   });
 }
 
-export function useRagConfig() {
-  return useQuery({
-    queryKey: ['rag-config'],
-    queryFn: fetchRagConfig,
-    select: (res) => res.data,
-  });
-}
-
 export function useRouteAnalysis() {
   return useQuery({
     queryKey: ['route-analysis'],
     queryFn: fetchRouteAnalysis,
     select: (res) => res.data,
     refetchInterval: 5000,
-  });
-}
-
-export function useUpdateRagConfig() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: updateRagConfig,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['rag-config'] });
-      queryClient.invalidateQueries({ queryKey: ['rag-operations'] });
-    },
-  });
-}
-
-export function useRagOperations(params?: { contextId?: string; sourceType?: string; limit?: number }) {
-  return useQuery({
-    queryKey: ['rag-operations', params],
-    queryFn: () => fetchRagOperations(params),
-    select: (res) => res.data ?? [],
   });
 }
 

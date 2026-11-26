@@ -345,12 +345,12 @@ export default function ModelGroupTab() {
         <Form form={autoForm} layout="vertical" className="mt-4">
           <Form.Item
             name="useCase"
-            label="模型用途"
-            rules={[{ required: true, message: '请选择模型用途' }]}
+            label={t('system.model.useCase')}
+            rules={[{ required: true, message: t('system.model.useCaseRequired') }]}
           >
             <Select
-              placeholder="请选择自动成组的模型用途"
-              options={useCaseItems.map((item) => ({ value: item.itemValue, label: item.itemLabel }))}
+              placeholder={t('system.modelGroup.autoUseCasePlaceholder')}
+              options={useCaseItems.map((item) => ({ value: item.itemValue, label: formatModelUseCaseLabel(item.itemValue, item.itemLabel) }))}
             />
           </Form.Item>
           <Form.Item name="strategy" label={t('system.modelGroup.generateStrategy')} rules={[{ required: true }]}>
@@ -401,7 +401,7 @@ export default function ModelGroupTab() {
           />
           <Text type="secondary" className="text-xs mt-1 block">
             {selectedGroupUseCase
-              ? `当前仅可选择“${formatModelUseCaseLabel(selectedGroupUseCase)}”模型，保存后的顺序即降级顺序`
+              ? t('system.modelGroup.sameUseCaseHint', { useCase: formatModelUseCaseLabel(selectedGroupUseCase) })
               : t('system.modelGroup.memberSortHint')}
           </Text>
         </div>

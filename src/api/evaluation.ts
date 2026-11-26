@@ -5,15 +5,23 @@ import type {
   EvalDataset,
   EvalDatasetCreateDTO,
   EvalDatasetItemSaveDTO,
+  EvalDatasetTemplate,
+  EvalGateConfig,
+  EvalGateConfigSaveDTO,
   EvalDatasetQueryDTO,
   EvalDatasetUpdateDTO,
   EvalTask,
   EvalTaskCreateDTO,
   EvalTaskQueryDTO,
+  EvalTaskSummary,
+  EvalTaskVerdict,
 } from '@/types/evaluation';
 
 export const fetchEvaluationDatasets = (params: EvalDatasetQueryDTO) =>
   request.get<any, R<PageResult<EvalDataset>>>('/evaluation/datasets', { params });
+
+export const fetchEvaluationDatasetTemplates = () =>
+  request.get<any, R<EvalDatasetTemplate[]>>('/evaluation/dataset-templates');
 
 export const fetchEvaluationDataset = (id: string) =>
   request.get<any, R<EvalDataset>>(`/evaluation/datasets/${id}`);
@@ -31,10 +39,21 @@ export const deleteEvaluationDataset = (id: string) =>
   request.delete<any, R<void>>(`/evaluation/datasets/${id}`);
 
 export const fetchEvaluationTasks = (params: EvalTaskQueryDTO) =>
-  request.get<any, R<PageResult<EvalTask>>>('/evaluation/tasks', { params });
+  request.get<any, R<PageResult<EvalTaskSummary>>>('/evaluation/tasks', { params });
 
 export const fetchEvaluationTask = (id: string) =>
   request.get<any, R<EvalTask>>(`/evaluation/tasks/${id}`);
+
+export const fetchEvaluationGateConfig = () =>
+  request.get<any, R<EvalGateConfig>>('/evaluation/gate-config');
+
+export const saveEvaluationGateConfig = (data: EvalGateConfigSaveDTO) =>
+  request.put<any, R<EvalGateConfig>>('/evaluation/gate-config', data);
+
+export const fetchEvaluationTaskVerdict = (id: string, passRateThreshold?: number) =>
+  request.get<any, R<EvalTaskVerdict>>(`/evaluation/tasks/${id}/verdict`, {
+    params: passRateThreshold != null ? { passRateThreshold } : undefined,
+  });
 
 export const createEvaluationTask = (data: EvalTaskCreateDTO) =>
   request.post<any, R<EvalTask>>('/evaluation/tasks', data);

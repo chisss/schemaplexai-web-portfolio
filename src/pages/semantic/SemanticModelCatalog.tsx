@@ -30,7 +30,9 @@ import PageContainer from '@/components/PageContainer/PageContainer';
 import EmptyState from '@/components/EmptyState/EmptyState';
 import {
   useCreateSemanticModel,
-  useCreateSemanticVersion,
+  useUpdateSemanticModel,
+  useCreateOntologyScope,
+  useOntologyScopes,
   useDeleteSemanticModel,
   useSemanticModels,
 } from '@/api/semantic';
@@ -42,9 +44,13 @@ import type {
   SemanticVersionStatus,
 } from '@/types/semantic';
 import { formatDateTime } from '@/utils/date';
+import { useAuthStore } from '@/store/useAuthStore';
 import './semantic.css';
 
 const { Text, Paragraph } = Typography;
+
+type ModelForm = SemanticModelCreateDTO & { systemName?: string; domainName?: string };
+const newScopeKey = 'new-scope';
 
 const versionColor: Record<SemanticVersionStatus, string> = {
   draft: 'blue',
@@ -58,13 +64,19 @@ export default function SemanticModelCatalog() {
   const { t } = useTranslation();
   const { message } = AntApp.useApp();
   const navigate = useNavigate();
-  const [form] = Form.useForm<SemanticModelCreateDTO>();
+  const [form] = Form.useForm<ModelForm>();
+  const scopeSelection = Form.useWatch('scopeId', form);
+  const canManage = useAuthStore((auth) => auth.hasPermission('semantic:model:manage'));
+  const scopesQuery = useOntologyScopes();
+  const createScope = useCreateOntologyScope();
+  const scopeOptions = (scopesQuery.data ?? []).map((scope) => ({ value: scope.id, label: `${scope.systemName} / ${scope.domainName}` }));
   const [query, setQuery] = useState<SemanticModelQueryDTO>({ page: 1, size: 20 });
   const [keyword, setKeyword] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
+  const [assignModel, setAssignModel] = useState<SemanticModel>();
+  const updateModel = useUpdateSemanticModel();
   const modelsQuery = useSemanticModels(query);
   const createModel = useCreateSemanticModel();
-  const createVersion = useCreateSemanticVersion();
   const deleteModel = useDeleteSemanticModel();
   const records = useMemo(() => modelsQuery.data?.records ?? [], [modelsQuery.data?.records]);
 
@@ -84,22 +96,34 @@ export default function SemanticModelCatalog() {
     status ? t(`semantic.status.version.${status}`) : t('semantic.catalog.notPublished');
 
   const submitCreate = async () => {
-    const values = await form.validateFields();
-    const response = await createModel.mutateAsync({
-      name: values.name.trim(),
-      domain: values.domain.trim(),
-      description: values.description?.trim(),
-    });
-    message.success(t('semantic.catalog.createSuccess'));
-    setCreateOpen(false);
-    form.resetFields();
-    navigate(`/data-management/semantic-models/${response.data.id}`);
-  };
-
-  const handleCreateDraft = async (model: SemanticModel) => {
-    const response = await createVersion.mutateAsync({ modelId: model.id, data: {} });
-    message.success(t('semantic.catalog.draftCreated'));
-    navigate(`/data-management/semantic-models/${model.id}?version=${response.data.id}`);
+    try {
+      const values = await form.validateFields();
+      const scope = values.scopeId === newScopeKey
+        ? (await createScope.mutateAsync({
+          systemName: values.systemName?.trim() ?? '', domainName: values.domainName?.trim() ?? '',
+        })).data
+        : scopesQuery.data?.find((item) => item.id === values.scopeId);
+      if (!scope) return;
+      const payload = {
+        name: (assignModel?.name ?? values.name).trim(),
+        domain: scope.domainName,
+        scopeId: scope.id,
+        description: assignModel?.description ?? values.description?.trim(),
+      };
+      if (assignModel) {
+        await updateModel.mutateAsync({ id: assignModel.id, data: { ...payload, expectedRevision: assignModel.revision } });
+        message.success(t('semantic.configuration.scopeAssigned'));
+      } else {
+        const response = await createModel.mutateAsync(payload);
+        message.success(t('semantic.catalog.createSuccess'));
+        navigate(`/data-management/semantic-models/${response.data.id}/configuration?new=1`);
+      }
+      setCreateOpen(false);
+      setAssignModel(undefined);
+      form.resetFields();
+    } catch {
+      // 表单和请求层已展示具体错误。
+    }
   };
 
   const handleDelete = async (model: SemanticModel) => {
@@ -130,7 +154,9 @@ export default function SemanticModelCatalog() {
       title: t('semantic.catalog.columns.domain'),
       dataIndex: 'domain',
       width: 150,
-      render: (domain: string) => <Tag variant="filled">{domain}</Tag>,
+      render: (domain: string, record) => (
+        <Tag variant="filled">{scopeOptions.find((option) => option.value === record.scopeId)?.label ?? domain}</Tag>
+      ),
     },
     {
       title: t('semantic.catalog.columns.version'),
@@ -185,16 +211,20 @@ export default function SemanticModelCatalog() {
           >
             {t('semantic.catalog.openWorkbench')}
           </Button>
-          <Button
+          {canManage && <Button
             type="link"
             size="small"
             icon={<BranchesOutlined />}
-            loading={createVersion.isPending && createVersion.variables?.modelId === record.id}
-            onClick={() => void handleCreateDraft(record)}
+            onClick={() => navigate(`/data-management/semantic-models/${record.id}/configuration?new=1`)}
           >
             {t('semantic.catalog.newDraft')}
-          </Button>
-          {record.status === 'archived' && (
+          </Button>}
+          {canManage && !record.scopeId && <Button type="link" size="small" onClick={() => {
+            form.resetFields();
+            setAssignModel(record);
+            setCreateOpen(true);
+          }}>{t('semantic.configuration.assignScope')}</Button>}
+          {canManage && record.status === 'archived' && (
             <Popconfirm
               title={t('semantic.catalog.deleteConfirm')}
               onConfirm={() => void handleDelete(record)}
@@ -211,7 +241,7 @@ export default function SemanticModelCatalog() {
     <PageContainer
       title={t('semantic.catalog.title')}
       description={t('semantic.catalog.description')}
-      extra={(
+      extra={canManage && (
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
           {t('semantic.catalog.create')}
         </Button>
@@ -234,11 +264,12 @@ export default function SemanticModelCatalog() {
             onChange={(event) => setKeyword(event.target.value)}
             onPressEnter={() => setQuery((current) => ({ ...current, page: 1, keyword: keyword.trim() || undefined }))}
           />
-          <Input
-            allowClear
-            placeholder={t('semantic.catalog.domainPlaceholder')}
-            value={query.domain}
-            onChange={(event) => setQuery((current) => ({ ...current, page: 1, domain: event.target.value || undefined }))}
+          <Select
+            allowClear showSearch={{ optionFilterProp: 'label' }}
+            options={scopeOptions}
+            placeholder={t('semantic.configuration.businessScope')}
+            value={query.scopeId}
+            onChange={(scopeId) => setQuery((current) => ({ ...current, page: 1, scopeId }))}
           />
           <Select
             allowClear
@@ -273,7 +304,7 @@ export default function SemanticModelCatalog() {
             icon={<ApartmentOutlined />}
             title={t('semantic.catalog.emptyTitle')}
             description={t('semantic.catalog.emptyDescription')}
-            actions={[{ label: t('semantic.catalog.create'), onClick: () => setCreateOpen(true), icon: <PlusOutlined /> }]}
+            actions={canManage ? [{ label: t('semantic.catalog.create'), onClick: () => setCreateOpen(true), icon: <PlusOutlined /> }] : []}
           />
         ) : (
           <Table
@@ -295,30 +326,41 @@ export default function SemanticModelCatalog() {
       </section>
 
       <Drawer
-        title={t('semantic.catalog.create')}
+        title={t(assignModel ? 'semantic.configuration.assignScope' : 'semantic.catalog.create')}
         open={createOpen}
         size={440}
-        onClose={() => setCreateOpen(false)}
+        onClose={() => { setCreateOpen(false); setAssignModel(undefined); form.resetFields(); }}
         extra={(
           <Space>
-            <Button onClick={() => setCreateOpen(false)}>{t('common.cancel')}</Button>
-            <Button type="primary" loading={createModel.isPending} onClick={() => void submitCreate()}>
-              {t('common.create')}
+            <Button onClick={() => { setCreateOpen(false); setAssignModel(undefined); form.resetFields(); }}>{t('common.cancel')}</Button>
+            <Button type="primary" loading={createModel.isPending || createScope.isPending || updateModel.isPending} onClick={() => void submitCreate()}>
+              {t(assignModel ? 'common.save' : 'common.create')}
             </Button>
           </Space>
         )}
       >
         <Paragraph type="secondary">{t('semantic.catalog.createHint')}</Paragraph>
         <Form form={form} layout="vertical" requiredMark="optional">
-          <Form.Item name="name" label={t('semantic.catalog.form.name')} rules={[{ required: true }, { max: 80 }]}>
+          {!assignModel && <Form.Item name="name" label={t('semantic.catalog.form.name')} rules={[{ required: true }, { max: 80 }]}>
             <Input placeholder={t('semantic.catalog.form.namePlaceholder')} />
+          </Form.Item>}
+          <Form.Item name="scopeId" label={t('semantic.configuration.businessScope')} rules={[{ required: true }]}>
+            <Select showSearch={{ optionFilterProp: 'label' }}
+              options={[...scopeOptions, { value: newScopeKey, label: t('semantic.configuration.newScope') }]} />
           </Form.Item>
-          <Form.Item name="domain" label={t('semantic.catalog.form.domain')} rules={[{ required: true }, { max: 80 }]}>
-            <Input placeholder={t('semantic.catalog.form.domainPlaceholder')} />
-          </Form.Item>
-          <Form.Item name="description" label={t('common.description')} rules={[{ max: 500 }]}>
+          {scopeSelection === newScopeKey && (
+            <>
+              <Form.Item name="systemName" label={t('semantic.configuration.businessSystem')} rules={[{ required: true, whitespace: true, max: 100 }]}>
+                <Input />
+              </Form.Item>
+              <Form.Item name="domainName" label={t('semantic.configuration.businessDomain')} rules={[{ required: true, whitespace: true, max: 100 }]}>
+                <Input />
+              </Form.Item>
+            </>
+          )}
+          {!assignModel && <Form.Item name="description" label={t('common.description')} rules={[{ max: 500 }]}>
             <Input.TextArea rows={4} showCount maxLength={500} placeholder={t('semantic.catalog.form.descriptionPlaceholder')} />
-          </Form.Item>
+          </Form.Item>}
         </Form>
       </Drawer>
     </PageContainer>

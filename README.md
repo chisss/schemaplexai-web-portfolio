@@ -59,6 +59,16 @@ pnpm dev
 pnpm build
 ```
 
+## 安全合规回归
+
+启动前后端并在 Playwright CLI 浏览器会话中登录后，执行：
+
+```bash
+playwright-cli -s=<会话名> run-code --filename tests/security-compliance.smoke.js
+```
+
+用例通过拦截读取接口验证五个子页面、四类绑定、空绑定和跨域策略详情切换，不修改真实数据。中文语言包的补充文案应合并到已有命名空间，避免重复键覆盖原文案并阻断构建。
+
 ## 权利声明
 
 本仓库不授予任何开源许可证。版权所有，保留所有权利（All Rights Reserved）。

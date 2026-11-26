@@ -111,9 +111,10 @@ interface ApprovalCardProps {
   onApprove?: () => void;
   onApproveAlways?: () => void;
   onDeny?: () => void;
+  disabled?: boolean;
 }
 
-function ApprovalCard({ toolCode, command, isDark, onApprove, onApproveAlways, onDeny }: ApprovalCardProps) {
+function ApprovalCard({ toolCode, command, isDark, onApprove, onApproveAlways, onDeny, disabled }: ApprovalCardProps) {
   return (
     <div
       style={{
@@ -139,32 +140,35 @@ function ApprovalCard({ toolCode, command, isDark, onApprove, onApproveAlways, o
         </div>
       )}
       <Space size={6}>
-        <Button
+        {onApprove && <Button
           size="small"
           type="primary"
           icon={<CheckOutlined />}
           onClick={onApprove}
+          disabled={disabled}
           style={{ borderRadius: 6, fontSize: 12 }}
         >
           批准
-        </Button>
-        <Button
+        </Button>}
+        {onApproveAlways && <Button
           size="small"
           icon={<SafetyOutlined />}
           onClick={onApproveAlways}
+          disabled={disabled}
           style={{ borderRadius: 6, fontSize: 12 }}
         >
           始终批准
-        </Button>
-        <Button
+        </Button>}
+        {onDeny && <Button
           size="small"
           danger
           icon={<CloseOutlined />}
           onClick={onDeny}
+          disabled={disabled}
           style={{ borderRadius: 6, fontSize: 12 }}
         >
           拒绝
-        </Button>
+        </Button>}
       </Space>
     </div>
   );
@@ -174,6 +178,7 @@ interface ChatBubbleProps {
   message: ChatMessageItem;
   onRollback?: (turnIndex: number) => void;
   onApprovalDecision?: (executionId: string, decision: 'approve' | 'deny' | 'approve_always', toolCode: string, command: string, approvalId?: string) => void;
+  approvalPending?: boolean;
 }
 
 function ToolCallProgressCard({ tools, isDark }: { tools: ToolCallProgress[]; isDark: boolean }) {
@@ -295,7 +300,12 @@ function normalizeAssistantContent(content: string) {
   }
 }
 
-export default function ChatBubble({ message, onRollback, onApprovalDecision }: ChatBubbleProps) {
+export default function ChatBubble({ message, onRollback, onApprovalDecision, approvalPending }: ChatBubbleProps) {
+  const approval = message.approvalMeta;
+  const approvalAction = (decision: 'approve' | 'approve_always' | 'deny') => {
+    if (!approval || !onApprovalDecision || approval.actions?.includes(decision) === false) return undefined;
+    return () => onApprovalDecision(approval.executionId, decision, approval.toolCode, approval.command, approval.approvalId);
+  };
   const theme = useAppStore((state) => state.theme);
   const isDark = theme === 'dark';
   const isUser = message.role === 'user';
@@ -423,14 +433,15 @@ export default function ChatBubble({ message, onRollback, onApprovalDecision }: 
                 {message.toolCallProgress && message.toolCallProgress.length > 0 && (
                   <ToolCallProgressCard tools={message.toolCallProgress} isDark={isDark} />
                 )}
-                {message.approvalMeta && onApprovalDecision && (
+                {approval && onApprovalDecision && (
                   <ApprovalCard
-                    toolCode={message.approvalMeta.toolCode}
-                    command={message.approvalMeta.command}
+                    toolCode={approval.toolCode}
+                    command={approval.command}
                     isDark={isDark}
-                    onApprove={() => onApprovalDecision(message.approvalMeta!.executionId, 'approve', message.approvalMeta!.toolCode, message.approvalMeta!.command, message.approvalMeta!.approvalId)}
-                    onApproveAlways={() => onApprovalDecision(message.approvalMeta!.executionId, 'approve_always', message.approvalMeta!.toolCode, message.approvalMeta!.command, message.approvalMeta!.approvalId)}
-                    onDeny={() => onApprovalDecision(message.approvalMeta!.executionId, 'deny', message.approvalMeta!.toolCode, message.approvalMeta!.command, message.approvalMeta!.approvalId)}
+                    disabled={approvalPending}
+                    onApprove={approvalAction('approve')}
+                    onApproveAlways={approvalAction('approve_always')}
+                    onDeny={approvalAction('deny')}
                   />
                 )}
                 {assistantContent ? (
