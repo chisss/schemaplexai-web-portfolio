@@ -11,7 +11,7 @@ interface Props {
 }
 
 const aggregations = ['sum', 'count', 'avg', 'min', 'max'] as const;
-const grains = ['day', 'week', 'month'] as const;
+const grains = ['minute', 'hour', 'day', 'week', 'month'] as const;
 const maxRoles = 10;
 const maxFilterValues = 50;
 
@@ -29,6 +29,11 @@ function mysqlQueryType(physicalType: string | undefined): OntologyDataType | un
 export default function OntologyQueryProfileEditor({ configuration, snapshot, disabled, onChange }: Props) {
   const { t } = useTranslation(undefined, { keyPrefix: 'semantic.queryProfile' });
   const profile = configuration.queryProfile;
+  const measures = new Map<string, NonNullable<OntologyQueryProfile['measures']>>();
+  profile?.measures.forEach((measure) => {
+    const key = measure.propertyId || '';
+    measures.set(key, [...(measures.get(key) ?? []), measure]);
+  });
   const classes = configuration.classes.filter((entry) => entry.sourceObject);
   const databaseType = snapshot?.databaseType?.trim().toLowerCase();
   const mysql = databaseType === 'mysql' || databaseType === 'mariadb';
@@ -71,7 +76,6 @@ export default function OntologyQueryProfileEditor({ configuration, snapshot, di
       )}
       {profile && (
         <>
-          {mysql && <Alert type="info" showIcon title={t('mysqlTimeUnavailable')} />}
           <div className="ontology-fields">
             <label className="ontology-field"><span>{t('entity')}</span>
               <Select aria-label={t('entity')} disabled={disabled} value={profile.classId}
@@ -85,23 +89,32 @@ export default function OntologyQueryProfileEditor({ configuration, snapshot, di
           </div>
           <div className="ontology-query-profile-section">
             <h3>{t('measures')}</h3>
-            {profile.measures.map((measure, index) => (
-              <Space wrap key={index}>
-                <Select aria-label={t('measureField')} className="ontology-profile-select" value={measure.propertyId || undefined}
-                  placeholder={t('mappedField')} disabled={disabled} options={propertyOptions}
-                  onChange={(propertyId) => change({ measures: profile.measures.map((item, position) =>
-                    position === index ? { propertyId, aggregation: isNumeric(propertyId) ? item.aggregation : 'count' } : item) })} />
-                <Select aria-label={t('aggregation')} className="ontology-profile-select" disabled={disabled}
-                  value={measure.aggregation} options={aggregations.map((value) => ({
-                    value, label: t(`aggregationNames.${value}`), disabled: value !== 'count' && !isNumeric(measure.propertyId),
+            {[...measures].map(([field, fieldMeasures]) => (
+              <Space wrap key={field}>
+                <Select aria-label={t('measureField')} className="ontology-profile-select" value={field || undefined}
+                  placeholder={t('mappedField')} disabled={disabled}
+                  options={propertyOptions.filter((option) => option.value === field || !measures.has(option.value))}
+                  onChange={(propertyId) => change({ measures: [
+                    ...profile.measures.filter((item) => item.propertyId !== field),
+                    ...(isNumeric(propertyId) ? fieldMeasures : [{ aggregation: 'count' as const }])
+                      .map(({ aggregation }) => ({ propertyId, aggregation })),
+                  ] })} />
+                <Select mode="multiple" aria-label={t('aggregation')} className="ontology-profile-select"
+                  disabled={disabled || !field} maxCount={maxRoles - profile.measures.length + fieldMeasures.length}
+                  value={fieldMeasures.map((measure) => measure.aggregation)} options={aggregations.map((value) => ({
+                    value, label: t(`aggregationNames.${value}`), disabled: value !== 'count' && !isNumeric(field),
                   }))}
-                  onChange={(aggregation) => change({ measures: profile.measures.map((item, position) =>
-                    position === index ? { ...item, aggregation } : item) })} />
+                  onChange={(selected) => {
+                    if (selected.length) change({ measures: [
+                      ...profile.measures.filter((item) => item.propertyId !== field),
+                      ...selected.map((aggregation) => ({ propertyId: field, aggregation })),
+                    ] });
+                  }} />
                 <Button type="text" danger disabled={disabled} aria-label={t('removeMeasure')} icon={<DeleteOutlined />}
-                  onClick={() => change({ measures: profile.measures.filter((_, position) => position !== index) })} />
+                  onClick={() => change({ measures: profile.measures.filter((item) => item.propertyId !== field) })} />
               </Space>
             ))}
-            {!disabled && <Button size="small" disabled={propertyOptions.length === 0 || profile.measures.length >= maxRoles}
+            {!disabled && <Button size="small" disabled={measures.has('') || propertyOptions.length <= measures.size || profile.measures.length >= maxRoles}
               icon={<PlusOutlined />} onClick={() => change({ measures: [...profile.measures, { propertyId: '', aggregation: 'count' }] })}>
               {t('addMeasure')}
             </Button>}
@@ -147,12 +160,14 @@ export default function OntologyQueryProfileEditor({ configuration, snapshot, di
               <Select allowClear aria-label={t('timeField')} disabled={disabled} value={profile.time?.propertyId}
                 options={propertyOptions.filter((item) => item.dataType === 'date' || item.dataType === 'dateTime')}
                 onChange={(propertyId?: string) => change({ time: propertyId ? {
-                  propertyId, grains: profile.time?.grains ?? ['day'],
+                  propertyId, grains: profile.time?.propertyId === propertyId ? profile.time.grains : ['day'],
                 } : undefined })} />
             </label>
             {profile.time && <label className="ontology-field"><span>{t('timeGrains')}</span>
               <Select mode="multiple" aria-label={t('timeGrains')} disabled={disabled} value={profile.time.grains}
-                options={grains.map((value) => ({ value, label: t(`grainNames.${value}`) }))}
+                options={grains.map((value) => ({ value, label: t(`grainNames.${value}`),
+                  disabled: (value === 'hour' || value === 'minute') &&
+                    propertyOptions.find((field) => field.value === profile.time?.propertyId)?.dataType === 'date' }))}
                 onChange={(value) => change({ time: { propertyId: profile.time!.propertyId, grains: value } })} />
             </label>}
           </div>

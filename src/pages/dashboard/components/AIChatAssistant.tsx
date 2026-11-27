@@ -5,6 +5,7 @@ import {
   Alert,
   App as AntApp,
   Button,
+  Dropdown,
   Grid,
   Input,
   Popover,
@@ -15,6 +16,8 @@ import {
 } from 'antd';
 import {
   ClearOutlined,
+  CopyOutlined,
+  EllipsisOutlined,
   CloudUploadOutlined,
   DeleteOutlined,
   DownOutlined,
@@ -27,13 +30,14 @@ import {
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useAgentChat } from '@/hooks/useAgentChat';
-import { generateImage, useAllAgents, useSystemAgent, useUploadAgentChatAttachment } from '@/api/agent';
+import { generateImage, useAllAgents, useExecutionDetail, useSystemAgent, useUploadAgentChatAttachment } from '@/api/agent';
 import { useAiModels } from '@/api/system';
 import { useSkills } from '@/api/skill';
 import { useAppStore } from '@/store/useAppStore';
 import AiModelIcon from '@/components/model/AiModelIcon';
 import type { AgentChatAttachment, ExecutionMode } from '@/types/agent';
-import ChatBubble from './ChatBubble';
+import ChatBubble, { ApprovalCard } from './ChatBubble';
+import ExecutionDetailModal from '@/pages/agent/components/ExecutionDetailModal';
 import ExecutionStateCard from './ExecutionStateCard';
 import './AIChatAssistant.css';
 
@@ -420,6 +424,20 @@ export default function AIChatAssistant() {
     streamEnabled,
   });
   const { rollbackToTurn } = chat;
+  const [detailId, setDetailId] = useState<string>();
+  const [replyPreferences, setReplyPreferences] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('schemaplexai-reply-preferences') ?? '{}') as Record<string, 'hidden' | 'favorite'>;
+    } catch {
+      return {} as Record<string, 'hidden' | 'favorite'>;
+    }
+  });
+  useEffect(() => {
+    localStorage.setItem('schemaplexai-reply-preferences', JSON.stringify(replyPreferences));
+  }, [replyPreferences]);
+  const { data: executionDetail, isLoading: executionDetailLoading } =
+    useExecutionDetail(currentTargetId ?? '', detailId ?? '');
+  const pendingApproval = chat.messages.at(-1)?.approvalMeta;
   const sendButtonModelVisual = chat.isPending
     ? pendingModelVisual ?? resolvedChatModelVisual
     : resolvedChatModelVisual;
@@ -985,6 +1003,20 @@ export default function AIChatAssistant() {
           flexDirection: 'column',
         }}
       >
+        {pendingApproval && (
+          <div style={{ padding: '8px 16px 0' }}>
+            <ApprovalCard toolCode={pendingApproval.toolCode} command={pendingApproval.command}
+              isDark={isDark} disabled={chat.isPending}
+              {...Object.fromEntries(([
+                ['onApprove', 'approve'], ['onDeny', 'deny'], ['onApproveAlways', 'approve_always'],
+              ] as const).filter(([, decision]) => pendingApproval.actions?.includes(decision) !== false)
+                .map(([key, decision]) => [key, () => void handleApprovalDecision(
+                  pendingApproval.executionId, decision, pendingApproval.toolCode,
+                  pendingApproval.command, pendingApproval.approvalId)]))} />
+          </div>
+        )}
+        <ExecutionDetailModal open={Boolean(detailId)} execution={executionDetail ?? null}
+          loading={executionDetailLoading} onClose={() => setDetailId(undefined)} />
         {/* 消息区 */}
         <div
           style={{
@@ -1075,13 +1107,48 @@ export default function AIChatAssistant() {
               </div>
             </div>
           ) : (
-            chat.messages.map((item, index) => (
+            chat.messages.map((item, index) => {
+              const replyKey = item.executionId ?? `${chat.conversationId}-${item.id}`;
+              if (item.role === 'assistant' && replyPreferences[replyKey] === 'hidden') return null;
+              return (
               <div key={item.id}>
                 <ChatBubble
                   message={item}
                   onRollback={handleRollback}
-                  onApprovalDecision={handleApprovalDecision}
-                  approvalPending={chat.isPending}
+                  onExecutionDetail={item.executionId && item.role === 'assistant' && !item.approvalMeta
+                    ? () => setDetailId(item.executionId) : undefined}
+                  replyActions={item.role === 'assistant' && !item.isStreaming && item.content && !item.executionState && (
+                    <Space size={2}>
+                      <Button type="text" size="small" title="复制回复" aria-label="复制回复" icon={<CopyOutlined />}
+                        onClick={() => void navigator.clipboard.writeText(item.content)} />
+                      <Dropdown trigger={['click']} menu={{
+                        items: [
+                          { key: 'follow', label: '追问' },
+                          { key: 'new', label: '在新对话中继续' },
+                          { key: 'delete', label: '删除', danger: true },
+                          { key: 'favorite', label: replyPreferences[replyKey] === 'favorite' ? '取消收藏' : '收藏' },
+                        ],
+                        onClick: ({ key }) => {
+                          if (key === 'delete' && window.confirm('从此浏览器移除此条回复？')) {
+                            setReplyPreferences((previous) => ({ ...previous, [replyKey]: 'hidden' }));
+                          }
+                          if (key === 'favorite') {
+                            setReplyPreferences((previous) => {
+                              const next = { ...previous };
+                              if (next[replyKey] === 'favorite') delete next[replyKey];
+                              else next[replyKey] = 'favorite';
+                              return next;
+                            });
+                          }
+                          if (key === 'new') {
+                            chat.resetConversation();
+                            setInputValue(`请基于以下结论继续：\n\n${item.content}`);
+                          }
+                          if (key === 'follow') document.getElementById('agent-chat-input')?.focus();
+                        },
+                      }}><Button size="small" type="text" aria-label="更多回复操作" icon={<EllipsisOutlined />} /></Dropdown>
+                    </Space>
+                  )}
                 />
                 {item.role === 'assistant' ? (
                   <ExecutionStateCard
@@ -1090,7 +1157,8 @@ export default function AIChatAssistant() {
                   />
                 ) : null}
               </div>
-            ))
+              );
+            })
           )}
           <div ref={messageEndRef} />
         </div>
@@ -1173,6 +1241,7 @@ export default function AIChatAssistant() {
             {/* 输入框 + 发送按钮 */}
             <div style={{ display: 'flex', alignItems: 'flex-end', padding: '14px 16px 8px' }}>
               <TextArea
+                id="agent-chat-input"
                 ref={(instance) => {
                   inputRef.current = instance?.resizableTextArea?.textArea ?? null;
                 }}

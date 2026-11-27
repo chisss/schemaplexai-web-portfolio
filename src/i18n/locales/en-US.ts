@@ -3321,6 +3321,8 @@ export default {
         max: "Maximum",
       },
       grainNames: {
+        minute: 'Minute',
+        hour: 'Hour',
         day: "Day",
         week: "Week",
         month: "Month",
@@ -3384,6 +3386,8 @@ export default {
       required: "Required",
       foreignKeys: "Foreign keys",
       editorTitle: "Model editor",
+      searchItems: "Search names or related concepts",
+      noMatchingItems: "No matching entries",
       add: "Add",
       remove: "Remove",
       untitled: "Untitled",

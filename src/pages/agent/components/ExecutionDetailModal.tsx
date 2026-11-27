@@ -6,7 +6,7 @@ import { Modal, Tag, Badge, Descriptions, Typography, Empty, Timeline, Card, Spi
 import { CheckCircleOutlined, CloseCircleOutlined, ClockCircleOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import type { AgentExecution, AgentExecutionChild, AgentExecutionLog, ConversationMessage } from '@/types/agent';
-import { fetchExecutionLogDetail, useConversationHistory, useExecutionLogs } from '@/api/agent';
+import { fetchExecutionLogDetail, useConversationHistory, useExecutionDetail, useExecutionLogs } from '@/api/agent';
 import { formatDateTime } from '@/utils/date';
 import { useEffect, useState } from 'react';
 
@@ -33,6 +33,10 @@ export default function ExecutionDetailModal({ open, execution, loading = false,
   const [isMobile, setIsMobile] = useState(false);
   const [childLogFilters, setChildLogFilters] = useState<Record<string, ChildLogFilter>>({});
   const [logPage, setLogPage] = useState(1);
+  const [child, setChild] = useState<AgentExecutionChild>();
+  const { data: childDetail, isLoading: childLoading } = useExecutionDetail(
+    child?.agentId ?? execution?.agentId ?? '', child?.executionId ?? '',
+  );
   const [logDetailOpen, setLogDetailOpen] = useState(false);
   const [logDetailLoading, setLogDetailLoading] = useState(false);
   const [activeLogDetail, setActiveLogDetail] = useState<AgentExecutionLog | null>(null);
@@ -47,6 +51,7 @@ export default function ExecutionDetailModal({ open, execution, loading = false,
   useEffect(() => {
     setChildLogFilters({});
     setLogPage(1);
+    setChild(undefined);
     setLogDetailOpen(false);
     setActiveLogDetail(null);
   }, [execution?.executionId, open]);
@@ -225,6 +230,7 @@ export default function ExecutionDetailModal({ open, execution, loading = false,
             {childLogStats.errorCount > 0 ? <Tag color="red">{`${t('agent.executionChildErrors') || '异常'} ${childLogStats.errorCount}`}</Tag> : null}
             {childLogStats.warnCount > 0 ? <Tag color="orange">{`${t('agent.executionChildWarnings') || '预警'} ${childLogStats.warnCount}`}</Tag> : null}
             <Badge status={childStatus.badge} text={childStatus.label} />
+            <Button size="small" onClick={() => setChild(child)}>执行详情</Button>
           </div>
         )}
         style={{
@@ -588,6 +594,10 @@ export default function ExecutionDetailModal({ open, execution, loading = false,
         </>
       )}
       </Modal>
+      {child && (
+        <ExecutionDetailModal open execution={childDetail ?? null} loading={childLoading}
+          onClose={() => setChild(undefined)} />
+      )}
       <Modal
         open={logDetailOpen}
         title={t('agent.executionLogDetail') || '日志详情'}

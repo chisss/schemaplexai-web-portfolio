@@ -199,7 +199,7 @@ const router = createBrowserRouter([
       },
       {
         path: 'data-management/semantic-query',
-        element: renderLazy(DatabaseText2Sql),
+        element: <Navigate to="/data-management/database-text2sql" replace />,
       },
       { path: 'integration/channel', element: renderLazy(ChannelList) },
       { path: 'integration/channel/create', element: renderLazy(ChannelCreate) },

@@ -3894,6 +3894,8 @@ export default {
         max: "最大值",
       },
       grainNames: {
+        minute: '分钟',
+        hour: '小时',
         day: "日",
         week: "周",
         month: "月",
@@ -3957,6 +3959,8 @@ export default {
       required: "必填",
       foreignKeys: "外键",
       editorTitle: "业务建模",
+      searchItems: "搜索名称或所属概念",
+      noMatchingItems: "没有匹配的条目",
       add: "新增",
       remove: "删除",
       untitled: "未命名",

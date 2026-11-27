@@ -6,6 +6,7 @@ import {
   directChat,
   executeAgent,
   fetchConversationHistory,
+  fetchExecutionDetail,
   rollbackConversation,
   submitExecutionInput,
 } from '@/api/agent';
@@ -37,6 +38,8 @@ export interface ChatMessageItem {
   startedAt?: string;
   completedAt?: string;
   elapsedMs?: number;
+  executionId?: string;
+  executionRound?: number;
   isStreaming?: boolean;
   /** 模型思考过程内容 */
   thinkingContent?: string;
@@ -99,6 +102,7 @@ function toChatMessages(history: ConversationMessage[] | undefined): ChatMessage
           role,
           content: item.textContent ?? '',
           timestamp,
+          executionId: item.executionId,
           turnIndex: currentTurnIndex,
           isStreaming: false,
         };
@@ -116,6 +120,7 @@ function toChatMessages(history: ConversationMessage[] | undefined): ChatMessage
         startedAt: currentTurnStartedAt,
         completedAt: timestamp,
         elapsedMs: resolveElapsedMs(currentTurnStartedAt, timestamp),
+        executionId: item.executionId,
         turnIndex: resolvedTurnIndex,
         isStreaming: false,
       };
@@ -274,6 +279,8 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
         completedAt,
         elapsedMs: resolveElapsedMs(current.startedAt, completedAt, options?.elapsedMs),
         isStreaming: false,
+        approvalMeta: undefined,
+        executionState: undefined,
       };
     });
   }, [updateAssistantMessage]);
@@ -294,6 +301,7 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
         completedAt,
         elapsedMs: resolveElapsedMs(current.startedAt, completedAt, options?.elapsedMs),
         isStreaming: false,
+        approvalMeta: undefined,
         executionState: options?.executionState,
       };
     });
@@ -334,9 +342,26 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
     // 只恢复进入对话时已保存的历史，避免首次提交返回会话 ID 后覆盖当前流式消息。
     if (savedConversationId) {
       fetchConversationHistory(savedConversationId)
-        .then((response) => {
+        .then(async (response) => {
           if (restoreToken === connectTokenRef.current) {
-            setMessages(toChatMessages(response.data));
+            const restored = toChatMessages(response.data);
+            setMessages(restored);
+            const last = restored.at(-1);
+            if (mode !== 'agent' || !targetId || !last?.executionId) return;
+            const executionId = last.executionId;
+            const detail = await fetchExecutionDetail(targetId, executionId).then((result) => result.data).catch(() => undefined);
+            if (restoreToken !== connectTokenRef.current || !detail) return;
+            if (detail.status === 'paused' && detail.pendingApproval) {
+              const approval = detail.pendingApproval;
+              const pending: ChatMessageItem = {
+                id: `pending-${executionId}`, role: 'assistant', content: '', executionId,
+                timestamp: last.timestamp, startedAt: last.startedAt ?? last.timestamp,
+                turnIndex: last.turnIndex, approvalMeta: { executionId, approvalId: approval.approvalId,
+                  toolCode: approval.toolCode, command: JSON.stringify(approval.arguments ?? {}),
+                  actions: approval.allowedDecisions },
+              };
+              setMessages(last.role === 'assistant' ? [...restored.slice(0, -1), pending] : [...restored, pending]);
+            }
           }
         })
         .catch(() => {
@@ -356,7 +381,7 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
       abortRef.current?.abort();
       abortRef.current = null;
     };
-  }, [storageKey]);
+  }, [storageKey, mode, targetId]);
 
   const rollbackToTurn = useCallback(async (turnIndex: number) => {
     if (!conversationId || isPending) {
@@ -443,7 +468,9 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
             ? payload.content
             : (event.message ?? '');
 
-          if (event.eventType === 'CHUNK' || event.eventType === 'STREAM_OUTPUT' || event.eventType === 'STREAM_CHUNK') {
+          if (event.eventType === 'ROUND_START' && event.roundNum) {
+            updateAssistantMessage((current) => ({ ...current, executionRound: event.roundNum }));
+          } else if (event.eventType === 'CHUNK' || event.eventType === 'STREAM_OUTPUT' || event.eventType === 'STREAM_CHUNK') {
             appendAssistantChunk(content);
           } else if (event.eventType === 'THINKING') {
             appendAssistantThinking(content);
@@ -476,7 +503,7 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
             const args = approvalPayload?.toolCommand ?? approvalPayload?.command ?? approvalPayload?.args;
             const command = typeof args === 'string' ? args : args == null ? '' : JSON.stringify(args);
             setRequiredInputExecutionId(undefined);
-            replaceAssistantMessage(content || '需要您的审批才能继续执行', {
+            replaceAssistantMessage('', {
               timestamp: event.timestamp,
               elapsedMs: event.elapsedMs,
             });
@@ -489,7 +516,7 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
                       approvalId: typeof approvalPayload?.approvalId === 'string' ? approvalPayload.approvalId : undefined,
                       toolCode: String(approvalPayload?.toolCode ?? ''),
                       command,
-                      actions: stringArrayValue(approvalPayload?.actions),
+                      actions: stringArrayValue(approvalPayload?.actions ?? approvalPayload?.allowedDecisions),
                     },
                   }
                 : m
@@ -554,9 +581,11 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
             completed = true;
             break;
           } else if (event.eventType === 'COMPLETED' || event.eventType === 'CANCELLED') {
+            setRequiredInputExecutionId(undefined);
             const finalOutput = payload?.finalOutput || payload?.content;
             finishAssistantMessage({
-              content: typeof finalOutput === 'string' && finalOutput ? finalOutput : undefined,
+              content: event.eventType === 'CANCELLED' ? (event.message || '执行已停止')
+                : typeof finalOutput === 'string' && finalOutput ? finalOutput : undefined,
               timestamp: event.timestamp,
               elapsedMs: event.elapsedMs,
             });
@@ -571,6 +600,14 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
       }
 
       if (!completed) {
+        const { data: detail } = await fetchExecutionDetail(agentId, executionId);
+        if (connectToken !== connectTokenRef.current) return;
+        if (detail.status === 'completed' || detail.status === 'completed_with_fallback' || detail.status === 'stopped') {
+          setRequiredInputExecutionId(undefined);
+          finishAssistantMessage({ content: detail.outputResult || (detail.status === 'stopped' ? '执行已停止' : undefined),
+            timestamp: detail.completedAt });
+          return;
+        }
         throw new Error('SSE disconnected');
       }
       void reader.cancel().catch(() => undefined);
@@ -773,6 +810,7 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
       if (connectToken !== connectTokenRef.current) return;
       const submitResult = response.data;
       persistConversation(submitResult.conversationId);
+      updateAssistantMessage((current) => ({ ...current, executionId: submitResult.executionId }));
 
       if (submitResult.status === 'blocked' || submitResult.status === 'failed' || submitResult.status === 'paused') {
         const messageText = submitResult.message
@@ -834,6 +872,7 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
     replaceAssistantMessage,
     streamEnabled,
     targetId,
+    updateAssistantMessage,
   ]);
 
   const resumeExecution = useCallback(async (
@@ -865,7 +904,14 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
         } else if (input.message) {
           appendUserMessage(input.message);
         }
-        appendAssistantPlaceholder();
+        if ('approvalDecision' in input) {
+          updateAssistantMessage((message) => ({
+            ...message, content: '', approvalMeta: undefined, executionState: undefined, isStreaming: true,
+          }));
+        } else {
+          appendAssistantPlaceholder();
+          updateAssistantMessage((message) => ({ ...message, executionId }));
+        }
         accepted = true;
       });
       return accepted;
@@ -881,7 +927,7 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
         setIsPending(false);
       }
     }
-  }, [appendAssistantPlaceholder, appendUserMessage, connectExecutionStream, isPending, targetId]);
+  }, [appendAssistantPlaceholder, appendUserMessage, connectExecutionStream, isPending, targetId, updateAssistantMessage]);
 
   const submitApproval = useCallback((
     executionId: string,

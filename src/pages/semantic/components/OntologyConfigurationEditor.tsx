@@ -32,8 +32,16 @@ export default function OntologyConfigurationEditor({ value, objects, onChange, 
   const { t } = useTranslation(undefined, { keyPrefix: 'semantic.configuration' });
   const [section, setSection] = useState<Section>('classes');
   const [selected, setSelected] = useState<string>();
+  const [search, setSearch] = useState('');
   const items = value[section];
-  const active = items.find((item) => item.id === selected) ?? items[0];
+  const query = search.trim().toLowerCase();
+  const visible = items.filter((item) => [
+    item.label, item.name,
+    ...('classId' in item ? value.classes.filter((entry) => entry.id === item.classId).map((entry) => entry.label) : []),
+    ...('fromClassId' in item ? value.classes.filter((entry) =>
+      entry.id === item.fromClassId || entry.id === item.toClassId).map((entry) => entry.label) : []),
+  ].some((label) => label?.toLowerCase().includes(query)) || !query);
+  const active = visible.find((item) => item.id === selected) ?? visible[0];
   const classOptions = value.classes.map((entry) => ({ value: entry.id, label: entry.label || entry.name || t('untitled') }));
   const classLabel = (id: string) => classOptions.find((entry) => entry.value === id)?.label ?? '—';
   const emptyName = { name: '', label: '' };
@@ -54,6 +62,7 @@ export default function OntologyConfigurationEditor({ value, objects, onChange, 
       } satisfies OntologyRelationship,
     };
     onChange({ ...value, [section]: [...items, additions[section]] });
+    setSearch('');
     setSelected(id);
   }
 
@@ -205,15 +214,17 @@ export default function OntologyConfigurationEditor({ value, objects, onChange, 
       </div>
       <Tabs
         activeKey={section}
-        onChange={(key) => { setSection(key as Section); setSelected(undefined); }}
+        onChange={(key) => { setSection(key as Section); setSelected(undefined); setSearch(''); }}
         items={(['classes', 'properties', 'relationships'] as const).map((key) => ({
           key, label: `${t(key)} ${value[key].length}`,
         }))}
       />
+      {items.length > 0 && <Input.Search aria-label={t('searchItems')} placeholder={t('searchItems')}
+        allowClear value={search} onChange={(event) => setSearch(event.target.value)} />}
       {active ? (
         <div className="ontology-editor-body">
           <div className="ontology-item-list" aria-label={t(section)}>
-            {items.map((item) => (
+            {visible.map((item) => (
               <button key={item.id} type="button" aria-pressed={active.id === item.id} onClick={() => setSelected(item.id)}>
                 <strong>{item.label || item.name || t('untitled')}</strong>
                 {item.name && <code>{item.name}</code>}
@@ -231,7 +242,7 @@ export default function OntologyConfigurationEditor({ value, objects, onChange, 
           </div>
         </div>
       ) : (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t(canAdd ? 'emptySection' : 'addClassesFirst')} />
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t(query ? 'noMatchingItems' : canAdd ? 'emptySection' : 'addClassesFirst')} />
       )}
     </section>
   );

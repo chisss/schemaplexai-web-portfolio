@@ -320,6 +320,7 @@ export interface AgentExecutionLog {
 }
 
 export interface AgentExecutionChild {
+  agentId?: string;
   executionId: string;
   parentExecutionId?: string;
   teamMemberId?: string;
@@ -365,9 +366,16 @@ export interface AgentExecution {
   completedAt?: string;
   logs?: AgentExecutionLog[];
   childExecutions?: AgentExecutionChild[];
+  pendingApproval?: {
+    approvalId: string;
+    toolCode: string;
+    arguments?: Record<string, unknown>;
+    allowedDecisions: string[];
+  };
 }
 
 export interface ConversationMessage {
+  executionId?: string;
   messageType: 'SYSTEM' | 'USER' | 'AI' | 'TOOL_EXECUTION_RESULT' | string;
   textContent?: string;
   toolCallId?: string;

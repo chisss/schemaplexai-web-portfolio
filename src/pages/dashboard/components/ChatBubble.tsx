@@ -114,7 +114,7 @@ interface ApprovalCardProps {
   disabled?: boolean;
 }
 
-function ApprovalCard({ toolCode, command, isDark, onApprove, onApproveAlways, onDeny, disabled }: ApprovalCardProps) {
+export function ApprovalCard({ toolCode, command, isDark, onApprove, onApproveAlways, onDeny, disabled }: ApprovalCardProps) {
   return (
     <div
       style={{
@@ -177,8 +177,8 @@ function ApprovalCard({ toolCode, command, isDark, onApprove, onApproveAlways, o
 interface ChatBubbleProps {
   message: ChatMessageItem;
   onRollback?: (turnIndex: number) => void;
-  onApprovalDecision?: (executionId: string, decision: 'approve' | 'deny' | 'approve_always', toolCode: string, command: string, approvalId?: string) => void;
-  approvalPending?: boolean;
+  onExecutionDetail?: () => void;
+  replyActions?: React.ReactNode;
 }
 
 function ToolCallProgressCard({ tools, isDark }: { tools: ToolCallProgress[]; isDark: boolean }) {
@@ -300,12 +300,7 @@ function normalizeAssistantContent(content: string) {
   }
 }
 
-export default function ChatBubble({ message, onRollback, onApprovalDecision, approvalPending }: ChatBubbleProps) {
-  const approval = message.approvalMeta;
-  const approvalAction = (decision: 'approve' | 'approve_always' | 'deny') => {
-    if (!approval || !onApprovalDecision || approval.actions?.includes(decision) === false) return undefined;
-    return () => onApprovalDecision(approval.executionId, decision, approval.toolCode, approval.command, approval.approvalId);
-  };
+export default function ChatBubble({ message, onRollback, onExecutionDetail, replyActions }: ChatBubbleProps) {
   const theme = useAppStore((state) => state.theme);
   const isDark = theme === 'dark';
   const isUser = message.role === 'user';
@@ -433,16 +428,13 @@ export default function ChatBubble({ message, onRollback, onApprovalDecision, ap
                 {message.toolCallProgress && message.toolCallProgress.length > 0 && (
                   <ToolCallProgressCard tools={message.toolCallProgress} isDark={isDark} />
                 )}
-                {approval && onApprovalDecision && (
-                  <ApprovalCard
-                    toolCode={approval.toolCode}
-                    command={approval.command}
-                    isDark={isDark}
-                    disabled={approvalPending}
-                    onApprove={approvalAction('approve')}
-                    onApproveAlways={approvalAction('approve_always')}
-                    onDeny={approvalAction('deny')}
-                  />
+                {message.isStreaming && message.executionRound != null && (
+                  <Text type="secondary">第 {message.executionRound} 轮</Text>
+                )}
+                {onExecutionDetail && (
+                  <Button type="text" size="small" onClick={onExecutionDetail}>
+                    {elapsedLabel ? `用时 ${elapsedLabel} ›` : '执行详情 ›'}
+                  </Button>
                 )}
                 {assistantContent ? (
                   <>
@@ -494,7 +486,7 @@ export default function ChatBubble({ message, onRollback, onApprovalDecision, ap
                     {messageTime}
                   </Text>
                 )}
-                {elapsedLabel && (
+                {elapsedLabel && !onExecutionDetail && (
                   <Text
                     style={{
                       fontSize: 11,
@@ -530,6 +522,7 @@ export default function ChatBubble({ message, onRollback, onApprovalDecision, ap
               )}
             </div>
           )}
+          {replyActions}
         </div>
       </Space>
     </div>

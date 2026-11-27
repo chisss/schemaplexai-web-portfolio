@@ -428,7 +428,7 @@ export interface OntologyQueryProfile {
   measures: { propertyId: string; aggregation: 'sum' | 'count' | 'avg' | 'min' | 'max' }[];
   dimensions: { propertyId: string }[];
   filters: { propertyId: string; values: { label: string; value: string }[] }[];
-  time?: { propertyId: string; grains: ('day' | 'week' | 'month')[] };
+  time?: { propertyId: string; grains: ('minute' | 'hour' | 'day' | 'week' | 'month')[] };
 }
 
 export interface GrantedSemanticDataset {
