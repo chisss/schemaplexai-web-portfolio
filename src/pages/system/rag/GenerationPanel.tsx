@@ -1,9 +1,9 @@
 import { Alert, Col, Form, InputNumber, Row, Switch, type FormInstance } from 'antd';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import type { RagConfigUpdateDTO } from '@/types/rag';
 import { PANEL_ICONS } from './constants';
 import SectionTitle from './SectionTitle';
-import EvalPanel from './EvalPanel';
 
 interface GenerationPanelProps {
   form: FormInstance<RagConfigUpdateDTO>;
@@ -104,7 +104,19 @@ export default function GenerationPanel({ form }: GenerationPanelProps) {
         </Col>
       </Row>
 
-      <EvalPanel defaultK={evalK} />
+      <Alert
+        type="success"
+        showIcon
+        style={{ borderRadius: 12 }}
+        message={t('system.rag.v2.evalMovedTitle', { defaultValue: '检索评测已迁移到独立 Evals 模块' })}
+        description={
+          <Link to="/evaluation/rag">
+            {t('system.rag.v2.evalMovedAction', {
+              defaultValue: `前往 RAG 测评中心${evalK ? `（默认 K=${evalK}）` : ''}`,
+            })}
+          </Link>
+        }
+      />
     </div>
   );
 }

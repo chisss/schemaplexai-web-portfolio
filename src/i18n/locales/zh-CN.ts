@@ -2,6 +2,8 @@
  * 中文语言包
  * 覆盖所有页面和组件的国际化文案
  */
+import evaluationConsole from './evaluationConsoleZh';
+
 export default {
   // 公共
   common: {
@@ -98,7 +100,16 @@ export default {
     monitorReports: '报表',
     monitorTraces: '调用链追踪',
     cost: '成本管控',
-    evaluation: '模型评估中心',
+    evaluation: 'Evals 测评中心',
+    evaluationOverview: '概览',
+    evaluationModel: '模型测评',
+    evaluationAgent: 'Agent 测评',
+    evaluationSemantic: '智能问数测评',
+    evaluationRag: 'RAG 测评',
+    evaluationDatasets: '数据集',
+    evaluationExperiments: '实验记录',
+    evaluationReports: '测评报告',
+    evaluationSettings: '测评设置',
     dataManagement: '数据管理',
     integration: '工具集成管理',
     integrationAiGateway: 'AI 网关',
@@ -193,6 +204,7 @@ export default {
   },
 
   evaluation: {
+    console: evaluationConsole,
     pageDescription: '管理评估数据集、运行多模型对比任务，并查看质量/延迟/成本结果。',
     datasetsTab: '数据集',
     tasksTab: '评估任务',

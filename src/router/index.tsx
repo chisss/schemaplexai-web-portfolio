@@ -10,6 +10,7 @@ import AuthGuard from '@/components/Layout/AuthGuard';
 import RoutePlaceholder from './RoutePlaceholder';
 import LazyRouteErrorBoundary from './LazyRouteErrorBoundary';
 import RouteErrorBoundary from './RouteErrorBoundary';
+import LegacyEvaluationTaskRedirect from './LegacyEvaluationTaskRedirect';
 
 // 懒加载组件
 const Login = lazy(() => import('@/pages/auth/Login'));
@@ -74,7 +75,18 @@ const MonitorList = lazy(() => import('@/pages/monitor/MonitorList'));
 const MonitorReports = lazy(() => import('@/pages/monitor/MonitorReports'));
 const AgentTracePage = lazy(() => import('@/pages/monitor/AgentTracePage'));
 const CostList = lazy(() => import('@/pages/monitor/CostList'));
-const EvaluationCenter = lazy(() => import('@/pages/evaluation/EvaluationCenter'));
+const EvaluationOverviewPage = lazy(() => import('@/pages/evaluation/EvaluationOverviewPage'));
+const ModelEvaluationPage = lazy(() => import('@/pages/evaluation/ModelEvaluationPage'));
+const LegacyModelEvaluationPage = lazy(() => import('@/pages/evaluation/EvaluationCenter'));
+const AgentEvaluationPage = lazy(() => import('@/pages/evaluation/AgentEvaluationPage'));
+const SemanticEvaluationPage = lazy(() => import('@/pages/evaluation/SemanticEvaluationPage'));
+const RagEvaluationPage = lazy(() => import('@/pages/evaluation/RagEvaluationPage'));
+const EvaluationDatasetListPage = lazy(() => import('@/pages/evaluation/EvaluationDatasetListPage'));
+const EvaluationDatasetDetailPage = lazy(() => import('@/pages/evaluation/EvaluationDatasetDetailPage'));
+const ExperimentListPage = lazy(() => import('@/pages/evaluation/ExperimentListPage'));
+const ExperimentDetailPage = lazy(() => import('@/pages/evaluation/ExperimentDetailPage'));
+const EvaluationReportPage = lazy(() => import('@/pages/evaluation/EvaluationReportPage'));
+const EvaluationSettingsPage = lazy(() => import('@/pages/evaluation/EvaluationSettingsPage'));
 const ApprovalCenter = lazy(() => import('@/pages/approval/ApprovalCenter'));
 const SystemConfig = lazy(() => import('@/pages/system/SystemConfig'));
 const SystemUser = lazy(() => import('@/pages/system/SystemUser'));
@@ -159,10 +171,25 @@ const router = createBrowserRouter([
       { path: 'monitor/traces', element: renderLazy(AgentTracePage) },
       { path: 'monitor/agent', element: <Navigate to="/monitor/traces" replace /> },
       { path: 'cost', element: renderLazy(CostList) },
-      { path: 'evaluation', element: <Navigate to="/evaluation/datasets" replace /> },
-      { path: 'evaluation/datasets', element: renderLazy(EvaluationCenter) },
-      { path: 'evaluation/tasks', element: renderLazy(EvaluationCenter) },
-      { path: 'evaluation/:taskId', element: renderLazy(EvaluationCenter) },
+      { path: 'evaluation', element: <Navigate to="/evaluation/overview" replace /> },
+      { path: 'evaluation/overview', element: renderLazy(EvaluationOverviewPage) },
+      { path: 'evaluation/model', element: renderLazy(ModelEvaluationPage) },
+      { path: 'evaluation/model/legacy', element: renderLazy(LegacyModelEvaluationPage) },
+      { path: 'evaluation/model/legacy/tasks', element: renderLazy(LegacyModelEvaluationPage) },
+      { path: 'evaluation/model/legacy/datasets', element: renderLazy(LegacyModelEvaluationPage) },
+      { path: 'evaluation/model/legacy/:taskId', element: renderLazy(LegacyModelEvaluationPage) },
+      { path: 'evaluation/agent', element: renderLazy(AgentEvaluationPage) },
+      { path: 'evaluation/semantic', element: renderLazy(SemanticEvaluationPage) },
+      { path: 'evaluation/rag', element: renderLazy(RagEvaluationPage) },
+      { path: 'evaluation/datasets', element: renderLazy(EvaluationDatasetListPage) },
+      { path: 'evaluation/datasets/:datasetId', element: renderLazy(EvaluationDatasetDetailPage) },
+      { path: 'evaluation/tasks', element: <Navigate to="/evaluation/experiments" replace /> },
+      { path: 'evaluation/experiments', element: renderLazy(ExperimentListPage) },
+      { path: 'evaluation/experiments/:experimentId', element: renderLazy(ExperimentDetailPage) },
+      { path: 'evaluation/reports', element: renderLazy(ExperimentListPage) },
+      { path: 'evaluation/reports/:experimentId', element: renderLazy(EvaluationReportPage) },
+      { path: 'evaluation/settings', element: renderLazy(EvaluationSettingsPage) },
+      { path: 'evaluation/:taskId', element: <LegacyEvaluationTaskRedirect /> },
       { path: 'approval-center', element: renderLazy(ApprovalCenter) },
       { path: 'project', element: <Navigate to="/project/workspaces" replace /> },
       { path: 'project/workspaces', element: renderLazy(ProjectList) },

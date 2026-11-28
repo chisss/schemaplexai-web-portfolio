@@ -20,10 +20,13 @@ export default function SideMenu({ onMenuClick }: SideMenuProps) {
   const location = useLocation();
   const { t } = useTranslation();
   const { theme } = useAppStore();
-  const { hasPermission } = useAuthStore();
+  const { hasPermission, hasRole } = useAuthStore();
 
   const toMenuItems = (items: NavigationItem[]): MenuItem[] => items.reduce<MenuItem[]>((acc, item) => {
     if (item.hiddenInMenu) return acc;
+    if (item.requiredRoles?.length && !item.requiredRoles.some((role) => hasRole(role))) {
+      return acc;
+    }
     const children = item.children ? toMenuItems(item.children) : undefined;
     if (item.permissionCode && !children?.length && !hasPermission(item.permissionCode)) {
       return acc;
@@ -107,6 +110,17 @@ export default function SideMenu({ onMenuClick }: SideMenuProps) {
       }
       return ['/monitor'];
     }
+    if (path.startsWith('/evaluation/')) {
+      const segments = path.split('/');
+      const section = segments[2];
+      if (section === 'datasets') return ['/evaluation/datasets'];
+      if (section === 'experiments' || section === 'reports') return [`/evaluation/${section}`];
+      if (['overview', 'model', 'agent', 'semantic', 'rag', 'settings'].includes(section)) {
+        return [`/evaluation/${section}`];
+      }
+      return ['/evaluation/experiments'];
+    }
+    if (path === '/evaluation') return ['/evaluation/overview'];
     const firstLevel = '/' + path.split('/')[1];
     return [firstLevel || '/'];
   };
@@ -124,6 +138,7 @@ export default function SideMenu({ onMenuClick }: SideMenuProps) {
     if (path.startsWith('/project')) keys.push('/project');
     if (path.startsWith('/workflow')) keys.push('/workflow');
     if (path.startsWith('/monitor')) keys.push('/monitor-section');
+    if (path.startsWith('/evaluation')) keys.push('/evaluation');
     return keys;
   };
 

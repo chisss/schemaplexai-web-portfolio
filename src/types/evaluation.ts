@@ -1,9 +1,37 @@
+export type EvalCapability = 'MODEL' | 'AGENT' | 'SEMANTIC' | 'RAG';
+export type EvalVerdict = 'PASS' | 'FAIL' | 'WARN' | 'INCOMPLETE';
+export type EvalExperimentStatus =
+  | 'DRAFT'
+  | 'PREFLIGHT'
+  | 'QUEUED'
+  | 'PENDING'
+  | 'RUNNING'
+  | 'DONE'
+  | 'PARTIAL'
+  | 'FAILED'
+  | 'CANCELLED';
+export type EvalDatasetStatus = 'DRAFT' | 'IN_REVIEW' | 'PUBLISHED' | 'ARCHIVED';
+export type EvaluationMetricStatus = 'PASS' | 'FAIL' | 'WARN' | 'UNKNOWN' | 'NOT_APPLICABLE';
+
 export interface EvalDatasetItem {
   id?: string;
+  datasetVersionId?: string;
+  caseKey?: string;
+  capability?: EvalCapability;
   inputText: string;
   expectedOutput?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   sortOrder?: number;
+  inputPayload?: Record<string, unknown>;
+  referencePayload?: Record<string, unknown>;
+  contextPayload?: Record<string, unknown>;
+  expectedTools?: Array<Record<string, unknown>>;
+  assertions?: Array<Record<string, unknown>>;
+  sliceTags?: string[];
+  reviewStatus?: string;
+  source?: string;
+  sourceExecutionId?: string;
+  schemaVersion?: string;
 }
 
 export interface EvalDataset {
@@ -16,12 +44,19 @@ export interface EvalDataset {
   lastUsedAt?: string;
   createdAt?: string;
   items: EvalDatasetItem[];
+  capability?: EvalCapability;
+  ownerId?: string;
+  status?: EvalDatasetStatus;
+  currentVersionId?: string;
+  tags?: string[];
 }
 
 export interface EvalDatasetCreateDTO {
   name: string;
   description?: string;
   passScoreThreshold?: number;
+  capability?: EvalCapability;
+  tags?: string[];
   items?: EvalDatasetItem[];
 }
 
@@ -182,7 +217,7 @@ export interface EvalTaskQueryDTO {
 export interface EvalDatasetTemplateItem {
   inputText: string;
   expectedOutput?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 export interface EvalDatasetTemplate {
@@ -222,4 +257,228 @@ export interface EvalTaskVerdict {
   belowThresholdCount: number;
   invokeFailCount: number;
   passRate: number;
+}
+
+export interface EvaluationCase {
+  id?: string;
+  datasetVersionId?: string;
+  caseKey: string;
+  capability?: EvalCapability;
+  inputPayload: Record<string, unknown>;
+  referencePayload?: Record<string, unknown>;
+  contextPayload?: Record<string, unknown>;
+  expectedTools?: Array<Record<string, unknown>>;
+  assertions?: Array<Record<string, unknown>>;
+  sliceTags?: string[];
+  reviewStatus?: 'DRAFT' | 'IN_REVIEW' | 'APPROVED' | 'REJECTED';
+  source?: string;
+  sourceExecutionId?: string;
+  schemaVersion?: string;
+  inputText?: string;
+  expectedOutput?: string;
+  metadata?: Record<string, unknown>;
+  sortOrder?: number;
+}
+
+export interface EvaluationDatasetVersion {
+  id: string;
+  datasetId: string;
+  versionNo: number;
+  capability: EvalCapability;
+  schemaVersion: string;
+  golden: boolean;
+  status: EvalDatasetStatus;
+  source: string;
+  checksum?: string;
+  itemCount: number;
+  coverage?: Record<string, unknown>;
+  corpusSnapshot?: Record<string, unknown>;
+  publishedBy?: string;
+  publishedAt?: string;
+  createdAt?: string;
+  tags?: string[];
+}
+
+export interface EvaluationDatasetVersionCreateDTO {
+  source?: string;
+  golden?: boolean;
+  corpusSnapshot?: Record<string, unknown>;
+  tags?: string[];
+  cases?: Array<{
+    caseKey: string;
+    inputPayload: Record<string, unknown>;
+    referencePayload?: Record<string, unknown>;
+    contextPayload?: Record<string, unknown>;
+    expectedTools?: Array<Record<string, unknown>>;
+    assertions?: Array<Record<string, unknown>>;
+    sliceTags?: string[];
+    reviewStatus?: string;
+    source?: string;
+    sourceExecutionId?: string;
+    sortOrder?: number;
+  }>;
+}
+
+export interface EvaluationImportPreview {
+  id: string;
+  status: string;
+  totalRows: number;
+  validRows: number;
+  duplicateRows: number;
+  sensitiveRows: number;
+  cases: Array<Record<string, unknown>>;
+  errors: string[];
+}
+
+export interface EvaluationMetric {
+  metricCode: string;
+  definitionVersion: string;
+  value?: number;
+  status: EvaluationMetricStatus;
+  unit?: string;
+  evidence?: Record<string, unknown>;
+  sliceTags?: string[];
+}
+
+export interface EvaluationPreflight {
+  capability: EvalCapability;
+  datasetVersionId: string;
+  caseCount: number;
+  targetCount: number;
+  repeat: number;
+  workItemCount: number;
+  estimatedTokens: number;
+  estimatedCost: number;
+  budgetLimit: number;
+  budgetExceeded: boolean;
+  productionSideEffect: boolean;
+  warnings: string[];
+  configHash: string;
+}
+
+export interface EvaluationExperimentRequest {
+  name?: string;
+  capability: EvalCapability;
+  datasetVersionId: string;
+  targetIds: string[];
+  mode?: 'REPLAY' | 'RERUN';
+  baselineTaskId?: string;
+  retryOfTaskId?: string;
+  repeat?: number;
+  concurrency?: number;
+  judgeModelIds?: string[];
+  runnerConfig?: Record<string, unknown>;
+  targetConfig?: Record<string, unknown>;
+  budgetLimit?: number;
+  tenantId?: string;
+}
+
+export interface EvaluationExperimentSummary {
+  id: string;
+  name: string;
+  capability: EvalCapability;
+  mode: string;
+  datasetId: string;
+  datasetName?: string;
+  datasetVersionId: string;
+  targetNames: string[];
+  status: EvalExperimentStatus;
+  verdict: EvalVerdict;
+  totalItems?: number;
+  completedItems?: number;
+  progress: number;
+  actualCost?: number;
+  baselineTaskId?: string;
+  retryOfTaskId?: string;
+  startedAt?: string;
+  finishedAt?: string;
+  createdAt?: string;
+}
+
+export interface EvaluationExperiment {
+  id: string;
+  name: string;
+  capability: EvalCapability;
+  mode: string;
+  datasetId: string;
+  datasetVersionId: string;
+  status: EvalExperimentStatus;
+  verdict: EvalVerdict;
+  totalItems?: number;
+  completedItems?: number;
+  cancelRequested?: boolean;
+  targetSnapshot?: Record<string, unknown>;
+  configSnapshot?: Record<string, unknown>;
+  budgetSnapshot?: Record<string, unknown>;
+  baselineTaskId?: string;
+  retryOfTaskId?: string;
+  reportHash?: string;
+  errorMessage?: string;
+  startedAt?: string;
+  finishedAt?: string;
+  createdAt?: string;
+  metrics: EvaluationMetric[];
+}
+
+export interface EvaluationWorkItem {
+  id: string;
+  caseId: string;
+  targetType: string;
+  targetId: string;
+  repeatNo?: number;
+  executionStatus?: string;
+  pipelineStatus?: string;
+  status: string;
+  outputText?: string;
+  errorType?: string;
+  errorMessage?: string;
+  traceId?: string;
+  latencyMs?: number;
+  cost?: number;
+  observation?: Record<string, unknown>;
+  metrics: EvaluationMetric[];
+}
+
+export interface EvaluationReport {
+  id: string;
+  taskId: string;
+  verdict: EvalVerdict;
+  summary: Record<string, unknown>;
+  metrics: EvaluationMetric[];
+  reportHash: string;
+  sourceHash?: string;
+  reportVersion?: number;
+  artifactRef?: string;
+  publishedBy?: string;
+  publishedAt?: string;
+  generatedAt?: string;
+}
+
+export interface EvaluationReportExport {
+  fileName: string;
+  format: string;
+  content: string;
+  reportHash: string;
+}
+
+export interface EvaluationAnnotation {
+  id?: string;
+  taskId: string;
+  resultId?: string;
+  caseId?: string;
+  label: string;
+  note?: string;
+  calibrationIncluded?: boolean;
+  annotatorId?: string;
+  annotatedAt?: string;
+}
+
+export interface EvaluationDashboard {
+  capabilityHealth: Record<EvalCapability, number>;
+  statusCounts: Record<string, number>;
+  datasetCount: number;
+  experimentCount: number;
+  budgetSpent: number;
+  recentExperiments: EvaluationExperimentSummary[];
+  degradationAlerts: string[];
 }

@@ -2,6 +2,8 @@
  * English Language Pack
  * Covers all pages and components for internationalization
  */
+import evaluationConsole from './evaluationConsoleEn';
+
 export default {
   // Common
   common: {
@@ -100,7 +102,16 @@ export default {
     monitorReports: 'Reports',
     monitorTraces: 'Trace Tracking',
     cost: 'Cost Control',
-    evaluation: 'Model Evaluation',
+    evaluation: 'Evals Center',
+    evaluationOverview: 'Overview',
+    evaluationModel: 'Model Evaluation',
+    evaluationAgent: 'Agent Evaluation',
+    evaluationSemantic: 'Semantic Query Evaluation',
+    evaluationRag: 'RAG Evaluation',
+    evaluationDatasets: 'Datasets',
+    evaluationExperiments: 'Experiments',
+    evaluationReports: 'Reports',
+    evaluationSettings: 'Evaluation Settings',
     dataManagement: 'Data Management',
     integration: 'Tool Integration',
     integrationAiGateway: 'AI Gateway',
@@ -195,6 +206,7 @@ export default {
   },
 
   evaluation: {
+    console: evaluationConsole,
     pageDescription: 'Manage evaluation datasets, run multi-model comparison tasks, and inspect quality, latency, and cost outcomes.',
     datasetsTab: 'Datasets',
     tasksTab: 'Tasks',

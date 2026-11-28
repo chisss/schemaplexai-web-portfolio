@@ -45,6 +45,7 @@ export interface NavigationItem {
   defaultForRoles?: string[];
   navGroup?: string;
   hiddenInMenu?: boolean;
+  requiredRoles?: string[];
 }
 
 const iconStyle = { fontSize: 18 };
@@ -112,7 +113,25 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
     ],
   },
   { path: '/cost', labelKey: 'menu.cost', permissionCode: 'monitor:cost', icon: <DollarOutlined style={iconStyle} />, navGroup: 'governance' },
-  { path: '/evaluation', labelKey: 'menu.evaluation', permissionCode: 'monitor:list', icon: <ExperimentOutlined style={iconStyle} />, navGroup: 'governance' },
+  {
+    path: '/evaluation',
+    labelKey: 'menu.evaluation',
+    permissionCode: 'evaluation:manage',
+    icon: <ExperimentOutlined style={iconStyle} />,
+    navGroup: 'governance',
+    requiredRoles: ['SUPER_ADMIN'],
+    children: [
+      { path: '/evaluation/overview', labelKey: 'menu.evaluationOverview', permissionCode: 'evaluation:manage', requiredRoles: ['SUPER_ADMIN'], icon: <AppstoreOutlined /> },
+      { path: '/evaluation/model', labelKey: 'menu.evaluationModel', permissionCode: 'evaluation:manage', requiredRoles: ['SUPER_ADMIN'], icon: <ExperimentOutlined /> },
+      { path: '/evaluation/agent', labelKey: 'menu.evaluationAgent', permissionCode: 'evaluation:manage', requiredRoles: ['SUPER_ADMIN'], icon: <RobotOutlined /> },
+      { path: '/evaluation/semantic', labelKey: 'menu.evaluationSemantic', permissionCode: 'evaluation:manage', requiredRoles: ['SUPER_ADMIN'], icon: <SearchOutlined /> },
+      { path: '/evaluation/rag', labelKey: 'menu.evaluationRag', permissionCode: 'evaluation:manage', requiredRoles: ['SUPER_ADMIN'], icon: <ReadOutlined /> },
+      { path: '/evaluation/datasets', labelKey: 'menu.evaluationDatasets', permissionCode: 'evaluation:manage', requiredRoles: ['SUPER_ADMIN'], icon: <DatabaseOutlined /> },
+      { path: '/evaluation/experiments', labelKey: 'menu.evaluationExperiments', permissionCode: 'evaluation:manage', requiredRoles: ['SUPER_ADMIN'], icon: <HistoryOutlined /> },
+      { path: '/evaluation/reports', labelKey: 'menu.evaluationReports', permissionCode: 'evaluation:manage', requiredRoles: ['SUPER_ADMIN'], icon: <BarChartOutlined /> },
+      { path: '/evaluation/settings', labelKey: 'menu.evaluationSettings', permissionCode: 'evaluation:manage', requiredRoles: ['SUPER_ADMIN'], icon: <SlidersOutlined /> },
+    ],
+  },
   { path: '/approval-center', labelKey: 'menu.approvalCenter', permissionCode: 'approval:center:view', icon: <AuditOutlined style={iconStyle} />, navGroup: 'governance' },
   { path: '/profile', labelKey: 'menu.userMemory', icon: <UserOutlined style={iconStyle} />, navGroup: 'workspace' },
   {

@@ -12,6 +12,7 @@ import enUS from 'antd/locale/en_US';
 import { useAppStore } from './store/useAppStore';
 import router from './router';
 import { registerGlobalMessageApi } from './utils/antdMessageBridge';
+import './pages/evaluation/evals.css';
 
 // 创建 QueryClient 实例
 const queryClient = new QueryClient({

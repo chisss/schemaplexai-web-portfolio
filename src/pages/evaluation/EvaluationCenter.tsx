@@ -125,7 +125,7 @@ function buildRadarOption(task: NonNullable<ReturnType<typeof useEvaluationTask>
 }
 
 function resolveTaskRoute(taskId?: string) {
-  return taskId ? `/evaluation/${taskId}` : '/evaluation/tasks';
+  return taskId ? `/evaluation/model/legacy/${taskId}` : '/evaluation/model/legacy/tasks';
 }
 
 export default function EvaluationCenter() {
@@ -157,7 +157,7 @@ export default function EvaluationCenter() {
       return 'tasks';
     }
     return 'datasets';
-  }, [location.pathname, taskId]);
+  }, [gateTabActive, location.pathname, taskId]);
 
   const datasetPage = useEvaluationDatasets(datasetQuery);
   const editingDataset = useEvaluationDataset(editingDatasetId);
@@ -173,18 +173,16 @@ export default function EvaluationCenter() {
     queryFn: () => fetchEvaluationGateConfig(),
     select: (res) => res.data,
   });
-  const [gateDraft, setGateDraft] = useState({ enabled: false, taskId: undefined as string | undefined, passRateThreshold: 100 });
-  const [gateDraftSynced, setGateDraftSynced] = useState(false);
-  useEffect(() => {
-    if (gateConfig.data && !gateDraftSynced) {
-      setGateDraft({
-        enabled: gateConfig.data.enabled,
-        taskId: gateConfig.data.taskId,
-        passRateThreshold: gateConfig.data.passRateThreshold ?? 100,
-      });
-      setGateDraftSynced(true);
-    }
-  }, [gateConfig.data, gateDraftSynced]);
+  const [gateDraftOverride, setGateDraftOverride] = useState<{
+    enabled: boolean;
+    taskId?: string;
+    passRateThreshold: number;
+  } | null>(null);
+  const gateDraft = gateDraftOverride ?? {
+    enabled: gateConfig.data?.enabled ?? false,
+    taskId: gateConfig.data?.taskId,
+    passRateThreshold: gateConfig.data?.passRateThreshold ?? 100,
+  };
   const gateVerdictPreview = useQuery({
     queryKey: ['evaluation-gate-verdict', gateDraft.taskId, gateDraft.passRateThreshold],
     queryFn: () => fetchEvaluationTaskVerdict(String(gateDraft.taskId), gateDraft.passRateThreshold),
@@ -197,7 +195,7 @@ export default function EvaluationCenter() {
     onSuccess: () => {
       message.success(t('common.saveSuccess'));
       queryClient.invalidateQueries({ queryKey: ['evaluation-gate-config'] });
-      setGateDraftSynced(false);
+      setGateDraftOverride(null);
     },
   });
   const taskPage = useEvaluationTasks(taskQuery);
@@ -309,7 +307,7 @@ export default function EvaluationCenter() {
     });
     message.success(t('common.createSuccess'));
     setTaskModalOpen(false);
-    navigate('/evaluation/tasks');
+    navigate('/evaluation/model/legacy/tasks');
   };
 
   const handleRunTask = async (id: string) => {
@@ -442,7 +440,9 @@ export default function EvaluationCenter() {
                     key={`${finding.title}-${index}`}
                     color={finding.severity === 'critical' ? 'red' : finding.severity === 'warning' ? 'orange' : 'blue'}
                     style={{ marginInlineEnd: 0, width: 'fit-content' }}
-                    title={`${finding.description}${finding.suggestion ? `\n建议: ${finding.suggestion}` : ''}`}
+                    title={`${finding.description}${finding.suggestion
+                      ? `\n${t('evaluation.console.legacy.suggestion')}: ${finding.suggestion}`
+                      : ''}`}
                   >
                     {finding.type}{finding.consensusCount ? ` · ${t('evaluation.consensus')}${finding.consensusCount}` : ''}
                   </Tag>
@@ -526,11 +526,11 @@ export default function EvaluationCenter() {
           }
           setGateTabActive(false);
           if (key === 'datasets') {
-            navigate('/evaluation/datasets');
+            navigate('/evaluation/model/legacy/datasets');
             return;
           }
           if (key === 'tasks') {
-            navigate('/evaluation/tasks');
+            navigate('/evaluation/model/legacy/tasks');
             return;
           }
           navigate(resolveTaskRoute(taskId));
@@ -690,7 +690,7 @@ export default function EvaluationCenter() {
                     <Text strong>{t('evaluation.gateEnabled')}</Text>
                     <Switch
                       checked={gateDraft.enabled}
-                      onChange={(checked) => setGateDraft((prev) => ({ ...prev, enabled: checked }))}
+                      onChange={(checked) => setGateDraftOverride({ ...gateDraft, enabled: checked })}
                     />
                     {gateConfig.data?.enabled && (
                       <Tag color="success">{t('evaluation.gateCurrentlyOn')}</Tag>
@@ -702,7 +702,7 @@ export default function EvaluationCenter() {
                       style={{ width: '100%' }}
                       placeholder={t('evaluation.gateTaskPlaceholder')}
                       value={gateDraft.taskId}
-                      onChange={(value) => setGateDraft((prev) => ({ ...prev, taskId: value }))}
+                      onChange={(value) => setGateDraftOverride({ ...gateDraft, taskId: value })}
                       showSearch
                       optionFilterProp="label"
                       options={taskRecords.map((item) => ({
@@ -718,7 +718,7 @@ export default function EvaluationCenter() {
                       max={100}
                       style={{ width: '100%' }}
                       value={gateDraft.passRateThreshold}
-                      onChange={(value) => setGateDraft((prev) => ({ ...prev, passRateThreshold: value ?? 100 }))}
+                      onChange={(value) => setGateDraftOverride({ ...gateDraft, passRateThreshold: value ?? 100 })}
                     />
                     <Text type="secondary">{t('evaluation.gateThresholdHint')}</Text>
                   </div>
@@ -872,7 +872,10 @@ export default function EvaluationCenter() {
               value={templateId}
               onChange={setTemplateId}
               options={(datasetTemplates.data || []).map((template) => ({
-                label: `${template.name}（${template.items.length} 条）`,
+                label: t('evaluation.console.legacy.templateOption', {
+                  name: template.name,
+                  count: template.items.length,
+                }),
                 value: template.id,
               }))}
             />
@@ -1094,7 +1097,9 @@ export default function EvaluationCenter() {
                 render: (_: unknown, record: EvalTaskSummaryCardRow) => record.a ? (
                   <div>
                     <Text strong>{record.a.avgScore.toFixed(1)}</Text>
-                    <div><Text type="secondary">{record.a.avgLatencyMs.toFixed(0)}ms / ${record.a.avgCost.toFixed(4)}{record.a.invokeFailCount ? ` / 失败${record.a.invokeFailCount}` : ''}</Text></div>
+                    <div><Text type="secondary">{record.a.avgLatencyMs.toFixed(0)}ms / ${record.a.avgCost.toFixed(4)}{record.a.invokeFailCount
+                      ? ` / ${t('evaluation.console.legacy.failureCount', { count: record.a.invokeFailCount })}`
+                      : ''}</Text></div>
                   </div>
                 ) : <Text type="secondary">-</Text>,
               },
@@ -1104,7 +1109,9 @@ export default function EvaluationCenter() {
                 render: (_: unknown, record: EvalTaskSummaryCardRow) => record.b ? (
                   <div>
                     <Text strong>{record.b.avgScore.toFixed(1)}</Text>
-                    <div><Text type="secondary">{record.b.avgLatencyMs.toFixed(0)}ms / ${record.b.avgCost.toFixed(4)}{record.b.invokeFailCount ? ` / 失败${record.b.invokeFailCount}` : ''}</Text></div>
+                    <div><Text type="secondary">{record.b.avgLatencyMs.toFixed(0)}ms / ${record.b.avgCost.toFixed(4)}{record.b.invokeFailCount
+                      ? ` / ${t('evaluation.console.legacy.failureCount', { count: record.b.invokeFailCount })}`
+                      : ''}</Text></div>
                   </div>
                 ) : <Text type="secondary">-</Text>,
               },
