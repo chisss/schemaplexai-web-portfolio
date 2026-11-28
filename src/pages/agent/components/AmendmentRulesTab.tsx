@@ -43,6 +43,15 @@ export default function AmendmentRulesTab({ agentId }: AmendmentRulesTabProps) {
       title: '使用次数',
       dataIndex: 'useCount',
       key: 'useCount',
+      render: (count: number, record: ToolApprovalAmendment) => record.maxUses == null
+        ? count ?? 0
+        : `${count ?? 0} / ${record.maxUses}`,
+    },
+    {
+      title: '失效时间',
+      dataIndex: 'expiresAt',
+      key: 'expiresAt',
+      render: (value: string | null) => value ? new Date(value).toLocaleString() : '-',
     },
     {
       title: '最后使用',

@@ -12,6 +12,7 @@ export interface ToolApprovalAmendment {
   approvedBy: string;
   expiresAt?: string;
   useCount: number;
+  maxUses?: number;
   lastUsedAt?: string;
   createdAt: string;
 }

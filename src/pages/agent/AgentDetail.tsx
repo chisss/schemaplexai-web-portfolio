@@ -115,6 +115,8 @@ export default function AgentDetail() {
   // 团队配置编辑态
   const [isEditingTeam, setIsEditingTeam] = useState(false);
   const [editMembers, setEditMembers] = useState<AgentTeamMember[]>([]);
+  const [memberTimeout, setMemberTimeout] = useState(10);
+  const [memberRetries, setMemberRetries] = useState(2);
   const [selectedTemplateCode, setSelectedTemplateCode] = useState<string | undefined>();
   const [toolBindingsDraft, setToolBindingsDraft] = useState<ToolBindingRow[] | null>(null);
   // 成员工具配置弹窗
@@ -442,6 +444,8 @@ export default function AgentDetail() {
   const handleEnterEditTeam = () => {
     // 进入编辑态时复制当前成员列表
     setEditMembers(teamMembers.map((m) => ({ ...m })));
+    setMemberTimeout(Number(agentConfigs.find((config) => config.configKey === 'engine.memberExecutionTimeoutMinutes')?.configValue ?? 10));
+    setMemberRetries(Number(agentConfigs.find((config) => config.configKey === 'engine.teamMaxMemberRetries')?.configValue ?? 2));
     setSelectedTemplateCode(agent?.workType || undefined);
     setIsEditingTeam(true);
   };
@@ -502,6 +506,15 @@ export default function AgentDetail() {
           members: editMembers,
         },
       });
+      for (const [configKey, configValue] of [
+        ['engine.memberExecutionTimeoutMinutes', String(memberTimeout)],
+        ['engine.teamMaxMemberRetries', String(memberRetries)],
+      ]) {
+        const previousValue = agentConfigs.find((config) => config.configKey === configKey)?.configValue;
+        if (previousValue !== configValue) {
+          await saveAgentConfig.mutateAsync({ id: id!, data: { configKey, configValue } });
+        }
+      }
       message.success(t('agent.create.saveMembersSuccess'));
       setIsEditingTeam(false);
     } catch {
@@ -981,6 +994,16 @@ export default function AgentDetail() {
                     onChange={applyTemplateMembers}
                   />
                 </Form.Item>
+                <Space align="start">
+                  <Form.Item label={t('agent.memberExecutionTimeoutMinutes', { defaultValue: '成员超时（分钟）' })}>
+                    <InputNumber min={1} max={120} precision={0} value={memberTimeout}
+                      onChange={(value) => setMemberTimeout(value ?? 10)} />
+                  </Form.Item>
+                  <Form.Item label={t('agent.teamMaxMemberRetries', { defaultValue: '质量复核最大重试次数' })}>
+                    <InputNumber min={0} max={10} precision={0} value={memberRetries}
+                      onChange={(value) => setMemberRetries(value ?? 2)} />
+                  </Form.Item>
+                </Space>
               </Form>
               {/* 编辑态：可编辑成员表格 */}
               <Table
@@ -1072,7 +1095,7 @@ export default function AgentDetail() {
                 <Button
                   type="primary"
                   icon={<SaveOutlined />}
-                  loading={isSavingMembers}
+                  loading={isSavingMembers || saveAgentConfig.isPending}
                   onClick={handleSaveTeamMembers}
                 >
                   {t('agent.saveTeamConfig')}
