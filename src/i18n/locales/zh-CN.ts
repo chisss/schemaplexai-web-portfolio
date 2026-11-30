@@ -142,6 +142,7 @@ export default {
     systemMenu: '菜单管理',
     systemModel: '模型配置',
     systemRag: 'RAG管理',
+    systemSandboxPolicy: '沙箱与网络策略',
     systemDict: '字典管理',
     systemTenant: '租户管理',
     systemSecurity: '安全与权限',

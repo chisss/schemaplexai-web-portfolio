@@ -95,8 +95,10 @@ const SystemMenu = lazy(() => import('@/pages/system/SystemMenu'));
 const SystemTenant = lazy(() => import('@/pages/system/SystemTenant'));
 const SystemDict = lazy(() => import('@/pages/system/SystemDict'));
 const SystemRag = lazy(() => import('@/pages/system/SystemRag'));
+const SandboxPolicy = lazy(() => import('@/pages/system/SandboxPolicy'));
 const SecurityComplianceCenter = lazy(() => import('@/pages/security/SecurityComplianceCenter'));
 const UserMemoryPreferences = lazy(() => import('@/pages/profile/UserMemoryPreferences'));
+const ToolGovernance = lazy(() => import('@/pages/integration/tool-governance/ToolGovernance'));
 
 // 懒加载包装器
 const renderLazy = (Component: LazyExoticComponent<ComponentType>) => (
@@ -155,6 +157,7 @@ const router = createBrowserRouter([
       { path: 'system/menu', element: renderLazy(SystemMenu) },
       { path: 'system/model', element: renderLazy(SystemConfig) },
       { path: 'system/rag', element: renderLazy(SystemRag) },
+      { path: 'system/sandbox-policy', element: renderLazy(SandboxPolicy) },
       { path: 'system/tenant', element: renderLazy(SystemTenant) },
       { path: 'system/dict', element: renderLazy(SystemDict) },
       { path: 'quality', element: renderLazy(QualityList) },
@@ -206,6 +209,7 @@ const router = createBrowserRouter([
       { path: 'security-compliance/industry', element: renderLazy(SecurityComplianceCenter) },
       { path: 'integration', element: renderLazy(IntegrationList) },
       { path: 'integration/marketplace', element: renderLazy(Marketplace) },
+      { path: 'integration/tool-governance', element: renderLazy(ToolGovernance) },
       { path: 'data-management/ai-gateway', element: renderLazy(ApiGatewayList) },
       { path: 'data-management/ai-gateway/create', element: renderLazy(ApiGatewayCreate) },
       { path: 'data-management/ai-gateway/:id/edit', element: renderLazy(ApiGatewayCreate) },

@@ -1,5 +1,6 @@
 import { Card, Row, Col, Typography, Button, Badge, Spin, message } from 'antd';
 import { PlusOutlined, SettingOutlined } from '@ant-design/icons';
+import { SafetyCertificateOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageContainer from '@/components/PageContainer/PageContainer';
@@ -50,6 +51,12 @@ export default function IntegrationList() {
         <div className="flex gap-2">
           <Button onClick={() => navigate('/integration/marketplace')}>
             {t('marketplace.title')}
+          </Button>
+          <Button
+            icon={<SafetyCertificateOutlined />}
+            onClick={() => navigate('/integration/tool-governance')}
+          >
+            工具治理
           </Button>
           <Button type="primary" icon={<PlusOutlined />}>
             {t('integration.addCustom')}

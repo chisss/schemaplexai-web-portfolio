@@ -263,7 +263,7 @@ export default function McpServerDetail() {
                 options={[
                   { label: 'streamable_http', value: 'streamable_http' },
                   { label: 'sse（内部映射为 streamable_http + subsidiaryChannel）', value: 'sse' },
-                  { label: 'stdio', value: 'stdio' },
+                  { label: 'stdio（已停用，需隔离 Tool Worker）', value: 'stdio', disabled: true },
                 ]}
               />
             </Form.Item>

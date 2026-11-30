@@ -2,14 +2,14 @@
  * 成员工具配置弹窗
  * 用于为 Team Agent 的团队成员配置工具
  */
-import { useState, useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Modal, Tabs, Checkbox, Input, Tag, Spin, Empty, message,
 } from 'antd';
 import { SearchOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useBuiltinTools, useSaveMemberToolBindings } from '@/api/agent';
-import type { BuiltinTool, AgentToolBinding } from '@/types/agent';
+import type { BuiltinTool, AgentToolBinding, MemberToolBindingDTO } from '@/types/agent';
 
 const { TabPane } = Tabs;
 
@@ -28,43 +28,51 @@ export default function MemberToolConfigModal({
 }: MemberToolConfigModalProps) {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
-  const [selectedTools, setSelectedTools] = useState<Set<string>>(new Set());
+  const [selectedTools, setSelectedTools] = useState<Record<string, MemberToolBindingDTO>>({});
   const saveMutation = useSaveMemberToolBindings();
 
   const { data: builtinTools = [], isLoading } = useBuiltinTools();
 
-  // 初始化已选工具（key 格式与 handleCheck/render 保持一致: builtin::toolCode）
-  const initSelected = useMemo(() => {
-    const s = new Set<string>();
-    existingBindings.forEach((b) => s.add(`${b.sourceType}::${b.toolCode}`));
-    return s;
-  }, [existingBindings]);
+  const bindingKey = (binding: Pick<MemberToolBindingDTO, 'sourceType' | 'sourceRefId' | 'toolCode'>) =>
+    `${binding.sourceType}::${binding.sourceRefId ?? ''}::${binding.toolCode}`;
+
+  useEffect(() => {
+    if (!open) return;
+    setSelectedTools(Object.fromEntries(existingBindings.map((binding) => [
+      bindingKey(binding),
+      {
+        toolCode: binding.toolCode,
+        sourceType: binding.sourceType,
+        sourceRefId: binding.sourceRefId,
+        enabled: binding.enabled ?? true,
+        priority: binding.priority,
+        configOverride: binding.configOverride,
+      },
+    ])));
+    setSearch('');
+  }, [existingBindings, open]);
 
   const handleCheck = (tool: BuiltinTool, checked: boolean) => {
-    const key = `builtin::${tool.code}`;
-    const next = new Set(selectedTools);
+    const binding: MemberToolBindingDTO = { toolCode: tool.code, sourceType: 'builtin', enabled: true };
+    const key = bindingKey(binding);
+    const next = { ...selectedTools };
     if (checked) {
-      next.add(key);
+      next[key] = binding;
     } else {
-      next.delete(key);
+      delete next[key];
     }
     setSelectedTools(next);
   };
 
-  const isSelected = (key: string) => selectedTools.has(key) || initSelected.has(key);
+  const isSelected = (key: string) => Boolean(selectedTools[key]);
 
   const handleSave = async () => {
-    // 合并初始选中 + 新选中的工具
-    const allSelected = new Set([...initSelected, ...selectedTools]);
-    const tools = Array.from(allSelected).map((key) => {
-      const [sourceType, , toolCode] = key.split(':');
-      return { toolCode, sourceType, enabled: true };
-    });
+    const tools = Object.values(selectedTools);
 
     try {
       await saveMutation.mutateAsync({ memberId, data: { tools } });
       message.success(t('agent.memberTools.saveSuccess'));
-      setSelectedTools(new Set());
+      setSelectedTools({});
       onSuccess();
     } catch {
       message.error(t('agent.memberTools.saveFailed'));
@@ -72,7 +80,7 @@ export default function MemberToolConfigModal({
   };
 
   const handleClose = () => {
-    setSelectedTools(new Set());
+    setSelectedTools({});
     setSearch('');
     onCancel();
   };
@@ -105,7 +113,7 @@ export default function MemberToolConfigModal({
     >
       <div style={{ marginBottom: 12, color: '#595959', fontSize: 13 }}>
         {t('agent.memberTools.selectedCount', {
-          count: new Set([...initSelected, ...selectedTools]).size,
+          count: Object.keys(selectedTools).length,
         })}
       </div>
 
@@ -130,8 +138,7 @@ export default function MemberToolConfigModal({
                 <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('common.noData')} style={{ margin: '24px 0' }} />
               ) : (
                 builtinFiltered.map((tool) => {
-                  const key = `builtin::${tool.code}`;
-                  const bound = initSelected.has(key);
+                  const key = `builtin::::${tool.code}`;
                   return (
                     <div
                       key={tool.code}
@@ -145,7 +152,6 @@ export default function MemberToolConfigModal({
                     >
                       <Checkbox
                         checked={isSelected(key)}
-                        disabled={bound}
                         onChange={(e) => handleCheck(tool, e.target.checked)}
                         style={{ marginTop: 2, flexShrink: 0 }}
                       />
@@ -153,7 +159,6 @@ export default function MemberToolConfigModal({
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                           <code style={{ fontSize: 13 }}>{tool.code}</code>
                           <span style={{ fontSize: 13, color: '#595959' }}>{tool.name}</span>
-                          {bound && <Tag color="green" style={{ marginLeft: 4 }}>{t('agent.toolSelector.alreadyBound')}</Tag>}
                           {tool.osSupport && tool.osSupport !== 'all' && (
                             <Tag color="blue">{tool.osSupport}</Tag>
                           )}
@@ -168,6 +173,30 @@ export default function MemberToolConfigModal({
               )}
             </div>
           </TabPane>
+          {Object.values(selectedTools).some((binding) => binding.sourceType !== 'builtin') && (
+            <TabPane tab={`${t('agent.memberTools.otherSources', '其他来源')} (${Object.values(selectedTools).filter((binding) => binding.sourceType !== 'builtin').length})`} key="other">
+              <div style={{ maxHeight: 360, overflowY: 'auto' }}>
+                {Object.entries(selectedTools)
+                  .filter(([, binding]) => binding.sourceType !== 'builtin')
+                  .map(([key, binding]) => (
+                    <Tag
+                      key={key}
+                      color="blue"
+                      closable
+                      onClose={() => {
+                        const next = { ...selectedTools };
+                        delete next[key];
+                        setSelectedTools(next);
+                      }}
+                      style={{ marginBottom: 8 }}
+                    >
+                      {binding.sourceType}:{binding.toolCode}
+                      {binding.sourceRefId ? ` · ${binding.sourceRefId}` : ''}
+                    </Tag>
+                  ))}
+              </div>
+            </TabPane>
+          )}
         </Tabs>
       )}
     </Modal>

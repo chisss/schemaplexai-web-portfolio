@@ -38,11 +38,16 @@ import PageContainer from '@/components/PageContainer/PageContainer';
 import {
   useCreateUserMemory,
   useDeleteUserMemory,
+  useForgetUserMemories,
+  useUserMemoryStats,
   useUpdateUserMemory,
   useUpdateUserMemorySetting,
   useUserMemories,
   useUserMemorySetting,
 } from '@/api/userMemory';
+import { useAllAgents } from '@/api/agent';
+import { useAllWorkspaces } from '@/api/workspace';
+import { useAllImportedProjects } from '@/api/integration';
 import type {
   UserMemory,
   UserMemoryCreateRequest,
@@ -51,6 +56,7 @@ import type {
   UserMemoryUpdateRequest,
 } from '@/api/userMemory';
 import { formatDateTime } from '@/utils/date';
+import { useAuthStore } from '@/store/useAuthStore';
 import './UserMemoryPreferences.css';
 
 const { Paragraph, Text } = Typography;
@@ -102,6 +108,7 @@ function compactObject<T extends object>(value: T): Partial<T> {
 export default function UserMemoryPreferences() {
   const { t } = useTranslation();
   const { message } = AntApp.useApp();
+  const canManage = useAuthStore((state) => state.hasPermission('self:service'));
   const [filterForm] = Form.useForm<UserMemoryQueryRequest>();
   const [settingForm] = Form.useForm<UserMemorySettingUpdateRequest>();
   const [editorForm] = Form.useForm<MemoryEditorValues>();
@@ -109,12 +116,19 @@ export default function UserMemoryPreferences() {
   const [editingMemory, setEditingMemory] = useState<UserMemory | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
 
-  const { data: memories = [], isLoading, refetch } = useUserMemories(filters);
+  const { data: memoryPage, isLoading, refetch } = useUserMemories(filters);
+  const memories = memoryPage?.records ?? [];
+  const { data: globalStats } = useUserMemoryStats();
+  const { data: agents = [] } = useAllAgents();
+  const { data: workspaces = [] } = useAllWorkspaces();
+  const { data: importedProjects = [] } = useAllImportedProjects();
   const { data: setting, isLoading: settingLoading } = useUserMemorySetting();
   const createMutation = useCreateUserMemory();
   const updateMutation = useUpdateUserMemory();
   const deleteMutation = useDeleteUserMemory();
+  const forgetMutation = useForgetUserMemories();
   const updateSettingMutation = useUpdateUserMemorySetting();
+  const selectedScope = Form.useWatch('memoryScope', editorForm);
 
   const scopeOptions = useMemo<OptionItem[]>(() => [
     { label: t('userMemory.scope.USER_GLOBAL'), value: 'USER_GLOBAL' },
@@ -150,29 +164,33 @@ export default function UserMemoryPreferences() {
   const scopeLabelMap = useMemo(() => Object.fromEntries(scopeOptions.map((item) => [item.value, item.label])), [scopeOptions]);
   const kindLabelMap = useMemo(() => Object.fromEntries(kindOptions.map((item) => [item.value, item.label])), [kindOptions]);
   const statusLabelMap = useMemo(() => Object.fromEntries(statusOptions.map((item) => [item.value, item.label])), [statusOptions]);
+  const agentOptions = useMemo(() => agents.map((item) => ({ label: item.name, value: item.id })), [agents]);
+  const projectOptions = useMemo(() => importedProjects.map((item) => ({
+    label: item.externalProjectName || item.projectId,
+    value: item.projectId,
+  })), [importedProjects]);
+  const workspaceOptions = useMemo(() => workspaces.map((item) => ({
+    label: item.name,
+    value: item.id,
+  })), [workspaces]);
 
   useEffect(() => {
     settingForm.setFieldsValue({
       memoryEnabled: setting?.memoryEnabled ?? true,
       referenceSavedMemory: setting?.referenceSavedMemory ?? true,
-      referenceChatHistory: setting?.referenceChatHistory ?? true,
+      referenceChatHistory: setting?.referenceChatHistory ?? false,
       autoExtractEnabled: setting?.autoExtractEnabled ?? true,
       sensitiveMemoryPolicy: setting?.sensitiveMemoryPolicy || 'EXPLICIT_ONLY',
       retentionDays: setting?.retentionDays ?? 365,
     });
   }, [setting, settingForm]);
 
-  const stats = useMemo(() => {
-    const active = memories.filter((item) => item.status === 'ACTIVE').length;
-    const pinned = memories.filter((item) => item.pinned).length;
-    const candidate = memories.filter((item) => item.status === 'CANDIDATE').length;
-    const latest = memories
-      .map((item) => item.updatedAt || item.createdAt)
-      .filter(Boolean)
-      .sort()
-      .at(-1);
-    return { active, pinned, candidate, latest };
-  }, [memories]);
+  const stats = useMemo(() => ({
+    active: globalStats?.active ?? 0,
+    pinned: globalStats?.pinned ?? 0,
+    candidate: globalStats?.candidate ?? 0,
+    latest: globalStats?.latestUpdatedAt,
+  }), [globalStats]);
 
   const applyFilters = (values: UserMemoryQueryRequest) => {
     setFilters(compactObject({
@@ -181,6 +199,8 @@ export default function UserMemoryPreferences() {
       memoryKind: values.memoryKind,
       status: values.status,
       agentId: values.agentId?.trim(),
+      page: 1,
+      size: filters.size ?? 20,
     }) as UserMemoryQueryRequest);
   };
 
@@ -233,6 +253,9 @@ export default function UserMemoryPreferences() {
 
     if (editingMemory) {
       const updatePayload: UserMemoryUpdateRequest = {
+        agentId: basePayload.agentId,
+        projectId: basePayload.projectId,
+        workspaceId: basePayload.workspaceId,
         memoryScope: basePayload.memoryScope,
         memoryKind: basePayload.memoryKind,
         status: values.status,
@@ -319,7 +342,7 @@ export default function UserMemoryPreferences() {
       key: 'actions',
       fixed: 'right',
       width: 116,
-      render: (_, record) => (
+      render: (_, record) => canManage ? (
         <Space size={4}>
           <Tooltip title={t('common.edit')}>
             <Button type="text" size="small" icon={<EditOutlined />} onClick={() => openEditModal(record)} />
@@ -338,7 +361,7 @@ export default function UserMemoryPreferences() {
             </Tooltip>
           </Popconfirm>
         </Space>
-      ),
+      ) : null,
     },
   ];
 
@@ -358,9 +381,35 @@ export default function UserMemoryPreferences() {
             <Button icon={<ReloadOutlined />} onClick={() => refetch()} loading={isLoading}>
               {t('common.refresh')}
             </Button>
-            <Button type="primary" icon={<PlusOutlined />} onClick={openCreateModal}>
-              {t('userMemory.action.newMemory')}
-            </Button>
+            {canManage && (
+              <Popconfirm
+                title={t('userMemory.message.forgetConfirm', {
+                  defaultValue: '将遗忘当前筛选范围内的所有记忆及派生内容，是否继续？',
+                })}
+                okText={t('common.confirm')}
+                cancelText={t('common.cancel')}
+                onConfirm={async () => {
+                  const response = await forgetMutation.mutateAsync({
+                    scope: filters.memoryScope,
+                    scopeId: filters.agentId,
+                  });
+                  const count = response.data ?? 0;
+                  message.success(t('userMemory.message.forgetSuccess', {
+                    count,
+                    defaultValue: '已遗忘 {{count}} 条记忆',
+                  }));
+                }}
+              >
+                <Button danger icon={<DeleteOutlined />} loading={forgetMutation.isPending}>
+                  {t('userMemory.action.forget', { defaultValue: '按范围遗忘' })}
+                </Button>
+              </Popconfirm>
+            )}
+            {canManage && (
+              <Button type="primary" icon={<PlusOutlined />} onClick={openCreateModal}>
+                {t('userMemory.action.newMemory')}
+              </Button>
+            )}
           </Space>
         </section>
 
@@ -386,15 +435,17 @@ export default function UserMemoryPreferences() {
               <h3>{t('userMemory.settings.title')}</h3>
               <Text type="secondary">{t('userMemory.settings.description')}</Text>
             </div>
-            <Button
-              icon={<SaveOutlined />}
-              onClick={saveSetting}
-              loading={updateSettingMutation.isPending || settingLoading}
-            >
-              {t('common.save')}
-            </Button>
+            {canManage && (
+              <Button
+                icon={<SaveOutlined />}
+                onClick={saveSetting}
+                loading={updateSettingMutation.isPending || settingLoading}
+              >
+                {t('common.save')}
+              </Button>
+            )}
           </div>
-          <Form form={settingForm} layout="vertical" className="user-memory-settings-form">
+          <Form form={settingForm} layout="vertical" className="user-memory-settings-form" disabled={!canManage}>
             <Row gutter={[16, 0]}>
               <Col xs={24} md={12} xl={6}>
                 <Form.Item name="memoryEnabled" label={t('userMemory.settings.memoryEnabled')} valuePropName="checked">
@@ -474,7 +525,15 @@ export default function UserMemoryPreferences() {
             columns={columns}
             dataSource={memories}
             loading={isLoading}
-            pagination={{ pageSize: 12, showSizeChanger: true }}
+            pagination={{
+              current: memoryPage?.current ?? filters.page ?? 1,
+              pageSize: memoryPage?.size ?? filters.size ?? 20,
+              total: memoryPage?.total ?? 0,
+              showSizeChanger: true,
+              pageSizeOptions: [10, 20, 50, 100],
+              showTotal: (total) => `${total}`,
+              onChange: (page, size) => setFilters((previous) => ({ ...previous, page, size })),
+            }}
             scroll={{ x: 1100 }}
             locale={{
               emptyText: (
@@ -508,7 +567,14 @@ export default function UserMemoryPreferences() {
           <Row gutter={16}>
             <Col xs={24} md={12}>
               <Form.Item name="memoryScope" label={t('userMemory.form.scope')} rules={[{ required: true }]}>
-                <Select options={scopeOptions} />
+                <Select
+                  options={scopeOptions}
+                  onChange={() => editorForm.setFieldsValue({
+                    agentId: undefined,
+                    projectId: undefined,
+                    workspaceId: undefined,
+                  })}
+                />
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>
@@ -530,17 +596,38 @@ export default function UserMemoryPreferences() {
             </Col>
             <Col xs={24} md={12}>
               <Form.Item name="agentId" label={t('userMemory.form.agentId')}>
-                <Input allowClear placeholder={t('userMemory.form.agentIdPlaceholder')} />
+                <Select
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  disabled={selectedScope !== 'USER_AGENT'}
+                  placeholder={t('userMemory.form.agentIdPlaceholder')}
+                  options={agentOptions}
+                />
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>
               <Form.Item name="projectId" label={t('userMemory.form.projectId')}>
-                <Input allowClear placeholder={t('userMemory.form.projectIdPlaceholder')} />
+                <Select
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  disabled={selectedScope !== 'USER_PROJECT'}
+                  placeholder={t('userMemory.form.projectIdPlaceholder')}
+                  options={projectOptions}
+                />
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>
               <Form.Item name="workspaceId" label={t('userMemory.form.workspaceId')}>
-                <Input allowClear placeholder={t('userMemory.form.workspaceIdPlaceholder')} />
+                <Select
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  disabled={selectedScope !== 'USER_WORKSPACE'}
+                  placeholder={t('userMemory.form.workspaceIdPlaceholder')}
+                  options={workspaceOptions}
+                />
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>

@@ -39,7 +39,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useTenantRuntimePolicy, useUpdateTenantRuntimePolicy } from '@/api/runtimePolicy';
+import { useTenantRuntimePolicy } from '@/api/runtimePolicy';
 import PageContainer from '@/components/PageContainer/PageContainer';
 import SecurityEvidencePanel from './components/SecurityEvidencePanel';
 import SecurityPolicySummary from './components/SecurityPolicySummary';
@@ -97,7 +97,6 @@ import type {
   SecurityScope,
   SecurityTargetOptions,
 } from '@/types/securityCompliance';
-import type { TenantRuntimePolicyUpdateDTO } from '@/types/runtimePolicy';
 import { formatDateTime } from '@/utils/date';
 
 const { Paragraph, Text, Title } = Typography;
@@ -760,7 +759,6 @@ export default function SecurityComplianceCenter() {
   const [incidentActionType, setIncidentActionType] = useState<'assign' | 'resolve' | 'ignore' | 'escalate'>();
   const [incidentActionOpen, setIncidentActionOpen] = useState(false);
   const [runtimeDecision, setRuntimeDecision] = useState<SecurityCheckDecisionResult | null>(null);
-  const [sandboxCommandInput, setSandboxCommandInput] = useState('');
 
   const [policyForm] = Form.useForm<PolicyEditorValues>();
   const [incidentActionForm] = Form.useForm<IncidentActionValues>();
@@ -779,7 +777,6 @@ export default function SecurityComplianceCenter() {
     queryFn: async () => (await fetchSecurityTargetOptions()).data,
   });
   const tenantRuntimePolicyQuery = useTenantRuntimePolicy(tenantId);
-  const updateTenantRuntimePolicyMutation = useUpdateTenantRuntimePolicy(tenantId);
 
   const policyDomain = activeTab === 'runtime' || activeTab === 'data' || activeTab === 'risk' ? activeTab : undefined;
 
@@ -908,58 +905,6 @@ export default function SecurityComplianceCenter() {
 
   const invalidateSecurityQueries = () => {
     void queryClient.invalidateQueries({ queryKey: ['security'] });
-  };
-
-  const saveTenantRuntimePolicy = async (patch: Partial<TenantRuntimePolicyUpdateDTO>) => {
-    const current = tenantRuntimePolicyQuery.data;
-    if (!tenantId || !current) {
-      message.warning(t('security.msg.policyNotLoaded'));
-      return;
-    }
-    try {
-      await updateTenantRuntimePolicyMutation.mutateAsync({
-        workspaceRootPath: current.workspaceRootPath,
-        maxWorkspaceGb: current.maxWorkspaceGb,
-        maxExecutionMinutes: current.maxExecutionMinutes,
-        sandboxProfile: current.sandboxProfile || 'standard',
-        allowLocalImport: current.allowLocalImport,
-        sandboxAllowedCommands: current.sandboxAllowedCommands || [],
-        ...patch,
-      });
-      message.success(t('security.msg.sandboxUpdated'));
-    } catch {
-      message.error(t('security.msg.sandboxUpdateFailed'));
-    }
-  };
-
-  const handleAddSandboxCommand = async () => {
-    const command = sandboxCommandInput.trim();
-    const current = tenantRuntimePolicyQuery.data;
-    if (!command) {
-      message.warning(t('security.msg.enterCommandName'));
-      return;
-    }
-    if (!/^[A-Za-z0-9._-]+$/.test(command)) {
-      message.warning(t('security.msg.commandCharset'));
-      return;
-    }
-    if (!current) {
-      message.warning(t('security.msg.policyNotLoaded'));
-      return;
-    }
-    const nextCommands = Array.from(new Set([...(current.sandboxAllowedCommands || []), command]));
-    await saveTenantRuntimePolicy({ sandboxAllowedCommands: nextCommands });
-    setSandboxCommandInput('');
-  };
-
-  const handleRemoveSandboxCommand = async (command: string) => {
-    const current = tenantRuntimePolicyQuery.data;
-    if (!current) {
-      message.warning(t('security.msg.policyNotLoaded'));
-      return;
-    }
-    const nextCommands = (current.sandboxAllowedCommands || []).filter((item) => item !== command);
-    await saveTenantRuntimePolicy({ sandboxAllowedCommands: nextCommands });
   };
 
   const runtimeCheckMutation = useMutation({
@@ -1777,102 +1722,39 @@ export default function SecurityComplianceCenter() {
           <Alert type="warning" showIcon title={t('security.runtime.noTenant')} />
         ) : (
           <Space orientation="vertical" size="large" style={{ width: '100%' }}>
-            <Row gutter={[16, 16]}>
-              <Col xs={24} lg={10}>
-                <Card size="small" title={t('security.runtime.runMode')}>
-                  <Space orientation="vertical" size={12} style={{ width: '100%' }}>
-                    <Select
-                      value={tenantRuntimePolicyQuery.data?.sandboxProfile || 'standard'}
-                      disabled={!tenantRuntimePolicyQuery.data || updateTenantRuntimePolicyMutation.isPending}
-                      options={[
-                        { label: 'STRICT', value: 'strict' },
-                        { label: 'STANDARD', value: 'standard' },
-                        { label: 'PERMISSIVE', value: 'permissive' },
-                      ]}
-                      onChange={(value) => {
-                        void saveTenantRuntimePolicy({ sandboxProfile: value });
-                      }}
-                    />
-                    <Space>
-                      <Switch
-                        checked={tenantRuntimePolicyQuery.data?.allowLocalImport ?? false}
-                        disabled={!tenantRuntimePolicyQuery.data || updateTenantRuntimePolicyMutation.isPending}
-                        onChange={(checked) => {
-                          void saveTenantRuntimePolicy({ allowLocalImport: checked });
-                        }}
-                      />
-                      <Typography.Text>{t('security.runtime.allowLocalImport')}</Typography.Text>
-                    </Space>
-                    <Alert
-                      type="info"
-                      showIcon
-                      title={t('security.runtime.modeHint')}
-                    />
-                  </Space>
-                </Card>
-              </Col>
-              <Col xs={24} lg={14}>
-                <Card size="small" title={t('security.runtime.baseline')}>
-                  <Descriptions column={2} size="small">
-                    <Descriptions.Item label={t('security.label.workspaceRoot')}>
-                      {tenantRuntimePolicyQuery.data?.workspaceRootPath || '-'}
-                    </Descriptions.Item>
-                    <Descriptions.Item label={t('security.label.maxWorkspace')}>
-                      {tenantRuntimePolicyQuery.data?.maxWorkspaceGb ?? '-'} GB
-                    </Descriptions.Item>
-                    <Descriptions.Item label={t('security.label.maxExecution')}>
-                      {tenantRuntimePolicyQuery.data?.maxExecutionMinutes ?? '-'} {t('security.runtime.minutes')}
-                    </Descriptions.Item>
-                    <Descriptions.Item label={t('security.label.allowedCommands')}>
-                      {(tenantRuntimePolicyQuery.data?.sandboxAllowedCommands || []).length}
-                    </Descriptions.Item>
-                  </Descriptions>
-                </Card>
-              </Col>
-            </Row>
-
-            <Card size="small" title={t('security.runtime.commandWhitelist')}>
-              <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-                <Space.Compact style={{ width: '100%' }}>
-                  <Input
-                    value={sandboxCommandInput}
-                    onChange={(event) => setSandboxCommandInput(event.target.value)}
-                    onPressEnter={() => {
-                      void handleAddSandboxCommand();
-                    }}
-                    placeholder={t('security.runtime.commandPlaceholder')}
-                    disabled={!tenantRuntimePolicyQuery.data || updateTenantRuntimePolicyMutation.isPending}
-                  />
-                  <Button
-                    type="primary"
-                    onClick={() => {
-                      void handleAddSandboxCommand();
-                    }}
-                    loading={updateTenantRuntimePolicyMutation.isPending}
-                  >
-                    {t('security.runtime.addCommand')}
-                  </Button>
-                </Space.Compact>
-                {(tenantRuntimePolicyQuery.data?.sandboxAllowedCommands || []).length ? (
-                  <Space wrap>
-                    {(tenantRuntimePolicyQuery.data?.sandboxAllowedCommands || []).map((command) => (
-                      <Tag
-                        key={command}
-                        closable
-                        onClose={(event) => {
-                          event.preventDefault();
-                          void handleRemoveSandboxCommand(command);
-                        }}
-                      >
-                        {command}
-                      </Tag>
-                    ))}
-                  </Space>
-                ) : (
-                  <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('security.runtime.noWhitelist')} />
-                )}
-              </Space>
-            </Card>
+            <Alert
+              type="info"
+              showIcon
+              title="运行时安全页已改为只读。策略编辑、复核、发布和回滚统一在“系统配置 → 沙箱与网络策略”完成。"
+            />
+            <Descriptions bordered column={2} size="small">
+              <Descriptions.Item label="Profile">
+                {tenantRuntimePolicyQuery.data?.sandboxProfile?.toUpperCase() || '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label="网络模式">
+                {tenantRuntimePolicyQuery.data?.networkEgressEnabled
+                  ? 'PROXY_ONLY（旧值映射，需在策略中心复核）'
+                  : 'DENY_ALL'}
+              </Descriptions.Item>
+              <Descriptions.Item label="最大执行时长">
+                {tenantRuntimePolicyQuery.data?.maxExecutionMinutes ?? '-'} 分钟
+              </Descriptions.Item>
+              <Descriptions.Item label="旧策略版本">
+                {tenantRuntimePolicyQuery.data?.policyVersion ?? '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label="工作区容量">
+                {tenantRuntimePolicyQuery.data?.maxWorkspaceGb ?? '-'} GB
+              </Descriptions.Item>
+              <Descriptions.Item label="命令 Manifest 数">
+                {(tenantRuntimePolicyQuery.data?.sandboxAllowedCommands || []).length}
+              </Descriptions.Item>
+            </Descriptions>
+            <Button
+              type="primary"
+              onClick={() => navigate(`/system/sandbox-policy?tenantId=${encodeURIComponent(tenantId)}`)}
+            >
+              打开沙箱与网络策略配置中心
+            </Button>
           </Space>
         )}
       </Card>

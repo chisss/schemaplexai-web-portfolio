@@ -18,6 +18,7 @@ import {
   ClearOutlined,
   CopyOutlined,
   EllipsisOutlined,
+  EyeInvisibleOutlined,
   CloudUploadOutlined,
   DeleteOutlined,
   DownOutlined,
@@ -418,10 +419,12 @@ export default function AIChatAssistant() {
   const immersiveVisible = immersiveEnabled && (isImmersive || isClosingImmersive);
   const dockedHeight = immersiveEnabled ? 'min(76vh, 820px)' : screens.md ? '520px' : '440px';
   const dockedMinHeight = immersiveEnabled ? 560 : screens.md ? 460 : 380;
+  const [temporaryChat, setTemporaryChat] = useState(false);
   const chat = useAgentChat({
     mode: 'agent',
     targetId: currentTargetId,
     streamEnabled,
+    temporaryChat,
   });
   const { rollbackToTurn } = chat;
   const [detailId, setDetailId] = useState<string>();
@@ -1504,6 +1507,22 @@ export default function AIChatAssistant() {
               <div style={{ flex: 1 }} />
 
               <Space size={2}>
+                <Tooltip title="临时会话：不读写长期记忆；原始消息仅保留 7 天用于恢复">
+                  <Button
+                    type={temporaryChat ? 'primary' : 'text'}
+                    size="small"
+                    icon={<EyeInvisibleOutlined style={{ fontSize: 13 }} />}
+                    onClick={() => {
+                      const next = !temporaryChat;
+                      setTemporaryChat(next);
+                      if (next) {
+                        pendingAutoCollapseRef.current = false;
+                        chat.resetConversation();
+                      }
+                    }}
+                    style={{ borderRadius: 8, width: 28, height: 28 }}
+                  />
+                </Tooltip>
                 <Tooltip title="新对话">
                   <Button
                     type="text"

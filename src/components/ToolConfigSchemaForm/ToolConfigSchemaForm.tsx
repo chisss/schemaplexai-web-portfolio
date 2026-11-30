@@ -63,6 +63,12 @@ function buildInitialValues(
     if (nextValues[key] === undefined && prop.default !== undefined) {
       nextValues[key] = prop.default;
     }
+    if (prop.type === 'object' && prop.properties) {
+      nextValues[key] = buildInitialValues(
+        prop.properties,
+        (nextValues[key] as SchemaFormValues | undefined) || {},
+      );
+    }
   });
   return nextValues;
 }
@@ -82,7 +88,12 @@ export default function ToolConfigSchemaForm({
     [properties, values],
   );
 
-  const renderField = (key: string, prop: SchemaProperty, isRequired: boolean): ReactNode => {
+  const renderField = (
+    namePath: Array<string | number>,
+    prop: SchemaProperty,
+    isRequired: boolean,
+  ): ReactNode => {
+    const key = namePath.join('.');
     const rules: Rule[] = [];
 
     if (isRequired) {
@@ -121,7 +132,7 @@ export default function ToolConfigSchemaForm({
       case 'string':
         if (prop.enum) {
           return (
-            <Form.Item key={key} name={key} label={label} rules={rules}>
+            <Form.Item key={key} name={namePath} label={label} rules={rules}>
               <Select
                 disabled={disabled}
                 placeholder={placeholder}
@@ -132,13 +143,13 @@ export default function ToolConfigSchemaForm({
         }
         if (prop.format === 'textarea') {
           return (
-            <Form.Item key={key} name={key} label={label} rules={rules}>
+            <Form.Item key={key} name={namePath} label={label} rules={rules}>
               <TextArea rows={4} disabled={disabled} placeholder={placeholder} />
             </Form.Item>
           );
         }
         return (
-          <Form.Item key={key} name={key} label={label} rules={rules}>
+          <Form.Item key={key} name={namePath} label={label} rules={rules}>
             <Input
               disabled={disabled}
               placeholder={placeholder}
@@ -150,7 +161,7 @@ export default function ToolConfigSchemaForm({
       case 'number':
       case 'integer':
         return (
-          <Form.Item key={key} name={key} label={label} rules={rules}>
+          <Form.Item key={key} name={namePath} label={label} rules={rules}>
             <InputNumber
               disabled={disabled}
               placeholder={placeholder}
@@ -165,7 +176,7 @@ export default function ToolConfigSchemaForm({
         return (
           <Form.Item
             key={key}
-            name={key}
+            name={namePath}
             label={label}
             valuePropName="checked"
           >
@@ -180,7 +191,7 @@ export default function ToolConfigSchemaForm({
             return (
               <Form.Item
                 key={key}
-                name={key}
+                name={namePath}
                 label={label}
               >
                 <Checkbox.Group disabled={disabled} options={itemProp.enum.map((e) => ({ value: e, label: e }))} />
@@ -189,7 +200,7 @@ export default function ToolConfigSchemaForm({
           }
         }
         return (
-          <Form.Item key={key} name={key} label={label}>
+          <Form.Item key={key} name={namePath} label={label}>
             <Select
               disabled={disabled}
               mode="tags"
@@ -205,21 +216,25 @@ export default function ToolConfigSchemaForm({
               <Text type="secondary" className="text-sm mb-3 block">{prop.title || key}</Text>
               <div className="grid grid-cols-2 gap-3">
                 {Object.entries(prop.properties).map(([subKey, subProp]) =>
-                  renderField(`${key}.${subKey}`, subProp as SchemaProperty, (prop.required || []).includes(subKey))
+                  renderField(
+                    [...namePath, subKey],
+                    subProp as SchemaProperty,
+                    (prop.required || []).includes(subKey),
+                  )
                 )}
               </div>
             </div>
           );
         }
         return (
-          <Form.Item key={key} name={key} label={label}>
+          <Form.Item key={key} name={namePath} label={label}>
             <TextArea rows={3} disabled={disabled} placeholder="JSON 格式" />
           </Form.Item>
         );
 
       default:
         return (
-          <Form.Item key={key} name={key} label={label} rules={rules}>
+          <Form.Item key={key} name={namePath} label={label} rules={rules}>
             <Input disabled={disabled} placeholder={placeholder} />
           </Form.Item>
         );
@@ -235,7 +250,7 @@ export default function ToolConfigSchemaForm({
       className="w-full"
     >
       {Object.entries(properties).map(([key, prop]) =>
-        renderField(key, prop, requiredFields.includes(key))
+        renderField([key], prop, requiredFields.includes(key))
       )}
     </Form>
   );

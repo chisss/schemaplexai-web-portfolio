@@ -69,6 +69,7 @@ interface UseAgentChatOptions {
   mode: 'agent' | 'model';
   targetId?: string;
   streamEnabled?: boolean;
+  temporaryChat?: boolean;
 }
 
 interface SendChatMessageParams {
@@ -189,7 +190,7 @@ function resolveExecutionStateSnapshot(
   };
 }
 
-export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentChatOptions) {
+export function useAgentChat({ mode, targetId, streamEnabled = true, temporaryChat = false }: UseAgentChatOptions) {
   const accessToken = useAuthStore((state) => state.accessToken);
   const tenantId = useAuthStore((state) => state.tenantId);
 
@@ -806,6 +807,8 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
         skillCode,
         executionMode,
         model,
+        temporaryChat,
+        memoryWriteEnabled: !temporaryChat,
       });
       if (connectToken !== connectTokenRef.current) return;
       const submitResult = response.data;
@@ -927,7 +930,8 @@ export function useAgentChat({ mode, targetId, streamEnabled = true }: UseAgentC
         setIsPending(false);
       }
     }
-  }, [appendAssistantPlaceholder, appendUserMessage, connectExecutionStream, isPending, targetId, updateAssistantMessage]);
+  }, [appendAssistantPlaceholder, appendUserMessage, connectExecutionStream, isPending,
+      targetId, temporaryChat, updateAssistantMessage]);
 
   const submitApproval = useCallback((
     executionId: string,

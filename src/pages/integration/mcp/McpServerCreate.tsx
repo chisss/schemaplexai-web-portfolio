@@ -30,8 +30,6 @@ type McpFormValues = {
   basicPassword?: string;
   oauthToken?: string;
   headers?: KeyValueRow[];
-  command?: string;
-  commandArgs?: string;
   environmentRows?: KeyValueRow[];
   connectionUri?: string;
   host?: string;
@@ -74,7 +72,7 @@ export default function McpServerCreate() {
     if (serverType === 'database' && presetCode) {
       const preset = findDatabasePreset(presetCode);
       if (preset) {
-        form.setFieldValue('transportType', preset.transportType);
+        form.setFieldValue('transportType', 'streamable_http');
       }
     }
   }, [form, presetCode, serverType]);
@@ -137,19 +135,7 @@ export default function McpServerCreate() {
     }
 
     let transportConfig: Record<string, unknown> | undefined;
-    if (values.transportType === 'stdio' && values.serverType === 'generic') {
-      const commandParts = [
-        values.command?.trim(),
-        ...(values.commandArgs
-          ?.split(' ')
-          .map((item) => item.trim())
-          .filter(Boolean) ?? []),
-      ].filter(Boolean) as string[];
-      transportConfig = {
-        command: commandParts,
-        environment,
-      };
-    } else if (Object.keys(environment).length > 0) {
+    if (Object.keys(environment).length > 0) {
       transportConfig = {
         environment,
       };
@@ -233,6 +219,13 @@ export default function McpServerCreate() {
         style={{ marginTop: 20 }}
         extra={preset ? <Text type="secondary">{preset.commandPreview}</Text> : null}
       >
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="本地 STDIO 启动已停用"
+          description="数据库预设目前只保留连接参数结构；在主服务节点启动子进程的能力已关闭，需等待隔离 Tool Worker 上线后再开放。"
+        />
         {preset && (
           <Alert
             type="info"
@@ -336,7 +329,7 @@ export default function McpServerCreate() {
               MCP 连接配置
             </Title>
             <Text type="secondary">
-              支持通用 MCP Server，也支持 PostgreSQL、MySQL、Oracle SQLcl 三种数据库预设。数据库预设会由后端自动生成默认 stdio 启动命令。
+              当前只支持远程 streamable_http / SSE MCP。通用 STDIO 自由命令已在服务端和页面同时停用，数据库中已有 STDIO 配置也无法触发主服务子进程。
             </Text>
           </Space>
         </Card>
@@ -347,7 +340,7 @@ export default function McpServerCreate() {
           initialValues={{
             serverType: initialServerType,
             presetCode: initialPreset ?? undefined,
-            transportType: initialServerType === 'database' && initialPreset ? findDatabasePreset(initialPreset)?.transportType ?? 'stdio' : 'streamable_http',
+            transportType: 'streamable_http',
             authType: 'none',
             headers: [],
             environmentRows: [],
@@ -376,7 +369,7 @@ export default function McpServerCreate() {
                   options={[
                     { label: 'streamable_http', value: 'streamable_http' },
                     { label: 'sse（使用 streamable_http subsidiary channel）', value: 'sse' },
-                    { label: 'stdio', value: 'stdio' },
+                  { label: 'stdio（已停用，需隔离 Tool Worker）', value: 'stdio', disabled: true },
                   ]}
                 />
               </Form.Item>
@@ -407,18 +400,13 @@ export default function McpServerCreate() {
                 <Input placeholder={transportType === 'sse' ? 'https://mcp.example.com/sse' : 'https://mcp.example.com/mcp'} />
               </Form.Item>
             )}
-            {transportType === 'stdio' && serverType === 'generic' && (
-              <>
-                <Space size={12} style={{ width: '100%' }} align="start">
-                  <Form.Item name="command" label="命令" rules={[{ required: true, message: '请输入 stdio 启动命令' }]} style={{ flex: 1 }}>
-                    <Input placeholder="例如：npx" />
-                  </Form.Item>
-                  <Form.Item name="commandArgs" label="参数" style={{ flex: 1 }}>
-                    <Input placeholder='例如：-y @modelcontextprotocol/server-filesystem /tmp' />
-                  </Form.Item>
-                </Space>
-                <Text type="secondary">命令和参数会被组合成 `transportConfig.command` 数组传给后端。</Text>
-              </>
+            {transportType === 'stdio' && (
+              <Alert
+                type="error"
+                showIcon
+                message="stdio 不可创建"
+                description="请改为远程 MCP 地址。自由命令输入已移除，服务端也会在持久化和健康检查前拒绝。"
+              />
             )}
           </Card>
 
@@ -470,7 +458,7 @@ export default function McpServerCreate() {
                     type="info"
                     showIcon
                     message="说明"
-                    description="数据库预设会自动生成必要环境变量；这里填写的是额外覆盖项。对于通用 stdio MCP，可在这里补充启动环境。"
+                    description="环境变量会作为远程 MCP 的附加传输配置保存。stdio 启动环境和自由命令入口已停用。"
                   />
                   {fields.map((field) => (
                     <Space key={field.key} size={12} align="start" style={{ display: 'flex' }}>

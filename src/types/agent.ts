@@ -281,6 +281,8 @@ export interface AgentExecuteDTO {
   skillCode?: string;
   outputFormat?: 'markdown' | 'plain_text' | 'structured_json' | string;
   executionMode?: ExecutionMode;
+  temporaryChat?: boolean;
+  memoryWriteEnabled?: boolean;
 }
 
 /** 审批决策输入（用于 Human-in-Loop 审批） */

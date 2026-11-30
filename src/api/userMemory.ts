@@ -3,7 +3,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import request from './request';
-import type { R } from '@/types/common';
+import type { PageResult, R } from '@/types/common';
 
 export type UserMemoryScope = 'USER_GLOBAL' | 'USER_AGENT' | 'USER_PROJECT' | 'USER_WORKSPACE';
 export type UserMemoryKind =
@@ -45,6 +45,8 @@ export interface UserMemory {
   lastUsedAt?: string;
   expiresAt?: string;
   supersededBy?: string;
+  trustLevel?: string;
+  version?: number;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -69,6 +71,8 @@ export interface UserMemoryQueryRequest {
   memoryKind?: string;
   status?: string;
   keyword?: string;
+  page?: number;
+  size?: number;
 }
 
 export interface UserMemoryCreateRequest {
@@ -84,6 +88,9 @@ export interface UserMemoryCreateRequest {
 }
 
 export interface UserMemoryUpdateRequest {
+  agentId?: string;
+  projectId?: string;
+  workspaceId?: string;
   memoryScope?: string;
   memoryKind?: string;
   status?: string;
@@ -102,8 +109,21 @@ export interface UserMemorySettingUpdateRequest {
   retentionDays?: number;
 }
 
+export interface UserMemoryStats {
+  total: number;
+  active: number;
+  candidate: number;
+  pinned: number;
+  latestUpdatedAt?: string;
+}
+
+export interface UserMemoryForgetRequest {
+  scope?: string;
+  scopeId?: string;
+}
+
 export const fetchUserMemories = (params?: UserMemoryQueryRequest) =>
-  request.get<any, R<UserMemory[]>>('/user-memories', { params });
+  request.get<any, R<PageResult<UserMemory>>>('/user-memories', { params });
 
 export const createUserMemory = (data: UserMemoryCreateRequest) =>
   request.post<any, R<UserMemory>>('/user-memories', data);
@@ -120,11 +140,25 @@ export const fetchUserMemorySetting = () =>
 export const updateUserMemorySetting = (data: UserMemorySettingUpdateRequest) =>
   request.put<any, R<UserMemorySetting>>('/user-memory-settings/me', data);
 
+export const fetchUserMemoryStats = () =>
+  request.get<any, R<UserMemoryStats>>('/user-memories/stats');
+
+export const forgetUserMemories = (params?: UserMemoryForgetRequest) =>
+  request.post<any, R<number>>('/user-memories/forget', undefined, { params });
+
 export function useUserMemories(params?: UserMemoryQueryRequest) {
   return useQuery({
     queryKey: ['user-memories', params],
     queryFn: () => fetchUserMemories(params),
-    select: (res) => res.data || [],
+    select: (res) => res.data,
+  });
+}
+
+export function useUserMemoryStats() {
+  return useQuery({
+    queryKey: ['user-memory-stats'],
+    queryFn: fetchUserMemoryStats,
+    select: (res) => res.data,
   });
 }
 
@@ -132,7 +166,21 @@ export function useCreateUserMemory() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createUserMemory,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['user-memories'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['user-memories'] });
+      queryClient.invalidateQueries({ queryKey: ['user-memory-stats'] });
+    },
+  });
+}
+
+export function useForgetUserMemories() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: forgetUserMemories,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['user-memories'] });
+      queryClient.invalidateQueries({ queryKey: ['user-memory-stats'] });
+    },
   });
 }
 
@@ -140,7 +188,10 @@ export function useUpdateUserMemory() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: UserMemoryUpdateRequest }) => updateUserMemory(id, data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['user-memories'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['user-memories'] });
+      queryClient.invalidateQueries({ queryKey: ['user-memory-stats'] });
+    },
   });
 }
 
@@ -148,7 +199,10 @@ export function useDeleteUserMemory() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: deleteUserMemory,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['user-memories'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['user-memories'] });
+      queryClient.invalidateQueries({ queryKey: ['user-memory-stats'] });
+    },
   });
 }
 
@@ -167,6 +221,7 @@ export function useUpdateUserMemorySetting() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['user-memory-setting'] });
       queryClient.invalidateQueries({ queryKey: ['user-memories'] });
+      queryClient.invalidateQueries({ queryKey: ['user-memory-stats'] });
     },
   });
 }

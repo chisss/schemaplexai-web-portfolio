@@ -49,6 +49,7 @@ import MemberContextConfigModal from './components/MemberContextConfigModal';
 import ExecutionDetailModal from './components/ExecutionDetailModal';
 import AmendmentRulesTab from './components/AmendmentRulesTab';
 import AgentMemoryTab from './components/AgentMemoryTab';
+import MemoryJobTab from './components/MemoryJobTab';
 
 const { Text, Paragraph } = Typography;
 
@@ -102,6 +103,8 @@ export default function AgentDetail() {
   const { hasPermission } = useAuthStore();
   const canStatus = hasPermission('agent:status');
   const canConfig = hasPermission('agent:config');
+  const canViewMemory = hasPermission('agent:memory:view');
+  const canManageMemoryJobs = hasPermission('memory:job:manage');
 
   /** 上下文绑定源类型文本（依赖 t 函数，置于组件内） */
   const SOURCE_TYPE_LABEL: Record<string, string> = {
@@ -1537,11 +1540,16 @@ export default function AgentDetail() {
       label: t('agent.trustRules', '信任规则'),
       children: <AmendmentRulesTab agentId={id!} />,
     },
-    {
+    ...(canViewMemory ? [{
       key: 'memory',
       label: t('agent.memory', '记忆管理'),
       children: <AgentMemoryTab agentId={id!} />,
-    },
+    }] : []),
+    ...(canManageMemoryJobs ? [{
+      key: 'memory-jobs',
+      label: t('agent.memoryJobs', '记忆任务健康'),
+      children: <MemoryJobTab />,
+    }] : []),
   ];
 
   return (

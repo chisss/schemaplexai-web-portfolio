@@ -198,6 +198,7 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
       { path: '/system/menu', labelKey: 'menu.systemMenu', permissionCode: 'system:menu:page', icon: <AppstoreOutlined /> },
       { path: '/system/model', labelKey: 'menu.systemModel', permissionCode: 'system:config:page', icon: <ExperimentOutlined /> },
       { path: '/system/rag', labelKey: 'menu.systemRag', permissionCode: 'system:config:page', icon: <ReadOutlined /> },
+      { path: '/system/sandbox-policy', labelKey: 'menu.systemSandboxPolicy', permissionCode: 'system:sandbox:page:view', icon: <SafetyCertificateOutlined /> },
       { path: '/system/dict', labelKey: 'menu.systemDict', permissionCode: 'system:dict:page', icon: <BookOutlined /> },
       { path: '/system/tenant', labelKey: 'menu.systemTenant', permissionCode: 'system:tenant:page', icon: <BankOutlined /> },
     ],

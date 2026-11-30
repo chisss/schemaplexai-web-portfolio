@@ -1,0 +1,109 @@
+.tool-governance__summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  margin-bottom: 20px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-border);
+}
+
+.tool-governance__summary .ant-statistic {
+  padding: 16px 20px;
+  background: var(--color-bg-container);
+}
+
+.tool-governance__summary .ant-statistic-title {
+  margin-bottom: 2px;
+}
+
+.tool-governance__workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(360px, 0.75fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.tool-governance__workbench {
+  position: sticky;
+  top: 16px;
+}
+
+.tool-governance__selected {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tool-governance__tool-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tool-governance__tool-link:hover,
+.tool-governance__tool-link:focus-visible {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.tool-governance__tool-meta {
+  margin-top: 3px;
+  color: var(--color-text-tertiary);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.tool-governance__arguments textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.tool-governance__secret-action {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--color-border);
+}
+
+.tool-governance__catalog .ant-table-row {
+  cursor: pointer;
+}
+
+.tool-governance__catalog .ant-table-row.is-selected > td {
+  background: var(--color-primary-bg);
+}
+
+@media (max-width: 1100px) {
+  .tool-governance__workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .tool-governance__workbench {
+    position: static;
+  }
+}
+
+@media (max-width: 640px) {
+  .tool-governance__summary {
+    grid-template-columns: 1fr;
+  }
+
+  .tool-governance__secret-action {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

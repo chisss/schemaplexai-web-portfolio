@@ -348,8 +348,8 @@ export default function SkillCreate() {
               <Select
                 options={[
                   { label: 'MCP 工具绑定（推荐）', value: 'mcp' },
-                  { label: 'Script 脚本（预留）', value: 'script' },
-                  { label: 'HTTP API（预留）', value: 'api' },
+                  { label: 'Script 脚本（已停用，等待隔离 Worker）', value: 'script', disabled: true },
+                  { label: 'HTTP API（已停用，等待 Egress Broker）', value: 'api', disabled: true },
                 ]}
               />
             </Form.Item>
@@ -421,6 +421,13 @@ export default function SkillCreate() {
 
             {implementationType === 'api' && (
               <>
+                <Alert
+                  type="error"
+                  showIcon
+                  message="API Skill 已停用"
+                  description="后端会拒绝执行，直到所有出站请求统一经过 Egress Broker、逐跳授权和有界响应处理。"
+                  style={{ marginBottom: 16 }}
+                />
                 <Space size={12} style={{ width: '100%' }} align="start">
                   <Form.Item name="implementationApiMethod" label="HTTP 方法" style={{ width: 160 }}>
                     <Select options={[

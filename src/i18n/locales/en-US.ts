@@ -144,6 +144,7 @@ export default {
     systemMenu: 'Menu Management',
     systemModel: 'Model Config',
     systemRag: 'RAG Management',
+    systemSandboxPolicy: 'Sandbox & Network Policy',
     systemDict: 'Dictionary',
     systemTenant: 'Tenant Management',
     systemSecurity: 'Security & Permissions',

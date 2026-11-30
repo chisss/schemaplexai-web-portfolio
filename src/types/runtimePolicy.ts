@@ -5,6 +5,8 @@ export interface TenantRuntimePolicy {
   maxExecutionMinutes?: number;
   sandboxProfile?: 'strict' | 'standard' | 'permissive';
   allowLocalImport?: boolean;
+  networkEgressEnabled?: boolean;
+  policyVersion?: number;
   sandboxAllowedCommands: string[];
   updatedAt?: string;
 }
@@ -15,5 +17,6 @@ export interface TenantRuntimePolicyUpdateDTO {
   maxExecutionMinutes?: number;
   sandboxProfile?: 'strict' | 'standard' | 'permissive';
   allowLocalImport?: boolean;
+  networkEgressEnabled?: boolean;
   sandboxAllowedCommands?: string[];
 }
