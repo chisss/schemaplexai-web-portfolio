@@ -27,6 +27,7 @@ import {
 } from '@ant-design/icons';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import PageContainer from '@/components/PageContainer/PageContainer';
 import { useTenants } from '@/api/system';
 import {
@@ -65,18 +66,11 @@ const surfaceOptions = [
   { value: 'WINDOWS', label: 'Windows' },
 ];
 
-const executionKindOptions = [
-  { value: 'STRUCTURED_TOOL', label: '结构化工具' },
-  { value: 'OS_PROCESS', label: 'OS 进程' },
-  { value: 'WASM', label: 'WASM' },
-];
-
 export default function SandboxPolicy() {
   const { message } = App.useApp();
+  const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [scopeTenantId, setScopeTenantId] = useState<string | undefined>(
-    searchParams.get('tenantId') || undefined,
-  );
+  const scopeTenantId = searchParams.get('tenantId') || undefined;
   const [publishOpen, setPublishOpen] = useState(false);
   const [simulation, setSimulation] = useState<SandboxPolicySimulation | null>(null);
   const [form] = Form.useForm<SandboxPolicyDocument>();
@@ -95,6 +89,20 @@ export default function SandboxPolicy() {
   const saveDraftMutation = useSaveSandboxDraft(scopeTenantId);
   const publishMutation = usePublishSandboxPolicy(scopeTenantId);
   const reviewMutation = useCreateSandboxReview(scopeTenantId);
+  const executionKindOptions = useMemo(
+    () => [
+      {
+        value: 'STRUCTURED_TOOL',
+        label: t('system.sandboxPolicy.executionKinds.structuredTool'),
+      },
+      {
+        value: 'OS_PROCESS',
+        label: t('system.sandboxPolicy.executionKinds.osProcess'),
+      },
+      { value: 'WASM', label: 'WASM' },
+    ],
+    [t],
+  );
 
   const isGlobal = !scopeTenantId;
   const canEdit = hasPermission(
@@ -109,13 +117,6 @@ export default function SandboxPolicy() {
       form.setFieldsValue(policyQuery.data.draft);
     }
   }, [form, policyQuery.data?.draft]);
-
-  useEffect(() => {
-    const requested = searchParams.get('tenantId') || undefined;
-    if (requested !== scopeTenantId) {
-      setScopeTenantId(requested);
-    }
-  }, [scopeTenantId, searchParams]);
 
   const tenantOptions = useMemo(
     () => (tenantsQuery.data?.records || []).map((tenant: Tenant) => ({
@@ -137,7 +138,6 @@ export default function SandboxPolicy() {
   );
 
   const switchScope = (tenantId?: string) => {
-    setScopeTenantId(tenantId);
     if (tenantId) {
       setSearchParams({ tenantId });
     } else {
@@ -151,10 +151,10 @@ export default function SandboxPolicy() {
       await saveDraftMutation.mutateAsync({
         baseVersion: policyQuery.data?.draftVersion || 0,
         document,
-        changeReason: '页面保存沙箱策略草稿',
+        changeReason: t('system.sandboxPolicy.changeReason'),
       });
       await policyQuery.refetch();
-      message.success('草稿已保存；尚未影响运行中的新调用');
+      message.success(t('system.sandboxPolicy.messages.draftSaved'));
     } catch (error) {
       if (error instanceof Error) {
         message.error(error.message);
@@ -166,7 +166,7 @@ export default function SandboxPolicy() {
     try {
       const document = await form.validateFields();
       await validateSandboxPolicy(document);
-      message.success('Schema、安全固定项与运行时能力校验通过');
+      message.success(t('system.sandboxPolicy.messages.validationPassed'));
     } catch (error) {
       if (error instanceof Error) {
         message.error(error.message);
@@ -190,7 +190,7 @@ export default function SandboxPolicy() {
       ]);
       setPublishOpen(false);
       publishForm.resetFields();
-      message.success('不可变版本已发布；等待 Worker、Proxy 与 Wasmtime 节点确认');
+      message.success(t('system.sandboxPolicy.messages.published'));
     } catch (error) {
       if (error instanceof Error) {
         message.error(error.message);
@@ -206,7 +206,7 @@ export default function SandboxPolicy() {
         comment,
       });
       await reviewsQuery.refetch();
-      message.success('已以当前登录身份登记复核；发布账号仍需是另一真实账号');
+      message.success(t('system.sandboxPolicy.messages.reviewRegistered'));
     } catch (error) {
       if (error instanceof Error) {
         message.error(error.message);
@@ -225,23 +225,23 @@ export default function SandboxPolicy() {
 
   const revisionColumns: TableColumnsType<SandboxPolicyScope> = [
     {
-      title: '版本',
+      title: t('system.sandboxPolicy.columns.revision'),
       width: 90,
       render: (_, scope) => scope.revisions?.[0]?.revisionNumber || '-',
     },
     {
-      title: 'Digest',
+      title: t('system.sandboxPolicy.columns.digest'),
       dataIndex: ['revisions', 0, 'documentDigest'],
       ellipsis: true,
       render: (value: string) => <Text code>{value || '-'}</Text>,
     },
     {
-      title: '变更说明',
+      title: t('system.sandboxPolicy.columns.changeReason'),
       dataIndex: ['revisions', 0, 'changeReason'],
       ellipsis: true,
     },
     {
-      title: '复核/发布',
+      title: t('system.sandboxPolicy.columns.reviewerPublisher'),
       width: 220,
       render: (_, scope) => {
         const item = scope.revisions?.[0] as SandboxPolicyRevision | undefined;
@@ -249,7 +249,7 @@ export default function SandboxPolicy() {
       },
     },
     {
-      title: '发布时间',
+      title: t('system.sandboxPolicy.columns.publishedAt'),
       width: 180,
       render: (_, scope) => {
         const item = scope.revisions?.[0] as SandboxPolicyRevision | undefined;
@@ -264,14 +264,14 @@ export default function SandboxPolicy() {
         items={[
           {
             key: 'execution',
-            label: '执行与文件',
+            label: t('system.sandboxPolicy.tabs.execution'),
             children: (
               <Row gutter={[16, 16]}>
                 <Col xs={24} lg={12}>
-                  <Card size="small" title="执行能力">
+                  <Card size="small" title={t('system.sandboxPolicy.cards.executionCapabilities')}>
                     <Row gutter={16}>
                       <Col span={12}>
-                        <Form.Item label="Profile" name="sandboxProfile">
+                        <Form.Item label={t('system.sandboxPolicy.fields.sandboxProfile')} name="sandboxProfile">
                           <Select options={[
                             { value: 'STANDARD', label: 'STANDARD' },
                             { value: 'STRICT', label: 'STRICT' },
@@ -279,66 +279,98 @@ export default function SandboxPolicy() {
                         </Form.Item>
                       </Col>
                       <Col span={12}>
-                        <Form.Item label="云端 OS 进程" name="cloudProcessMode">
+                        <Form.Item label={t('system.sandboxPolicy.fields.cloudProcessMode')} name="cloudProcessMode">
                           <Select options={[
                             { value: 'DISABLED', label: 'DISABLED' },
-                            { value: 'MANUAL', label: 'MANUAL（逐次批准）' },
+                            { value: 'MANUAL', label: t('system.sandboxPolicy.options.manualStepApproval') },
                           ]} />
                         </Form.Item>
                       </Col>
                       <Col span={12}>
-                        <Form.Item label="macOS 进程" name="macosProcessMode">
+                        <Form.Item label={t('system.sandboxPolicy.fields.macosProcessMode')} name="macosProcessMode">
                           <Select options={[
                             { value: 'DISABLED', label: 'DISABLED' },
-                            { value: 'MANUAL', label: 'MANUAL（待原机验收）', disabled: true },
+                            {
+                              value: 'MANUAL',
+                              label: t('system.sandboxPolicy.options.manualMacPending'),
+                              disabled: true,
+                            },
                           ]} />
                         </Form.Item>
                       </Col>
                       <Col span={12}>
-                        <Form.Item label="Windows 进程" name="windowsProcessMode">
+                        <Form.Item label={t('system.sandboxPolicy.fields.windowsProcessMode')} name="windowsProcessMode">
                           <Select options={[
                             { value: 'DISABLED', label: 'DISABLED' },
-                            { value: 'MANUAL', label: 'MANUAL（需 MXC probe）', disabled: true },
+                            {
+                              value: 'MANUAL',
+                              label: t('system.sandboxPolicy.options.manualWindowsProbe'),
+                              disabled: true,
+                            },
                           ]} />
                         </Form.Item>
                       </Col>
                     </Row>
-                    <Form.Item label="命令/工具 Manifest ID" name="allowedCommandIds">
+                    <Form.Item
+                      label={t('system.sandboxPolicy.fields.allowedCommandIds')}
+                      name="allowedCommandIds"
+                    >
                       <Select mode="tags" options={commandOptions} />
                     </Form.Item>
                     <Space wrap>
-                      <Form.Item label="WASM 代码执行" name="codeExecEnabled" valuePropName="checked">
+                      <Form.Item
+                        label={t('system.sandboxPolicy.fields.codeExecEnabled')}
+                        name="codeExecEnabled"
+                        valuePropName="checked"
+                      >
                         <Switch />
                       </Form.Item>
-                      <Form.Item label="WASM 语言" name="allowedLanguages">
+                      <Form.Item label={t('system.sandboxPolicy.fields.allowedLanguages')} name="allowedLanguages">
                         <Select mode="multiple" style={{ width: 180 }}
                           options={[{ value: 'javascript', label: 'javascript' }]} />
                       </Form.Item>
-                      <Form.Item label="WASM 网络" name="wasmNetworkCapability">
+                      <Form.Item
+                        label={t('system.sandboxPolicy.fields.wasmNetworkCapability')}
+                        name="wasmNetworkCapability"
+                      >
                         <Select style={{ width: 180 }} options={[
                           { value: 'DISABLED', label: 'DISABLED' },
-                            { value: 'PROXY_HTTP', label: 'PROXY_HTTP（未接入）', disabled: true },
+                            {
+                              value: 'PROXY_HTTP',
+                              label: t('system.sandboxPolicy.options.proxyHttpNotConnected'),
+                              disabled: true,
+                            },
                         ]} />
                       </Form.Item>
                     </Space>
                   </Card>
                 </Col>
                 <Col xs={24} lg={12}>
-                  <Card size="small" title="文件边界">
-                    <Form.Item label="工作区访问" name="workspaceAccess">
+                  <Card size="small" title={t('system.sandboxPolicy.cards.fileBoundary')}>
+                    <Form.Item label={t('system.sandboxPolicy.fields.workspaceAccess')} name="workspaceAccess">
                       <Select options={[
                         { value: 'READ_ONLY', label: 'READ_ONLY' },
-                        { value: 'READ_WRITE', label: 'READ_WRITE（写操作审批）' },
+                        {
+                          value: 'READ_WRITE',
+                          label: t('system.sandboxPolicy.options.readWriteApproval'),
+                        },
                       ]} />
                     </Form.Item>
-                    <Form.Item label="Git 元数据" name="gitMetadataAccess">
+                    <Form.Item label={t('system.sandboxPolicy.fields.gitMetadataAccess')} name="gitMetadataAccess">
                       <Select options={[
                         { value: 'READ_ONLY', label: 'READ_ONLY' },
-                        { value: 'APPROVED_GIT_TOOL', label: '仅批准 Git 工具（未接入）', disabled: true },
+                        {
+                          value: 'APPROVED_GIT_TOOL',
+                          label: t('system.sandboxPolicy.options.approvedGitToolNotConnected'),
+                          disabled: true,
+                        },
                       ]} />
                     </Form.Item>
-                    <p>系统敏感模板不可删除</p>
-                    <Form.Item label="敏感文件策略" name="sensitiveFilePolicy">
+                    <p>{t('system.sandboxPolicy.fileBoundary.sensitiveTemplatesProtected')}</p>
+                    <Form.Item
+                      label={t('system.sandboxPolicy.fields.sensitiveFilePolicy')}
+                      name="sensitiveFilePolicy"
+                    >
                       <Select mode="tags" disabled />
                     </Form.Item>
                   </Card>
@@ -348,17 +380,17 @@ export default function SandboxPolicy() {
           },
           {
             key: 'network',
-            label: '网络权限',
+            label: t('system.sandboxPolicy.tabs.network'),
             children: (
               <Space orientation="vertical" size="large" style={{ width: '100%' }}>
                 <Alert
                   type="info"
                   showIcon
-                  title="PROXY_ONLY + 空规则仍等于无外网。域名授权必须先绑定稳定 toolId。"
+                  title={t('system.sandboxPolicy.network.emptyRuleWarning')}
                 />
                 <Row gutter={16}>
                   <Col span={8}>
-                    <Form.Item label="网络模式" name="networkMode">
+                    <Form.Item label={t('system.sandboxPolicy.fields.networkMode')} name="networkMode">
                       <Select options={[
                         { value: 'DENY_ALL', label: 'DENY_ALL' },
                         { value: 'PROXY_ONLY', label: 'PROXY_ONLY' },
@@ -367,14 +399,16 @@ export default function SandboxPolicy() {
                   </Col>
                   <Col span={8}>
                     <Descriptions size="small" column={1}>
-                      <Descriptions.Item label="默认动作">DENY</Descriptions.Item>
-                      <Descriptions.Item label="DNS">PROXY_RESOLVE</Descriptions.Item>
+                      <Descriptions.Item label={t('system.sandboxPolicy.network.defaultAction')}>DENY</Descriptions.Item>
+                      <Descriptions.Item label={t('system.sandboxPolicy.network.dns')}>
+                        PROXY_RESOLVE
+                      </Descriptions.Item>
                     </Descriptions>
                   </Col>
                   <Col span={8}>
                     <Descriptions size="small" column={1}>
-                      <Descriptions.Item label="IP 策略">PUBLIC_ONLY</Descriptions.Item>
-                      <Descriptions.Item label="重定向">DENY</Descriptions.Item>
+                      <Descriptions.Item label={t('system.sandboxPolicy.network.ipPolicy')}>PUBLIC_ONLY</Descriptions.Item>
+                      <Descriptions.Item label={t('system.sandboxPolicy.network.redirect')}>DENY</Descriptions.Item>
                     </Descriptions>
                   </Col>
                 </Row>
@@ -385,74 +419,111 @@ export default function SandboxPolicy() {
                         <Card
                           key={field.key}
                           size="small"
-                          title={`网络规则 #${field.name + 1}`}
-                          extra={<Button danger size="small" onClick={() => remove(field.name)}>删除</Button>}
+                          title={t('system.sandboxPolicy.network.ruleTitle', { index: field.name + 1 })}
+                          extra={
+                            <Button danger size="small" onClick={() => remove(field.name)}>
+                              {t('common.delete')}
+                            </Button>
+                          }
                         >
                           <Row gutter={12}>
                             <Col span={6}>
-                              <Form.Item label="Rule ID" name={[field.name, 'ruleId']} rules={[{ required: true }]}>
+                              <Form.Item
+                                label={t('system.sandboxPolicy.fields.ruleId')}
+                                name={[field.name, 'ruleId']}
+                                rules={[{ required: true }]}
+                              >
                                 <Input />
                               </Form.Item>
                             </Col>
                             <Col span={6}>
-                              <Form.Item label="名称" name={[field.name, 'ruleName']} rules={[{ required: true }]}>
+                              <Form.Item
+                                label={t('system.sandboxPolicy.fields.ruleName')}
+                                name={[field.name, 'ruleName']}
+                                rules={[{ required: true }]}
+                              >
                                 <Input />
                               </Form.Item>
                             </Col>
                             <Col span={4}>
-                              <Form.Item label="Effect" name={[field.name, 'effect']}>
+                              <Form.Item label={t('system.sandboxPolicy.fields.effect')} name={[field.name, 'effect']}>
                                 <Select options={[{ value: 'ALLOW' }, { value: 'DENY' }]} />
                               </Form.Item>
                             </Col>
                             <Col span={4}>
-                              <Form.Item label="HostMatch" name={[field.name, 'hostMatch']}>
+                              <Form.Item label={t('system.sandboxPolicy.fields.hostMatch')} name={[field.name, 'hostMatch']}>
                                 <Select options={[{ value: 'EXACT' }, { value: 'WILDCARD' }]} />
                               </Form.Item>
                             </Col>
                             <Col span={4}>
-                              <Form.Item label="启用" name={[field.name, 'enabled']} valuePropName="checked">
+                              <Form.Item
+                                label={t('system.sandboxPolicy.fields.enabled')}
+                                name={[field.name, 'enabled']}
+                                valuePropName="checked"
+                              >
                                 <Switch />
                               </Form.Item>
                             </Col>
                             <Col span={8}>
-                              <Form.Item label="Host" name={[field.name, 'host']} rules={[{ required: true }]}>
-                                <Input placeholder="api.example.com 或 *.example.com" />
+                              <Form.Item label={t('system.sandboxPolicy.fields.host')} name={[field.name, 'host']} rules={[{ required: true }]}>
+                                <Input placeholder={t('system.sandboxPolicy.network.hostPlaceholder')} />
                               </Form.Item>
                             </Col>
                             <Col span={8}>
-                              <Form.Item label="绑定 Tool IDs" name={[field.name, 'toolIds']} rules={[{ required: true }]}>
+                              <Form.Item
+                                label={t('system.sandboxPolicy.fields.toolIds')}
+                                name={[field.name, 'toolIds']}
+                                rules={[{ required: true }]}
+                              >
                                 <Select mode="tags" />
                               </Form.Item>
                             </Col>
                             <Col span={4}>
-                              <Form.Item label="协议" name={[field.name, 'schemes']}>
+                              <Form.Item label={t('system.sandboxPolicy.fields.schemes')} name={[field.name, 'schemes']}>
                                 <Select mode="multiple" options={[{ value: 'HTTPS' }, { value: 'HTTP' }]} />
                               </Form.Item>
                             </Col>
                             <Col span={4}>
-                              <Form.Item label="端口" name={[field.name, 'ports']}>
+                              <Form.Item label={t('system.sandboxPolicy.fields.ports')} name={[field.name, 'ports']}>
                                 <Select mode="multiple" options={[{ value: 443 }, { value: 80 }]} />
                               </Form.Item>
                             </Col>
                             <Col span={10}>
-                              <Form.Item label="执行类型" name={[field.name, 'executionKinds']} rules={[{ required: true }]}>
+                              <Form.Item
+                                label={t('system.sandboxPolicy.fields.executionKinds')}
+                                name={[field.name, 'executionKinds']}
+                                rules={[{ required: true }]}
+                              >
                                 <Select mode="multiple" options={executionKindOptions} />
                               </Form.Item>
                             </Col>
                             <Col span={10}>
-                              <Form.Item label="执行端" name={[field.name, 'surfaces']} rules={[{ required: true }]}>
+                              <Form.Item
+                                label={t('system.sandboxPolicy.fields.surfaces')}
+                                name={[field.name, 'surfaces']}
+                                rules={[{ required: true }]}
+                              >
                                 <Select mode="multiple" options={surfaceOptions} />
                               </Form.Item>
                             </Col>
                             <Col span={12}>
-                              <Form.Item label="HTTP 方法（空=全部）" name={[field.name, 'methods']}>
+                              <Form.Item
+                                label={t('system.sandboxPolicy.fields.methods')}
+                                name={[field.name, 'methods']}
+                              >
                                 <Select mode="tags" options={['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
                                   .map((value) => ({ value, label: value }))} />
                               </Form.Item>
                             </Col>
                             <Col span={12}>
-                              <Form.Item label="路径前缀（空=全部）" name={[field.name, 'pathPrefixes']}>
-                                <Select mode="tags" placeholder="/v1/" />
+                              <Form.Item
+                                label={t('system.sandboxPolicy.fields.pathPrefixes')}
+                                name={[field.name, 'pathPrefixes']}
+                              >
+                                <Select
+                                  mode="tags"
+                                  placeholder={t('system.sandboxPolicy.network.pathPrefixPlaceholder')}
+                                />
                               </Form.Item>
                             </Col>
                           </Row>
@@ -468,13 +539,13 @@ export default function SandboxPolicy() {
                         surfaces: ['CLOUD'],
                         toolIds: [],
                       })}>
-                        新增网络规则
+                        {t('system.sandboxPolicy.network.addRule')}
                       </Button>
                     </Space>
                   )}
                 </Form.List>
                 <Divider />
-                <Title level={5}>策略模拟器</Title>
+                <Title level={5}>{t('system.sandboxPolicy.simulator.title')}</Title>
                 <Form form={simulationForm} layout="inline" onFinish={() => void runSimulation()}>
                   <Form.Item name="toolId" rules={[{ required: true }]}>
                     <Input placeholder="toolId" />
@@ -488,14 +559,18 @@ export default function SandboxPolicy() {
                   <Form.Item name="url" rules={[{ required: true }]}>
                     <Input placeholder="https://api.example.com/path" style={{ width: 340 }} />
                   </Form.Item>
-                  <Button htmlType="submit">模拟</Button>
+                  <Button htmlType="submit">{t('system.sandboxPolicy.simulator.simulate')}</Button>
                 </Form>
                 {simulation && (
                   <Alert
                     type={simulation.allowed ? 'success' : 'error'}
                     showIcon
                     title={`${simulation.decision}: ${simulation.reason}`}
-                    description={`层级 ${simulation.layers.join(' → ')}；命中 ${simulation.matchedRules.join(', ') || '无'}`}
+                    description={t('system.sandboxPolicy.simulator.result', {
+                      layers: simulation.layers.join(' → '),
+                      matches: simulation.matchedRules.join(', ')
+                        || t('system.sandboxPolicy.simulator.noMatch'),
+                    })}
                   />
                 )}
               </Space>
@@ -503,27 +578,27 @@ export default function SandboxPolicy() {
           },
           {
             key: 'resources',
-            label: '资源配额',
+            label: t('system.sandboxPolicy.tabs.resources'),
             children: (
               <Row gutter={[16, 16]}>
                 {[
-                  ['maxExecutionMinutes', '最大执行分钟'],
-                  ['maxWorkspaceGb', '工作区 GB'],
-                  ['maxSingleFileMiB', '单文件 MiB'],
-                  ['maxWorkspaceFiles', '文件数'],
-                  ['processTimeoutMs', '进程超时 ms'],
-                  ['maxPids', '最大 PID'],
-                  ['maxToolOutputBytes', '工具输出字节'],
-                  ['wasmDefaultTimeoutMs', 'WASM 默认超时'],
-                  ['wasmMaxTimeoutMs', 'WASM 最大超时'],
-                  ['wasmDefaultMemoryMb', 'WASM 默认内存'],
-                  ['wasmMaxMemoryMb', 'WASM 最大内存'],
-                  ['wasmFuelLimit', 'WASM Fuel'],
-                  ['wasmConcurrencyPerTenant', '租户并发'],
-                  ['wasmExecutionsPerMinute', '租户/分钟'],
-                  ['maxHttpRequestBytes', 'HTTP 请求字节'],
-                  ['maxHttpResponseBytes', 'HTTP 响应字节'],
-                  ['httpCallTimeoutMs', 'HTTP 超时 ms'],
+                  ['maxExecutionMinutes', t('system.sandboxPolicy.resources.maxExecutionMinutes')],
+                  ['maxWorkspaceGb', t('system.sandboxPolicy.resources.maxWorkspaceGb')],
+                  ['maxSingleFileMiB', t('system.sandboxPolicy.resources.maxSingleFileMiB')],
+                  ['maxWorkspaceFiles', t('system.sandboxPolicy.resources.maxWorkspaceFiles')],
+                  ['processTimeoutMs', t('system.sandboxPolicy.resources.processTimeoutMs')],
+                  ['maxPids', t('system.sandboxPolicy.resources.maxPids')],
+                  ['maxToolOutputBytes', t('system.sandboxPolicy.resources.maxToolOutputBytes')],
+                  ['wasmDefaultTimeoutMs', t('system.sandboxPolicy.resources.wasmDefaultTimeoutMs')],
+                  ['wasmMaxTimeoutMs', t('system.sandboxPolicy.resources.wasmMaxTimeoutMs')],
+                  ['wasmDefaultMemoryMb', t('system.sandboxPolicy.resources.wasmDefaultMemoryMb')],
+                  ['wasmMaxMemoryMb', t('system.sandboxPolicy.resources.wasmMaxMemoryMb')],
+                  ['wasmFuelLimit', t('system.sandboxPolicy.resources.wasmFuelLimit')],
+                  ['wasmConcurrencyPerTenant', t('system.sandboxPolicy.resources.wasmConcurrencyPerTenant')],
+                  ['wasmExecutionsPerMinute', t('system.sandboxPolicy.resources.wasmExecutionsPerMinute')],
+                  ['maxHttpRequestBytes', t('system.sandboxPolicy.resources.maxHttpRequestBytes')],
+                  ['maxHttpResponseBytes', t('system.sandboxPolicy.resources.maxHttpResponseBytes')],
+                  ['httpCallTimeoutMs', t('system.sandboxPolicy.resources.httpCallTimeoutMs')],
                 ].map(([name, label]) => (
                   <Col xs={12} md={8} lg={6} key={name}>
                     <Form.Item label={label} name={['resources', name]}>
@@ -536,20 +611,23 @@ export default function SandboxPolicy() {
           },
           {
             key: 'release',
-            label: '生效与发布',
+            label: t('system.sandboxPolicy.tabs.release'),
             children: (
               <Space orientation="vertical" size="large" style={{ width: '100%' }}>
                 <Descriptions bordered size="small" column={2}>
-                  <Descriptions.Item label="作用域">
-                    {isGlobal ? '全局默认' : `租户 ${scopeTenantId}`}
+                  <Descriptions.Item label={t('system.sandboxPolicy.release.scopeLabel')}>
+                    {isGlobal
+                      ? t('system.sandboxPolicy.scope.global')
+                      : t('system.sandboxPolicy.scope.tenant', { id: scopeTenantId })}
                   </Descriptions.Item>
-                  <Descriptions.Item label="草稿版本">
+                  <Descriptions.Item label={t('system.sandboxPolicy.release.draftVersion')}>
                     {policyQuery.data?.draftVersion || '-'}
                   </Descriptions.Item>
-                  <Descriptions.Item label="线上版本">
-                    {policyQuery.data?.activeRevisionNumber || '未发布'}
+                  <Descriptions.Item label={t('system.sandboxPolicy.release.activeVersion')}>
+                    {policyQuery.data?.activeRevisionNumber
+                      || t('system.sandboxPolicy.release.unpublished')}
                   </Descriptions.Item>
-                  <Descriptions.Item label="状态">
+                  <Descriptions.Item label={t('system.sandboxPolicy.release.status')}>
                     <Tag color={policyQuery.data?.draftStatus === 'ACTIVE' ? 'green' : 'gold'}>
                       {policyQuery.data?.draftStatus || 'EMPTY'}
                     </Tag>
@@ -562,11 +640,15 @@ export default function SandboxPolicy() {
                   columns={revisionColumns}
                   dataSource={revisionsQuery.data || []}
                 />
-                <Card size="small" title="运行时节点确认">
+                <Card size="small" title={t('system.sandboxPolicy.cards.runtimeNodes')}>
                   <Alert
                     type={runtimeQuery.data?.status === 'ACTIVE' ? 'success' : 'warning'}
                     showIcon
-                    title={`${runtimeQuery.data?.status || 'UNKNOWN'} · 已确认 ${runtimeQuery.data?.acknowledgedNodes || 0} / 待确认 ${runtimeQuery.data?.pendingNodes || 0}`}
+                    title={t('system.sandboxPolicy.release.runtimeSummary', {
+                      status: runtimeQuery.data?.status || 'UNKNOWN',
+                      acknowledged: runtimeQuery.data?.acknowledgedNodes || 0,
+                      pending: runtimeQuery.data?.pendingNodes || 0,
+                    })}
                   />
                   <Table
                     style={{ marginTop: 12 }}
@@ -575,11 +657,11 @@ export default function SandboxPolicy() {
                     pagination={false}
                     dataSource={runtimeQuery.data?.nodes || []}
                     columns={[
-                      { title: '节点', dataIndex: 'nodeId' },
-                      { title: '类型', dataIndex: 'nodeType' },
-                      { title: 'Backend', dataIndex: 'backend' },
+                      { title: t('system.sandboxPolicy.release.node'), dataIndex: 'nodeId' },
+                      { title: t('system.sandboxPolicy.release.nodeType'), dataIndex: 'nodeType' },
+                      { title: t('system.sandboxPolicy.release.backend'), dataIndex: 'backend' },
                       {
-                        title: '状态',
+                        title: t('system.sandboxPolicy.release.nodeStatus'),
                         dataIndex: 'status',
                         render: (value: string) => (
                           <Tag color={value === 'ACKNOWLEDGED' ? 'green' : 'gold'}>{value}</Tag>
@@ -602,10 +684,10 @@ export default function SandboxPolicy() {
         <Row justify="space-between" align="middle" gutter={[16, 16]}>
           <Col>
             <Title level={2} style={{ margin: 0 }}>
-              <SafetyCertificateOutlined /> 沙箱与网络策略
+              <SafetyCertificateOutlined /> {t('system.sandboxPolicy.title')}
             </Title>
             <Paragraph type="secondary" style={{ marginBottom: 0 }}>
-              唯一策略编辑入口。保存草稿不改变运行时；复核发布后才生成不可变版本。
+              {t('system.sandboxPolicy.description')}
             </Paragraph>
           </Col>
           <Col>
@@ -614,16 +696,23 @@ export default function SandboxPolicy() {
                 style={{ width: 320 }}
                 value={scopeTenantId || '__global__'}
                 onChange={(value) => switchScope(value === '__global__' ? undefined : value)}
-                options={[{ value: '__global__', label: '全局默认' }, ...tenantOptions]}
+                options={[
+                  { value: '__global__', label: t('system.sandboxPolicy.scope.global') },
+                  ...tenantOptions,
+                ]}
               />
-              <Button onClick={() => void validateDraft()} disabled={!canEdit}>校验草稿</Button>
-              <Button type="primary" onClick={() => void saveDraft()} disabled={!canEdit}>保存草稿</Button>
+              <Button onClick={() => void validateDraft()} disabled={!canEdit}>
+                {t('system.sandboxPolicy.actions.validateDraft')}
+              </Button>
+              <Button type="primary" onClick={() => void saveDraft()} disabled={!canEdit}>
+                {t('system.sandboxPolicy.actions.saveDraft')}
+              </Button>
               <Button
                 icon={<CheckCircleOutlined />}
                 onClick={() => setPublishOpen(true)}
                 disabled={!canPublish || !policyQuery.data?.draftVersion}
               >
-                提交复核并发布
+                {t('system.sandboxPolicy.actions.submitReviewPublish')}
               </Button>
             </Space>
           </Col>
@@ -634,49 +723,61 @@ export default function SandboxPolicy() {
           showIcon
           icon={<CloudServerOutlined />}
           title={isGlobal
-            ? '全局默认约束所有租户；新增网络 ALLOW、桌面 Shell 和 SecretRef 绑定属于高风险变更。'
-            : `租户覆盖只能在上层允许范围内收窄；当前继承状态：${policyQuery.data?.inherited ? '继承全局' : '已有租户覆盖'}`}
+            ? t('system.sandboxPolicy.page.globalRisk')
+            : t('system.sandboxPolicy.page.tenantConstraint', {
+              inheritance: policyQuery.data?.inherited
+                ? t('system.sandboxPolicy.scope.inheritedGlobal')
+                : t('system.sandboxPolicy.scope.overrideExists'),
+            })}
         />
 
         <Card loading={policyQuery.isLoading || tenantsQuery.isLoading}>
           {policyQuery.data?.draft ? renderEditor() : (
-            <Alert type="warning" showIcon title="尚未建立该作用域草稿" />
+            <Alert type="warning" showIcon title={t('system.sandboxPolicy.page.noDraft')} />
           )}
         </Card>
       </Space>
 
       <Modal
-        title="发布不可变策略版本"
+        title={t('system.sandboxPolicy.publish.title')}
         open={publishOpen}
         onCancel={() => setPublishOpen(false)}
         onOk={() => void publish()}
-        okText="确认发布"
+        okText={t('system.sandboxPolicy.publish.confirm')}
       >
         <Alert
           type="warning"
           showIcon
-          title="复核记录绑定当前登录身份、草稿版本和文档 digest；发布账号不能同时是该记录的复核人。发布后旧版本不会删除，回滚将创建新版本。"
+          title={t('system.sandboxPolicy.publish.warning')}
           style={{ marginBottom: 16 }}
         />
         <Form form={publishForm} layout="vertical">
-          <Form.Item label="复核意见" name="reviewComment">
-            <TextArea rows={2} placeholder="第二复核人填写后登记本人复核记录" />
+          <Form.Item label={t('system.sandboxPolicy.publish.reviewComment')} name="reviewComment">
+            <TextArea rows={2} placeholder={t('system.sandboxPolicy.publish.reviewCommentPlaceholder')} />
           </Form.Item>
           <Button
             onClick={() => void reviewCurrentDraft()}
             loading={reviewMutation.isPending}
             style={{ marginBottom: 16 }}
           >
-            以当前账号登记复核
+            {t('system.sandboxPolicy.publish.registerReview')}
           </Button>
-          <Form.Item label="真实复核记录" name="reviewId" rules={[{ required: true }]}>
+          <Form.Item
+            label={t('system.sandboxPolicy.publish.reviewRecord')}
+            name="reviewId"
+            rules={[{ required: true }]}
+          >
             <Select
-              placeholder="选择当前草稿版本的另一账号复核记录"
+              placeholder={t('system.sandboxPolicy.publish.reviewRecordPlaceholder')}
               options={reviewOptions}
-              notFoundContent="暂无当前版本的有效复核记录"
+              notFoundContent={t('system.sandboxPolicy.publish.noReview')}
             />
           </Form.Item>
-          <Form.Item label="变更原因与影响范围" name="changeReason" rules={[{ required: true }]}>
+          <Form.Item
+            label={t('system.sandboxPolicy.publish.changeReason')}
+            name="changeReason"
+            rules={[{ required: true }]}
+          >
             <TextArea rows={4} />
           </Form.Item>
         </Form>
