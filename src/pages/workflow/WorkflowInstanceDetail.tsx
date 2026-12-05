@@ -17,6 +17,8 @@ export default function WorkflowInstanceDetail() {
   if (isLoading) return <Spin size="large" />;
   if (!instance) return <Empty description="工作流实例不存在" />;
   const securityDecision = instance.variables?.securityDecision as SecurityCheckDecisionResult | undefined;
+  const securityPaused = securityDecision?.decision === 'pause'
+    || Boolean(instance.variables?.securityPendingStart);
 
   const statusColor = {
     pending: 'default',
@@ -64,7 +66,15 @@ export default function WorkflowInstanceDetail() {
             showIcon
             title="当前工作流已暂停"
             description={instance.errorMessage || '请先处理阻断原因后再恢复执行'}
-            action={(
+            action={securityPaused ? (
+              <Button
+                type="primary"
+                size="small"
+                onClick={() => navigate('/security-compliance/risk')}
+              >
+                前往安全复核
+              </Button>
+            ) : (
               <Button
                 type="primary"
                 size="small"

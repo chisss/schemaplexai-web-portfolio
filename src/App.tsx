@@ -5,25 +5,15 @@
  */
 import { useEffect } from 'react';
 import { RouterProvider } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { ConfigProvider, App as AntApp, theme as antdTheme } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import enUS from 'antd/locale/en_US';
 import { useAppStore } from './store/useAppStore';
 import router from './router';
 import { registerGlobalMessageApi } from './utils/antdMessageBridge';
+import { queryClient } from './lib/queryClient';
 import './pages/evaluation/evals.css';
-
-// 创建 QueryClient 实例
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: 1,
-      refetchOnWindowFocus: false,
-      staleTime: 5 * 60 * 1000, // 5分钟
-    },
-  },
-});
 
 export default function App() {
   const { theme, locale } = useAppStore();

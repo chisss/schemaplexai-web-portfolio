@@ -406,8 +406,28 @@ export interface DirectChatResponse {
   conversationId: string;
   modelId: string;
   modelName: string;
-  reply: string;
+  reply?: string;
   createdAt?: string;
+  status: 'completed' | 'paused' | string;
+  securityDecision?: SecurityCheckDecisionResult;
+}
+
+export interface ReleasedDirectChatReply {
+  conversationId: string;
+  incidentId: string;
+  content: string;
+  contentSha256: string;
+}
+
+export interface DirectChatSecurityState {
+  incidentId: string;
+  decisionId?: string;
+  pausePhase?: 'input' | 'output' | string;
+  incidentStatus: string;
+  decision: string;
+  evidenceStatus?: string;
+  released: boolean;
+  delivered: boolean;
 }
 
 export interface ImageGenerationDTO {

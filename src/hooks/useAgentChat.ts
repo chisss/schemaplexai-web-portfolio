@@ -4,6 +4,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   directChat,
+  fetchDirectChatSecurityState,
+  fetchReleasedDirectChat,
   executeAgent,
   fetchConversationHistory,
   fetchExecutionDetail,
@@ -17,6 +19,7 @@ import type {
   AgentExecutionStateSnapshot,
   ConversationMessage,
   DirectChatDTO,
+  DirectChatSecurityState,
   ExecutionMode,
 } from '@/types/agent';
 
@@ -128,6 +131,22 @@ function toChatMessages(history: ConversationMessage[] | undefined): ChatMessage
     });
 }
 
+function mergeRestoredHistory(current: ChatMessageItem[], restored: ChatMessageItem[]): ChatMessageItem[] {
+  const restoredIds = new Set(restored.map((message) => message.id));
+  const securityMessages = current.filter((message) =>
+    message.id.startsWith('security-') && !restoredIds.has(message.id));
+  return securityMessages.length ? [...restored, ...securityMessages] : restored;
+}
+
+function isPermanentSecurityRecoveryError(exception: unknown): boolean {
+  const status = (exception as { response?: { status?: number } } | undefined)?.response?.status;
+  return typeof status === 'number'
+    && status >= 400
+    && status < 500
+    && status !== 408
+    && status !== 429;
+}
+
 function buildStorageKey(mode: 'agent' | 'model', targetId?: string) {
   return targetId ? `schemaplexai_chat_${mode}_${targetId}` : '';
 }
@@ -203,6 +222,108 @@ export function useAgentChat({ mode, targetId, streamEnabled = true, temporaryCh
   const abortRef = useRef<AbortController | null>(null);
   const connectTokenRef = useRef(0);
   const storageKey = useMemo(() => buildStorageKey(mode, targetId), [mode, targetId]);
+
+  const upsertDirectChatSecurityMessage = useCallback((
+    state: DirectChatSecurityState,
+    message: string,
+    resolved = false,
+  ) => {
+    const executionState: AgentExecutionStateSnapshot = {
+      state: resolved ? 'COMPLETED' : 'PAUSED',
+      eventType: resolved ? 'SECURITY_REVIEW_RESOLVED' : 'PAUSED',
+      message,
+      retryable: false,
+      targetUrl: '/security-compliance/risk',
+      evidence: [state.incidentId, state.decisionId].filter((item): item is string => Boolean(item)),
+    };
+    setMessages((current) => {
+      const last = current.at(-1);
+      if (last?.role === 'assistant' && last.executionState?.evidence?.includes(state.incidentId)) {
+        return [
+          ...current.slice(0, -1),
+          {
+            ...last,
+            content: message,
+            timestamp: new Date().toISOString(),
+            completedAt: new Date().toISOString(),
+            isStreaming: false,
+            executionState,
+          },
+        ];
+      }
+      return [
+        ...current,
+        {
+          id: `security-${state.incidentId}`,
+          role: 'assistant',
+          content: message,
+          timestamp: new Date().toISOString(),
+          completedAt: new Date().toISOString(),
+          isStreaming: false,
+          executionState,
+        },
+      ];
+    });
+  }, []);
+
+  const recoverDirectChatSecurity = useCallback(async (nextConversationId: string) => {
+    const recoveryToken = connectTokenRef.current;
+    let lastState: DirectChatSecurityState | undefined;
+    for (let attempt = 0; attempt < 120; attempt += 1) {
+      if (recoveryToken !== connectTokenRef.current) return;
+      try {
+        const state = (await fetchDirectChatSecurityState(nextConversationId)).data;
+        if (recoveryToken !== connectTokenRef.current) return;
+        if (!state) {
+          if (attempt >= 2) return;
+          await new Promise((resolve) => window.setTimeout(resolve, 2000));
+          continue;
+        }
+        lastState = state;
+        const resolved = ['resolved', 'ignored', 'superseded'].includes(state.incidentStatus);
+        if (state.pausePhase === 'input') {
+          upsertDirectChatSecurityMessage(
+            state,
+            resolved ? '输入内容的安全复核已完成，请修改后重新提交。' : '输入内容正在安全复核。',
+            resolved,
+          );
+          if (resolved) return;
+        } else if (resolved && !state.released) {
+          const message = state.evidenceStatus === 'expired'
+            ? '安全暂停已结束，但待审正文已超过保留期限，无法交付。'
+            : state.evidenceStatus === 'rejected'
+              ? '安全暂停已结束，但复核未释放回复正文。'
+              : '安全暂停已结束，但没有可交付的受控正文。';
+          upsertDirectChatSecurityMessage(state, message, true);
+          return;
+        } else if (state.evidenceStatus === 'rejected') {
+          upsertDirectChatSecurityMessage(state, '安全复核已拒绝释放该回复内容。', true);
+          return;
+        } else if (state.evidenceStatus === 'expired') {
+          upsertDirectChatSecurityMessage(state, '待审内容已超过保留期限，无法继续交付。', true);
+          return;
+        } else if (state.released) {
+          const released = (await fetchReleasedDirectChat(nextConversationId, state.incidentId)).data;
+          if (recoveryToken !== connectTokenRef.current) return;
+          upsertDirectChatSecurityMessage(state, released.content, true);
+          return;
+        } else {
+          upsertDirectChatSecurityMessage(state, '回复内容正在安全复核，批准后将自动显示。');
+        }
+      } catch (exception) {
+        if (recoveryToken !== connectTokenRef.current) return;
+        if (isPermanentSecurityRecoveryError(exception)) {
+          if (lastState) {
+            upsertDirectChatSecurityMessage(lastState, '安全状态或已释放正文无法读取，请刷新后重试。', true);
+          } else {
+            setError('直聊安全状态读取失败，请刷新后重试');
+          }
+          return;
+        }
+      }
+      await new Promise((resolve) => window.setTimeout(resolve, 5000));
+    }
+  }, [setError, upsertDirectChatSecurityMessage]);
 
   const appendUserMessage = useCallback((content: string, attachmentIds?: string[], attachmentImageUrls?: string[]) => {
     setMessages((prev) => {
@@ -346,7 +467,11 @@ export function useAgentChat({ mode, targetId, streamEnabled = true, temporaryCh
         .then(async (response) => {
           if (restoreToken === connectTokenRef.current) {
             const restored = toChatMessages(response.data);
-            setMessages(restored);
+            setMessages((current) => mergeRestoredHistory(current, restored));
+            setIsPending(false);
+            if (mode === 'model') {
+              await recoverDirectChatSecurity(savedConversationId);
+            }
             const last = restored.at(-1);
             if (mode !== 'agent' || !targetId || !last?.executionId) return;
             const executionId = last.executionId;
@@ -382,7 +507,7 @@ export function useAgentChat({ mode, targetId, streamEnabled = true, temporaryCh
       abortRef.current?.abort();
       abortRef.current = null;
     };
-  }, [storageKey, mode, targetId]);
+  }, [storageKey, mode, targetId, recoverDirectChatSecurity]);
 
   const rollbackToTurn = useCallback(async (turnIndex: number) => {
     if (!conversationId || isPending) {
@@ -554,12 +679,27 @@ export function useAgentChat({ mode, targetId, streamEnabled = true, temporaryCh
             break;
           } else if (event.eventType === 'REQUIRE_INPUT' || event.eventType === 'PAUSED') {
             const pausedMessage = content || '执行已暂停，等待人工处理';
+            const securityPause = Boolean(
+              payload?.incidentId
+              || payload?.controlAction === 'pause'
+              || payload?.pauseReason === 'SECURITY_REVIEW'
+              || event.eventType === 'PAUSED' && payload?.securityDecision
+            );
             replaceAssistantMessage(pausedMessage, {
               timestamp: event.timestamp,
               elapsedMs: event.elapsedMs,
-              executionState: resolveExecutionStateSnapshot(event, 'PAUSED', pausedMessage),
+              executionState: {
+                ...resolveExecutionStateSnapshot(event, 'PAUSED', pausedMessage),
+                retryable: false,
+                targetUrl: securityPause ? '/security-compliance/risk' : '/approval-center?view=pending',
+                evidence: securityPause
+                  ? [payload?.incidentId, payload?.traceId, payload?.decisionId].filter(
+                      (item): item is string => typeof item === 'string' && item.length > 0,
+                    )
+                  : [],
+              },
             });
-            if (event.eventType === 'REQUIRE_INPUT') {
+            if (event.eventType === 'REQUIRE_INPUT' && !securityPause) {
               setRequiredInputExecutionId(executionId);
             }
             completed = true;
@@ -718,6 +858,39 @@ export function useAgentChat({ mode, targetId, streamEnabled = true, temporaryCh
             return;
           } else if (event.eventType === 'FAILED') {
             throw new Error(content || '模型调用失败');
+          } else if (event.eventType === 'PAUSED' || event.eventType === 'BLOCKED_BY_SECURITY') {
+            const securityMessage = typeof payload?.message === 'string'
+              ? payload.message
+              : event.message || '直聊内容需要安全复核';
+            replaceAssistantMessage(securityMessage, {
+              timestamp: event.timestamp,
+              executionState: {
+                state: event.eventType,
+                eventType: event.eventType,
+                message: securityMessage,
+                traceId: typeof payload?.traceId === 'string' ? payload.traceId : undefined,
+                retryable: false,
+                targetUrl: '/security-compliance/risk',
+                evidence: [
+                  typeof payload?.incidentId === 'string' ? payload.incidentId : undefined,
+                  typeof payload?.decisionId === 'string' ? payload.decisionId : undefined,
+                ].filter((item): item is string => Boolean(item)),
+              },
+            });
+            const securityConversationId = event.conversationId || params.conversationId;
+            if (securityConversationId) {
+              persistConversation(securityConversationId);
+            }
+            if (event.eventType === 'PAUSED' && typeof payload?.incidentId === 'string'
+                && securityConversationId) {
+              recoverDirectChatSecurity(securityConversationId);
+            }
+            return;
+          } else if (event.eventType === 'SECURITY_WARN') {
+            const warning = typeof payload?.message === 'string'
+              ? payload.message
+              : event.message || '直聊输出存在安全警告';
+            appendAssistantChunk(`\n\n> 安全警告：${warning}`);
           }
         }
       }
@@ -738,6 +911,7 @@ export function useAgentChat({ mode, targetId, streamEnabled = true, temporaryCh
     appendAssistantThinking,
     finishAssistantMessage,
     persistConversation,
+    recoverDirectChatSecurity,
     replaceAssistantMessage,
     tenantId,
   ]);
@@ -786,6 +960,25 @@ export function useAgentChat({ mode, targetId, streamEnabled = true, temporaryCh
           } satisfies DirectChatDTO);
           if (connectToken !== connectTokenRef.current) return;
           persistConversation(response.data.conversationId);
+          if (response.data.status === 'paused' || response.data.securityDecision?.decision === 'pause') {
+            const securityMessage = response.data.securityDecision?.message || '直聊内容需要安全复核';
+            replaceAssistantMessage(securityMessage, {
+              executionState: {
+                state: 'PAUSED',
+                eventType: 'PAUSED',
+                message: securityMessage,
+                traceId: response.data.securityDecision?.traceId,
+                retryable: false,
+                targetUrl: '/security-compliance/risk',
+                evidence: [
+                  response.data.securityDecision?.incidentId,
+                  response.data.securityDecision?.decisionId,
+                ].filter((item): item is string => Boolean(item)),
+              },
+            });
+            recoverDirectChatSecurity(response.data.conversationId);
+            return;
+          }
           const completedAt = response.data.createdAt ?? new Date().toISOString();
           replaceAssistantMessage(response.data.reply || '', {
             timestamp: completedAt,
@@ -827,14 +1020,17 @@ export function useAgentChat({ mode, targetId, streamEnabled = true, temporaryCh
             : submitResult.securityDecision?.decision === 'block' || submitResult.securityDecision?.decision === 'pause'
               ? 'BLOCKED_BY_SECURITY'
               : 'FAILED_RETRYABLE';
+        const securityState = Boolean(submitResult.securityDecision);
         replaceAssistantMessage(messageText, {
           executionState: {
             state,
             eventType: submitResult.status.toUpperCase(),
             message: messageText,
             traceId: submitResult.securityDecision?.traceId,
-            retryable: submitResult.status !== 'blocked',
-            targetUrl: state === 'BLOCKED_BY_BUDGET'
+            retryable: !securityState && submitResult.status !== 'blocked',
+            targetUrl: securityState
+              ? '/security-compliance/risk'
+              : state === 'BLOCKED_BY_BUDGET'
               ? '/cost'
               : state === 'BLOCKED_BY_SECURITY'
                 ? '/security-compliance/risk'
@@ -872,9 +1068,11 @@ export function useAgentChat({ mode, targetId, streamEnabled = true, temporaryCh
     isPending,
     mode,
     persistConversation,
+    recoverDirectChatSecurity,
     replaceAssistantMessage,
     streamEnabled,
     targetId,
+    temporaryChat,
     updateAssistantMessage,
   ]);
 
@@ -931,7 +1129,7 @@ export function useAgentChat({ mode, targetId, streamEnabled = true, temporaryCh
       }
     }
   }, [appendAssistantPlaceholder, appendUserMessage, connectExecutionStream, isPending,
-      targetId, temporaryChat, updateAssistantMessage]);
+      targetId, updateAssistantMessage]);
 
   const submitApproval = useCallback((
     executionId: string,

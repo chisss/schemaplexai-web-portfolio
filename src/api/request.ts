@@ -9,6 +9,8 @@ import axios, { AxiosError, type InternalAxiosRequestConfig, type AxiosResponse 
 import { useAuthStore } from '@/store/useAuthStore';
 import i18n from '@/i18n';
 import { openGlobalMessage } from '@/utils/antdMessageBridge';
+import { clearSessionCache } from '@/lib/queryClient';
+import { buildLoginRedirectPath } from '@/utils/authNavigation';
 
 // 创建 axios 实例
 const request = axios.create({
@@ -36,10 +38,12 @@ function handleSessionExpired(msg?: string) {
   isRedirecting = true;
   const { logout } = useAuthStore.getState();
   logout();
+  clearSessionCache();
   openGlobalMessage('warning', msg || i18n.t('auth.sessionExpired', { defaultValue: '登录已过期，请重新登录' }));
+  const loginPath = buildLoginRedirectPath(window.location);
   // 延迟跳转，让用户看到提示
   setTimeout(() => {
-    window.location.href = '/login';
+    window.location.replace(loginPath);
     // 重置标志（页面跳转后自动清除，兜底用）
     setTimeout(() => { isRedirecting = false; }, 3000);
   }, 1500);

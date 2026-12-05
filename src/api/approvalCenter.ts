@@ -30,11 +30,15 @@ export const exportApprovalCenterAudit = (params: ApprovalCenterQueryDTO) => {
   return downloadWithAuth(`/approval-center/audit/export${suffix ? `?${suffix}` : ''}`, 'approval-audit.csv');
 };
 
-export function useApprovalCenterItems(params: ApprovalCenterQueryDTO) {
+export function useApprovalCenterItems(
+  params: ApprovalCenterQueryDTO,
+  options?: { enabled?: boolean },
+) {
   return useQuery({
     queryKey: ['approval-center-items', params],
     queryFn: () => fetchApprovalCenterItems(params),
     select: (res) => res.data,
+    enabled: options?.enabled ?? true,
   });
 }
 

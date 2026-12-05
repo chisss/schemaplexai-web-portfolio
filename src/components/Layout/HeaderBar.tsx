@@ -20,6 +20,8 @@ import { useTranslation } from 'react-i18next';
 import { getSupportedLocales, changeLanguage } from '@/i18n';
 import { useInAppUnreadCount } from '@/api/inAppMessage';
 import { resolveRouteContext } from '@/utils/routeContext';
+import { useQueryClient } from '@tanstack/react-query';
+import { clearSessionCache } from '@/lib/queryClient';
 
 const { Text } = Typography;
 
@@ -31,6 +33,7 @@ interface HeaderBarProps {
 export default function HeaderBar({ isMobile, onMobileMenuToggle }: HeaderBarProps) {
   const navigate = useNavigate();
   const location = useLocation();
+  const queryClient = useQueryClient();
   const { collapsed, theme, locale, toggleCollapsed, setTheme, setLocale } = useAppStore();
   const { userInfo, logout } = useAuthStore();
   const { t } = useTranslation();
@@ -57,8 +60,9 @@ export default function HeaderBar({ isMobile, onMobileMenuToggle }: HeaderBarPro
       icon: <LogoutOutlined />,
       label: t('user.logout'),
       onClick: () => {
+        clearSessionCache(queryClient);
         logout();
-        navigate('/login');
+        window.location.replace('/login');
       },
     },
   ];

@@ -47,6 +47,8 @@ export default function ExecutionStateCard({ state, onRetry }: ExecutionStateCar
 
   const targetUrl = resolveTargetUrl(state);
   const diagnosis = JSON.stringify(state, null, 2);
+  const securityState = state.state.includes('SECURITY')
+    || state.targetUrl?.startsWith('/security-compliance') === true;
 
   return (
     <Card size="small" style={{ marginTop: 8, borderRadius: 8 }}>
@@ -67,7 +69,9 @@ export default function ExecutionStateCard({ state, onRetry }: ExecutionStateCar
           {state.retryable && onRetry ? (
             <Button size="small" icon={<ReloadOutlined />} onClick={onRetry}>重试本步</Button>
           ) : null}
-          <Button size="small" icon={<AuditOutlined />} onClick={() => navigate('/approval-center?view=pending')}>转人工审批</Button>
+          {!securityState ? (
+            <Button size="small" icon={<AuditOutlined />} onClick={() => navigate('/approval-center?view=pending')}>转人工审批</Button>
+          ) : null}
           {state.traceId ? (
             <Button size="small" icon={<BranchesOutlined />} onClick={() => navigate(`/monitor/traces?traceId=${encodeURIComponent(state.traceId || '')}`)}>查看 trace</Button>
           ) : null}

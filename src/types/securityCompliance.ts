@@ -54,6 +54,7 @@ export interface SecurityPolicy {
   tags?: string[];
   targetSelector?: SecurityPolicyTargetSelector;
   policyConfig?: Record<string, unknown>;
+  draftSnapshot?: Record<string, unknown>;
   description?: string;
   createdBy?: string;
   updatedBy?: string;
@@ -127,9 +128,25 @@ export interface SecurityMatchedRule {
 }
 
 export interface SecurityCheckDecisionResult {
+  apiVersion?: string;
+  decisionId?: string;
   decision: SecurityDecision | string;
+  mode?: 'ENFORCE' | 'SIMULATE' | string;
+  status?: string;
   traceId: string;
   incidentId?: string;
+  reviewId?: string;
+  pauseReason?: string;
+  dispatchStatus?: string;
+  riskLevel?: SecurityRiskLevel | string;
+  retryable?: boolean;
+  reasonCodes?: string[];
+  obligations?: Record<string, unknown>;
+  allowedActions?: string[];
+  outputHandling?: string;
+  evidenceRef?: string;
+  occurredAt?: string;
+  durationMs?: number;
   message?: string;
   userActionTip?: string;
   adminActionTip?: string;
@@ -176,6 +193,21 @@ export interface SecurityIncident {
   actions?: SecurityIncidentAction[];
 }
 
+export interface SecurityPendingDeliverable {
+  id: string;
+  incidentId: string;
+  executionId?: string;
+  resourceType?: string;
+  resourceId?: string;
+  policyRevision?: string;
+  contentSha256: string;
+  status: string;
+  expiresAt?: string;
+  releasedAt?: string;
+  releasedBy?: string;
+  content?: string;
+}
+
 export interface SecurityRuleItem {
   id: string;
   packId: string;
@@ -204,6 +236,7 @@ export interface SecurityRulePack {
   isBuiltin: boolean;
   description?: string;
   packConfig?: Record<string, unknown>;
+  draftSnapshot?: Record<string, unknown>;
   createdAt?: string;
   updatedAt?: string;
   items?: SecurityRuleItem[];
@@ -222,9 +255,12 @@ export interface SecurityOverview {
   activePolicies: number;
   draftPolicies: number;
   criticalPolicies: number;
+  criticalOpenIncidents?: number;
   blockedEvents24h: number;
   warningEvents24h: number;
   openIncidents: number;
+  pendingRecoveryIncidents?: number;
+  coverageGapDomains?: number;
   activeRulePacks: number;
   latestPublishedAt?: string;
   domainStats: SecurityDomainOverview[];

@@ -7,6 +7,8 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/store/useAuthStore';
 import Forbidden from '@/pages/error/Forbidden';
 import { findNavigationPermission } from '@/config/navigation';
+import { canAccessApprovalCenter } from '@/utils/securityRecovery';
+import { buildAuthReturnPath } from '@/utils/authNavigation';
 
 interface AuthGuardProps {
   children: React.ReactNode;
@@ -17,14 +19,23 @@ export default function AuthGuard({ children }: AuthGuardProps) {
   const location = useLocation();
 
   if (!accessToken) {
-    // 未登录，跳转到登录页，并保存当前路径
-    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+    // 未登录，跳转到登录页，并保存完整深链
+    return <Navigate to="/login" state={{ from: buildAuthReturnPath(location) }} replace />;
   }
 
   // 路由级权限检查（精确前缀匹配，越长的前缀越优先）
   const matchedPermission = findNavigationPermission(location.pathname);
+  const searchParams = new URLSearchParams(location.search);
+  const approvalCenterAccess = location.pathname.startsWith('/approval-center')
+    && canAccessApprovalCenter({
+      canViewApprovalCenter: hasPermission('approval:center:view'),
+      canViewSecurity: hasPermission('security:compliance:view'),
+      canDecideSecurity: hasPermission('security:incident:decide'),
+      selectedType: searchParams.get('type'),
+      selectedId: searchParams.get('id'),
+    });
 
-  if (matchedPermission && !hasPermission(matchedPermission)) {
+  if (matchedPermission && !hasPermission(matchedPermission) && !approvalCenterAccess) {
     return <Forbidden />;
   }
 

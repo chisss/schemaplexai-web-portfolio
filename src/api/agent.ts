@@ -14,7 +14,9 @@ import type {
   AgentExecuteDTO, AgentExecuteResultVO, ApprovalDecisionDTO,
   AgentExecution, AgentExecutionLog, AgentExecutionQueryDTO,
   ConversationMessage,
-  AgentChatAttachment, DirectChatDTO, DirectChatResponse, ImageGenerationDTO, ImageGenerationResponse,
+  AgentChatAttachment, DirectChatDTO, DirectChatResponse, ReleasedDirectChatReply,
+  DirectChatSecurityState,
+  ImageGenerationDTO, ImageGenerationResponse,
   AgentInstructionsCheckResult, InitInstructionsDTO,
   BuiltinTool, AvailableTool,
   MemberToolBindingBatchDTO, MemberToolBindingDTO,
@@ -304,6 +306,16 @@ export const uploadAgentChatAttachment = (file: File) => {
 
 export const directChat = (data: DirectChatDTO) =>
   request.post<any, R<DirectChatResponse>>('/chat/direct', data);
+
+export const fetchReleasedDirectChat = (conversationId: string, incidentId: string) =>
+  request.get<any, R<ReleasedDirectChatReply>>('/chat/direct/released', {
+    params: { conversationId, incidentId },
+  });
+
+export const fetchDirectChatSecurityState = (conversationId: string) =>
+  request.get<unknown, R<DirectChatSecurityState | null>>('/chat/direct/security-state', {
+    params: { conversationId },
+  });
 
 export const generateImage = (data: ImageGenerationDTO) =>
   request.post<any, R<ImageGenerationResponse>>('/chat/images/generations', data);

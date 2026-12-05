@@ -16,6 +16,7 @@ import {
   Row,
   Select,
   Space,
+  Spin,
   Statistic,
   Switch,
   Table,
@@ -55,6 +56,7 @@ import {
   fetchSecurityIncidentActions,
   fetchSecurityIncidentDetail,
   fetchSecurityIncidents,
+  fetchPendingSecurityEvidence,
   fetchSecurityOverview,
   fetchSecurityPolicies,
   fetchSecurityPolicyBindings,
@@ -65,6 +67,8 @@ import {
   fetchSecurityRulePacks,
   fetchSecurityTargetOptions,
   ignoreSecurityIncident,
+  releasePendingSecurityEvidence,
+  rejectPendingSecurityEvidence,
   publishSecurityPolicy,
   resolveSecurityIncident,
   resumeSecurityIncidentResource,
@@ -91,6 +95,7 @@ import type {
   SecurityPolicy,
   SecurityPolicySaveDTO,
   SecurityPolicyVersion,
+  SecurityPendingDeliverable,
   SecurityRuleItemSaveDTO,
   SecurityRulePack,
   SecurityRulePackSaveDTO,
@@ -98,6 +103,10 @@ import type {
   SecurityTargetOptions,
 } from '@/types/securityCompliance';
 import { formatDateTime } from '@/utils/date';
+import {
+  isSecurityIncidentRecoverableStatus,
+  isWorkflowSecurityPause,
+} from '@/utils/securityRecovery';
 
 const { Paragraph, Text, Title } = Typography;
 const { Search, TextArea } = Input;
@@ -111,6 +120,8 @@ interface BindingDraft {
   targetId?: string;
   targetName?: string;
   priority?: number;
+  effectiveFrom?: string;
+  effectiveTo?: string;
   bindingConfigText?: string;
 }
 
@@ -609,6 +620,103 @@ function buildRulePackConfig(values: RulePackEditorValues) {
   };
 }
 
+function draftRecord(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : undefined;
+}
+
+function draftString(snapshot: Record<string, unknown> | undefined, key: string, fallback?: string) {
+  const value = snapshot?.[key];
+  return typeof value === 'string' ? value : fallback;
+}
+
+function draftStringList(snapshot: Record<string, unknown> | undefined, key: string) {
+  const value = snapshot?.[key];
+  return Array.isArray(value) ? value.map(String) : undefined;
+}
+
+function policyDraftSource(policy: SecurityPolicy): SecurityPolicy {
+  const snapshot = draftRecord(policy.draftSnapshot);
+  if (!snapshot) return policy;
+  return {
+    ...policy,
+    policyCode: draftString(snapshot, 'policyCode', policy.policyCode) || policy.policyCode,
+    policyName: draftString(snapshot, 'policyName', policy.policyName) || policy.policyName,
+    domainCode: draftString(snapshot, 'domainCode', policy.domainCode) || policy.domainCode,
+    policyType: draftString(snapshot, 'policyType', policy.policyType) || policy.policyType,
+    policyScope: draftString(snapshot, 'policyScope', policy.policyScope) || policy.policyScope,
+    enforcementMode: draftString(snapshot, 'enforcementMode', policy.enforcementMode) || policy.enforcementMode,
+    riskLevel: draftString(snapshot, 'riskLevel', policy.riskLevel) || policy.riskLevel,
+    controlPoints: draftStringList(snapshot, 'controlPoints') ?? policy.controlPoints,
+    tags: draftStringList(snapshot, 'tags') ?? policy.tags,
+    targetSelector: draftRecord(snapshot.targetSelector) as SecurityPolicy['targetSelector'] ?? policy.targetSelector,
+    policyConfig: draftRecord(snapshot.policyConfig) ?? policy.policyConfig,
+    description: draftString(snapshot, 'description', policy.description),
+  };
+}
+
+function rulePackDraftSource(rulePack: SecurityRulePack): SecurityRulePack {
+  const snapshot = draftRecord(rulePack.draftSnapshot);
+  if (!snapshot) return rulePack;
+  const items = Array.isArray(snapshot.items)
+    ? snapshot.items.map((item, index) => {
+      const record = draftRecord(item) || {};
+      return {
+        id: draftString(record, 'id', `draft-${index}`) || `draft-${index}`,
+        packId: rulePack.id,
+        tenantId: rulePack.tenantId,
+        itemCode: draftString(record, 'itemCode') || '',
+        itemName: draftString(record, 'itemName') || '',
+        ruleSource: draftString(record, 'ruleSource'),
+        ruleClause: draftString(record, 'ruleClause'),
+        riskLevel: draftString(record, 'riskLevel') || 'medium',
+        action: draftString(record, 'action') || 'block',
+        matchType: draftString(record, 'matchType') || 'contains',
+        matchContent: draftString(record, 'matchContent') || '',
+        sortOrder: typeof record.sortOrder === 'number' ? record.sortOrder : (index + 1) * 10,
+        enabled: record.enabled !== false,
+        itemConfig: draftRecord(record.itemConfig),
+      };
+    })
+    : rulePack.items;
+  return {
+    ...rulePack,
+    packCode: draftString(snapshot, 'packCode', rulePack.packCode) || rulePack.packCode,
+    packName: draftString(snapshot, 'packName', rulePack.packName) || rulePack.packName,
+    industryCode: draftString(snapshot, 'industryCode', rulePack.industryCode) || rulePack.industryCode,
+    defaultAction: draftString(snapshot, 'defaultAction', rulePack.defaultAction) || rulePack.defaultAction,
+    description: draftString(snapshot, 'description', rulePack.description),
+    packConfig: draftRecord(snapshot.packConfig) ?? rulePack.packConfig,
+    items,
+  };
+}
+
+function bindingsFromDraft(
+  draftSnapshot: Record<string, unknown> | undefined,
+  fallback: SecurityBinding[],
+  sourceType: string,
+  sourceId: string,
+): SecurityBinding[] {
+  const values = draftSnapshot?.bindings;
+  if (!Array.isArray(values)) return fallback;
+  return values.map((value, index) => {
+    const record = draftRecord(value) || {};
+    return {
+      id: draftString(record, 'id', `draft-binding-${index}`) || `draft-binding-${index}`,
+      sourceType,
+      sourceId,
+      bindingType: draftString(record, 'bindingType') || 'tenant',
+      targetId: draftString(record, 'targetId'),
+      targetName: draftString(record, 'targetName'),
+      priority: typeof record.priority === 'number' ? record.priority : (index + 1) * 10,
+      effectiveFrom: draftString(record, 'effectiveFrom'),
+      effectiveTo: draftString(record, 'effectiveTo'),
+      bindingConfig: draftRecord(record.bindingConfig),
+    };
+  });
+}
+
 function mapPolicyToForm(policy: SecurityPolicy, bindings: SecurityBinding[]): PolicyEditorValues {
   const config = policy.policyConfig || {};
   const advancedKeys = policy.domainCode === 'runtime'
@@ -709,6 +817,20 @@ function SecurityDecisionAlert({ decision }: { decision?: SecurityCheckDecisionR
         title={t('security.decisionAlert.resultTitle', { decision: decisionLabel(decision.decision || 'allow', t) })}
         description={decision.message || decision.userActionTip || t('security.decisionAlert.noDetail')}
       />
+      <Space wrap>
+        <Tag color={decision.mode === 'SIMULATE' ? 'blue' : 'gold'}>
+          {decision.mode || 'SIMULATE'}
+        </Tag>
+        {decision.riskLevel ? <Tag color={riskColor(decision.riskLevel)}>{riskLevelLabel(decision.riskLevel, t)}</Tag> : null}
+        {decision.dispatchStatus ? <Tag>{decision.dispatchStatus}</Tag> : null}
+        {decision.decisionId ? <Text copyable={{ text: decision.decisionId }}>决策 {decision.decisionId}</Text> : null}
+      </Space>
+      {decision.mode === 'SIMULATE' ? (
+        <Text type="secondary">模拟模式不会创建事件、不消耗配额、不改变执行状态。</Text>
+      ) : null}
+      {decision.reasonCodes?.length ? (
+        <Text type="secondary">原因码：{decision.reasonCodes.join(' / ')}</Text>
+      ) : null}
       {decision.userActionTip ? <Text type="secondary">{t('security.decisionAlert.userTip', { tip: decision.userActionTip })}</Text> : null}
       {decision.adminActionTip ? <Text type="secondary">{t('security.decisionAlert.adminTip', { tip: decision.adminActionTip })}</Text> : null}
       {decision.incidentId ? <Text copyable={{ text: decision.incidentId }}>{t('security.decisionAlert.incident', { id: decision.incidentId })}</Text> : null}
@@ -733,6 +855,7 @@ export default function SecurityComplianceCenter() {
   const { token } = theme.useToken();
   const { t } = useTranslation();
   const tenantId = useAuthStore((state) => state.tenantId);
+  const hasPermission = useAuthStore((state) => state.hasPermission);
   const activeTab = getActiveTab(location.pathname);
   const activeMeta = getTabMeta(t)[activeTab];
 
@@ -759,6 +882,11 @@ export default function SecurityComplianceCenter() {
   const [incidentActionType, setIncidentActionType] = useState<'assign' | 'resolve' | 'ignore' | 'escalate'>();
   const [incidentActionOpen, setIncidentActionOpen] = useState(false);
   const [runtimeDecision, setRuntimeDecision] = useState<SecurityCheckDecisionResult | null>(null);
+  const [pendingEvidence, setPendingEvidence] = useState<SecurityPendingDeliverable | null>(null);
+  const [policyPage, setPolicyPage] = useState(1);
+  const [auditPage, setAuditPage] = useState(1);
+  const [incidentPage, setIncidentPage] = useState(1);
+  const [rulePackPage, setRulePackPage] = useState(1);
 
   const [policyForm] = Form.useForm<PolicyEditorValues>();
   const [incidentActionForm] = Form.useForm<IncidentActionValues>();
@@ -766,6 +894,10 @@ export default function SecurityComplianceCenter() {
   const [runtimeCheckForm] = Form.useForm<RuntimeCheckFormValues>();
 
   const watchedPolicyScope = Form.useWatch('policyScope', policyForm) || 'tenant';
+  const canManagePolicy = hasPermission('security:policy:manage');
+  const canPublishPolicy = hasPermission('security:policy:publish');
+  const canDecideIncident = hasPermission('security:incident:decide');
+  const canSimulate = hasPermission('security:policy:simulate');
 
   const overviewQuery = useQuery({
     queryKey: ['security', 'overview'],
@@ -781,10 +913,10 @@ export default function SecurityComplianceCenter() {
   const policyDomain = activeTab === 'runtime' || activeTab === 'data' || activeTab === 'risk' ? activeTab : undefined;
 
   const policiesQuery = useQuery({
-    queryKey: ['security', 'policies', policyDomain, policyKeyword, policyStatus, policyRiskLevel],
+    queryKey: ['security', 'policies', policyDomain, policyKeyword, policyStatus, policyRiskLevel, policyPage],
     queryFn: async () => (await fetchSecurityPolicies({
-      page: 1,
-      size: 50,
+      page: policyPage,
+      size: 20,
       domainCode: policyDomain,
       keyword: policyKeyword || undefined,
       status: policyStatus,
@@ -794,10 +926,10 @@ export default function SecurityComplianceCenter() {
   });
 
   const auditsQuery = useQuery({
-    queryKey: ['security', 'audits', activeTab, auditKeyword, auditEventType, auditStatus],
+    queryKey: ['security', 'audits', activeTab, auditKeyword, auditEventType, auditStatus, auditPage],
     queryFn: async () => (await fetchSecurityAuditEvents({
-      page: 1,
-      size: activeTab === 'overview' ? 8 : 20,
+      page: auditPage,
+      size: 20,
       domainCode: activeTab === 'risk' ? 'risk' : undefined,
       keyword: auditKeyword || undefined,
       eventType: auditEventType,
@@ -807,10 +939,10 @@ export default function SecurityComplianceCenter() {
   });
 
   const incidentsQuery = useQuery({
-    queryKey: ['security', 'incidents', incidentKeyword, incidentStatus],
+    queryKey: ['security', 'incidents', incidentKeyword, incidentStatus, incidentPage],
     queryFn: async () => (await fetchSecurityIncidents({
-      page: 1,
-      size: 30,
+      page: incidentPage,
+      size: 20,
       keyword: incidentKeyword || undefined,
       status: incidentStatus,
     })).data,
@@ -818,10 +950,10 @@ export default function SecurityComplianceCenter() {
   });
 
   const rulePacksQuery = useQuery({
-    queryKey: ['security', 'rule-packs', packKeyword, packStatus],
+    queryKey: ['security', 'rule-packs', packKeyword, packStatus, rulePackPage],
     queryFn: async () => (await fetchSecurityRulePacks({
-      page: 1,
-      size: 30,
+      page: rulePackPage,
+      size: 20,
       keyword: packKeyword || undefined,
       status: packStatus,
     })).data,
@@ -850,18 +982,21 @@ export default function SecurityComplianceCenter() {
     queryKey: ['security', 'incident-detail', selectedIncidentId],
     queryFn: async () => (await fetchSecurityIncidentDetail(selectedIncidentId!)).data,
     enabled: !!selectedIncidentId,
+    retry: false,
   });
 
   const incidentActionsQuery = useQuery({
     queryKey: ['security', 'incident-actions', selectedIncidentId],
     queryFn: async () => (await fetchSecurityIncidentActions(selectedIncidentId!)).data,
     enabled: !!selectedIncidentId,
+    retry: false,
   });
 
   const traceAuditsQuery = useQuery({
     queryKey: ['security', 'incident-trace', incidentDetailQuery.data?.traceId],
     queryFn: async () => (await fetchSecurityAuditEventsByTrace(incidentDetailQuery.data!.traceId)).data,
     enabled: !!incidentDetailQuery.data?.traceId,
+    retry: false,
   });
 
   const rulePackDetailQuery = useQuery({
@@ -897,9 +1032,9 @@ export default function SecurityComplianceCenter() {
   }, [incidentsQuery.data?.records, selectedIncidentId]);
 
   useEffect(() => {
-    const next = rulePacksQuery.data?.records?.[0]?.id;
-    if (next && !selectedRulePackId) {
-      setSelectedRulePackId(next);
+    const records = rulePacksQuery.data?.records ?? [];
+    if (!records.some((item) => item.id === selectedRulePackId)) {
+      setSelectedRulePackId(records[0]?.id);
     }
   }, [rulePacksQuery.data?.records, selectedRulePackId]);
 
@@ -944,6 +1079,8 @@ export default function SecurityComplianceCenter() {
             ? t('security.common.currentTenant')
             : resolveTargetName(targetOptionsQuery.data, params.values.policyScope, item.targetId, t),
           priority: item.priority ?? (index + 1) * 10,
+          effectiveFrom: item.effectiveFrom,
+          effectiveTo: item.effectiveTo,
           bindingConfig: parseJsonText(item.bindingConfigText),
         })),
       };
@@ -1004,6 +1141,47 @@ export default function SecurityComplianceCenter() {
     mutationFn: resumeSecurityIncidentResource,
     onSuccess: () => {
       message.success(t('security.msg.businessResumed'));
+      invalidateSecurityQueries();
+    },
+  });
+
+  const readEvidenceMutation = useMutation({
+    mutationFn: fetchPendingSecurityEvidence,
+    onSuccess: (response) => {
+      if (!response.data) {
+        setPendingEvidence(null);
+        message.info(t('security.msg.noPendingEvidence'));
+        return;
+      }
+      setPendingEvidence(response.data);
+      Modal.info({
+        title: '受控待审证据',
+        width: 760,
+        content: <pre style={{ whiteSpace: 'pre-wrap', maxHeight: 480, overflow: 'auto' }}>{response.data.content || '无可读正文'}</pre>,
+      });
+    },
+  });
+
+  const releaseEvidenceMutation = useMutation({
+    mutationFn: (evidence: SecurityPendingDeliverable) => releasePendingSecurityEvidence(
+      evidence.incidentId,
+      { contentSha256: evidence.contentSha256, comment: '安全复核通过，允许交付完全一致的内容' },
+    ),
+    onSuccess: () => {
+      message.success('待审证据已释放');
+      setPendingEvidence(null);
+      invalidateSecurityQueries();
+    },
+  });
+
+  const rejectEvidenceMutation = useMutation({
+    mutationFn: (evidence: SecurityPendingDeliverable) => rejectPendingSecurityEvidence(
+      evidence.incidentId,
+      { contentSha256: evidence.contentSha256, comment: '安全复核拒绝交付' },
+    ),
+    onSuccess: () => {
+      message.success('待审证据已拒绝');
+      setPendingEvidence(null);
       invalidateSecurityQueries();
     },
   });
@@ -1087,7 +1265,6 @@ export default function SecurityComplianceCenter() {
   };
 
   const openEditPolicyDrawer = async (policy: SecurityPolicy) => {
-    setPolicyEditorDomain(policy.domainCode as 'runtime' | 'data' | 'risk');
     setEditingPolicyId(policy.id);
     setPolicyEditorLoading(true);
     try {
@@ -1095,7 +1272,15 @@ export default function SecurityComplianceCenter() {
         fetchSecurityPolicyDetail(policy.id),
         fetchSecurityPolicyBindings(policy.id),
       ]);
-      policyForm.setFieldsValue(mapPolicyToForm(detailRes.data, bindingsRes.data));
+      const effectivePolicy = policyDraftSource(detailRes.data);
+      const effectiveBindings = bindingsFromDraft(
+        draftRecord(detailRes.data.draftSnapshot),
+        bindingsRes.data,
+        'policy',
+        detailRes.data.id,
+      );
+      setPolicyEditorDomain(effectivePolicy.domainCode as 'runtime' | 'data' | 'risk');
+      policyForm.setFieldsValue(mapPolicyToForm(effectivePolicy, effectiveBindings));
       setPolicyEditorOpen(true);
     } catch {
       message.error(t('security.msg.loadPolicyFailed'));
@@ -1139,7 +1324,14 @@ export default function SecurityComplianceCenter() {
         fetchSecurityRulePackDetail(rulePack.id),
         fetchSecurityRulePackBindings(rulePack.id),
       ]);
-      rulePackForm.setFieldsValue(mapRulePackToForm(detailRes.data, bindingsRes.data));
+      const effectiveRulePack = rulePackDraftSource(detailRes.data);
+      const effectiveBindings = bindingsFromDraft(
+        draftRecord(detailRes.data.draftSnapshot),
+        bindingsRes.data,
+        'rule_pack',
+        detailRes.data.id,
+      );
+      rulePackForm.setFieldsValue(mapRulePackToForm(effectiveRulePack, effectiveBindings));
       setRulePackEditorOpen(true);
     } catch {
       message.error(t('security.msg.loadRulePackFailed'));
@@ -1207,23 +1399,24 @@ export default function SecurityComplianceCenter() {
           <Button size="small" type="link" onClick={() => setSelectedPolicyId(record.id)}>
             {t('security.common.view')}
           </Button>
-          <Button size="small" type="link" onClick={() => void openEditPolicyDrawer(record)}>
+          <Button size="small" type="link" disabled={!canManagePolicy} onClick={() => void openEditPolicyDrawer(record)}>
             {t('security.common.edit')}
           </Button>
-          {record.status === 'draft' ? (
-            <Button size="small" type="link" onClick={() => publishPolicyMutation.mutate(record.id)}>
-              {t('security.common.publish')}
+          {record.status === 'draft' || record.draftSnapshot ? (
+            <Button size="small" type="link" disabled={!canPublishPolicy} onClick={() => publishPolicyMutation.mutate(record.id)}>
+              {record.draftSnapshot ? '发布草稿' : t('security.common.publish')}
             </Button>
           ) : (
             <Button
               size="small"
               type="link"
+              disabled={!canPublishPolicy}
               onClick={() => togglePolicyMutation.mutate({ id: record.id, status: record.status === 'active' ? 'inactive' : 'active' })}
             >
               {record.status === 'active' ? t('security.common.disable') : t('security.common.enable')}
             </Button>
           )}
-          {!record.isBuiltin ? (
+          {!record.isBuiltin && canManagePolicy ? (
             <Popconfirm title={t('security.confirm.deletePolicy')} onConfirm={() => deletePolicyMutation.mutate(record.id)}>
               <Button size="small" type="link" danger>
                 {t('security.common.delete')}
@@ -1350,15 +1543,19 @@ export default function SecurityComplianceCenter() {
           <Button size="small" type="link" onClick={() => setSelectedRulePackId(record.id)}>
             {t('security.common.view')}
           </Button>
-          <Button size="small" type="link" onClick={() => void openEditRulePackDrawer(record)}>
+          <Button size="small" type="link" disabled={!canManagePolicy} onClick={() => void openEditRulePackDrawer(record)}>
             {t('security.common.edit')}
           </Button>
           <Button
             size="small"
             type="link"
-            onClick={() => toggleRulePackMutation.mutate({ id: record.id, status: record.status === 'active' ? 'inactive' : 'active' })}
+            disabled={!canPublishPolicy}
+            onClick={() => toggleRulePackMutation.mutate({
+              id: record.id,
+              status: record.draftSnapshot ? 'active' : record.status === 'active' ? 'inactive' : 'active',
+            })}
           >
-            {record.status === 'active' ? t('security.common.disable') : t('security.common.enable')}
+            {record.draftSnapshot ? '发布草稿' : record.status === 'active' ? t('security.common.disable') : t('security.common.enable')}
           </Button>
         </Space>
       ),
@@ -1381,6 +1578,10 @@ export default function SecurityComplianceCenter() {
   const traceAudits = traceAuditsQuery.data ?? [];
   const rulePackDetail = rulePackDetailQuery.data;
   const rulePackBindings = rulePackBindingsQuery.data ?? [];
+  const workflowPauseNeedsApprovalCenter = incidentDetail
+    ? isWorkflowSecurityPause(incidentDetail.sourceType, incidentDetail.decision)
+      && isSecurityIncidentRecoverableStatus(incidentDetail.status)
+    : false;
 
   const domainTabs: TabsProps['items'] = [
     { key: 'overview', label: t('security.tab.overview') },
@@ -1424,6 +1625,11 @@ export default function SecurityComplianceCenter() {
     );
   };
 
+  const securityDataFailed = overviewQuery.isError || policiesQuery.isError
+    || incidentsQuery.isError || rulePacksQuery.isError || auditsQuery.isError;
+  const securityDataLoading = overviewQuery.isLoading || policiesQuery.isLoading
+    || incidentsQuery.isLoading || rulePacksQuery.isLoading || auditsQuery.isLoading;
+
   const renderHero = () => (
     <Card
       variant="borderless"
@@ -1439,8 +1645,12 @@ export default function SecurityComplianceCenter() {
         <Col xs={24} xl={16}>
           <Space orientation="vertical" size={12} style={{ width: '100%' }}>
             <Space wrap>
-              <Tag color="processing">{t('security.hero.chainActive')}</Tag>
-              <Tag color="gold">{t('security.hero.guardOnline')}</Tag>
+              <Tag color={securityDataFailed ? 'red' : securityDataLoading ? 'processing' : 'green'}>
+                {securityDataFailed ? '安全数据不可用' : securityDataLoading ? '正在校验安全数据' : '服务端数据已加载'}
+              </Tag>
+              <Tag color={securityDataFailed ? 'red' : 'blue'}>
+                {securityDataFailed ? '禁止推断为健康' : '显示实际策略与事件状态'}
+              </Tag>
             </Space>
             <Space align="start" size={14}>
               <div
@@ -1499,14 +1709,14 @@ export default function SecurityComplianceCenter() {
   const renderOverview = () => {
     const incidents = incidentsQuery.data?.records ?? overview?.recentIncidents ?? [];
     const blockedExecutions = overview?.blockedEvents24h ?? 0;
-    const manualRecoveryCount = incidents.filter((item) => item.decision === 'pause' || item.status === 'assigned').length;
-    const policyGapCount = Math.max((overview?.totalPolicies ?? 0) - (overview?.activePolicies ?? 0), 0);
+    const manualRecoveryCount = overview?.pendingRecoveryIncidents ?? 0;
+    const policyGapCount = overview?.coverageGapDomains ?? 0;
 
     return (
       <Space orientation="vertical" style={{ width: '100%' }} size="large">
         <Row gutter={[16, 16]}>
           <Col xs={12} xl={6}>
-            <Card><Statistic title={t('security.stat.criticalOpen')} value={incidents.filter((item) => item.riskLevel === 'critical' || item.riskLevel === 'high').length} /></Card>
+            <Card><Statistic title={t('security.stat.criticalOpen')} value={overview?.criticalOpenIncidents ?? 0} /></Card>
           </Col>
           <Col xs={12} xl={6}>
             <Card><Statistic title={t('security.stat.blockedExecutions')} value={blockedExecutions} /></Card>
@@ -1618,7 +1828,7 @@ export default function SecurityComplianceCenter() {
         <Col xs={24} xl={14}>
           <Card
             title={t('security.runtime.center')}
-            extra={<Button type="primary" icon={<PlusOutlined />} onClick={() => openCreatePolicyDrawer('runtime')}>{t('security.runtime.create')}</Button>}
+            extra={<Button type="primary" icon={<PlusOutlined />} disabled={!canManagePolicy} onClick={() => openCreatePolicyDrawer('runtime')}>{t('security.runtime.create')}</Button>}
             style={{ borderRadius: 20 }}
           >
             <Space wrap style={{ marginBottom: 16 }}>
@@ -1626,12 +1836,19 @@ export default function SecurityComplianceCenter() {
               <Select placeholder={t('security.filter.status')} allowClear style={{ width: 140 }} options={getPolicyStatusOptions(t)} onChange={setPolicyStatus} />
               <Select placeholder={t('security.filter.riskLevel')} allowClear style={{ width: 140 }} options={getRiskLevelOptions(t)} onChange={setPolicyRiskLevel} />
             </Space>
+            {policiesQuery.isError ? <Alert type="error" showIcon message="安全策略查询失败，当前列表不可视为安全状态" style={{ marginBottom: 12 }} /> : null}
             <Table
               rowKey="id"
               size="small"
               dataSource={policiesQuery.data?.records ?? []}
               columns={policyColumns}
-              pagination={false}
+              pagination={{
+                current: policiesQuery.data?.current ?? policyPage,
+                pageSize: policiesQuery.data?.size ?? 20,
+                total: policiesQuery.data?.total ?? 0,
+                showSizeChanger: false,
+                onChange: setPolicyPage,
+              }}
               scroll={{ x: 600 }}
               onRow={(record) => ({ onClick: () => setSelectedPolicyId(record.id) })}
               locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('security.runtime.empty')} /> }}
@@ -1708,7 +1925,7 @@ export default function SecurityComplianceCenter() {
               <Form.Item label={t('security.label.contextJson')} name="contextText">
                 <TextArea rows={4} spellCheck={false} />
               </Form.Item>
-              <Button type="primary" htmlType="submit" loading={runtimeCheckMutation.isPending}>
+              <Button type="primary" htmlType="submit" disabled={!canSimulate} loading={runtimeCheckMutation.isPending}>
                 {t('security.runtime.run')}
               </Button>
             </Form>
@@ -1770,7 +1987,7 @@ export default function SecurityComplianceCenter() {
         <Col xs={24} xl={14}>
           <Card
             title={t('security.data.policyCenter')}
-            extra={<Button type="primary" icon={<PlusOutlined />} onClick={() => openCreatePolicyDrawer('data')}>{t('security.data.create')}</Button>}
+            extra={<Button type="primary" icon={<PlusOutlined />} disabled={!canManagePolicy} onClick={() => openCreatePolicyDrawer('data')}>{t('security.data.create')}</Button>}
             style={{ borderRadius: 20 }}
           >
             <Space wrap style={{ marginBottom: 16 }}>
@@ -1783,7 +2000,13 @@ export default function SecurityComplianceCenter() {
               size="small"
               dataSource={policiesQuery.data?.records ?? []}
               columns={policyColumns}
-              pagination={false}
+              pagination={{
+                current: policiesQuery.data?.current ?? policyPage,
+                pageSize: policiesQuery.data?.size ?? 20,
+                total: policiesQuery.data?.total ?? 0,
+                showSizeChanger: false,
+                onChange: setPolicyPage,
+              }}
               scroll={{ x: 600 }}
               onRow={(record) => ({ onClick: () => setSelectedPolicyId(record.id) })}
               locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('security.data.empty')} /> }}
@@ -1833,12 +2056,19 @@ export default function SecurityComplianceCenter() {
               <Search placeholder={t('security.risk.searchPlaceholder')} allowClear onSearch={setIncidentKeyword} style={{ width: 240 }} />
               <Select placeholder={t('security.risk.statusFilter')} allowClear style={{ width: 160 }} options={getIncidentStatusOptions(t)} onChange={setIncidentStatus} />
             </Space>
+            {incidentsQuery.isError ? <Alert type="error" showIcon message="安全事件查询失败，不能据此判断已无风险" style={{ marginBottom: 12 }} /> : null}
             <Table
               rowKey="id"
               size="small"
               dataSource={incidentsQuery.data?.records ?? []}
               columns={incidentColumns}
-              pagination={false}
+              pagination={{
+                current: incidentsQuery.data?.current ?? incidentPage,
+                pageSize: incidentsQuery.data?.size ?? 20,
+                total: incidentsQuery.data?.total ?? 0,
+                showSizeChanger: false,
+                onChange: setIncidentPage,
+              }}
               scroll={{ x: 700 }}
               onRow={(record) => ({ onClick: () => setSelectedIncidentId(record.id) })}
               locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('security.risk.empty')} /> }}
@@ -1847,7 +2077,41 @@ export default function SecurityComplianceCenter() {
         </Col>
         <Col xs={24} xl={10}>
           <Card title={t('security.risk.handlePanel')} style={{ borderRadius: 20 }}>
-            {!incidentDetail ? (
+            {incidentsQuery.isError ? (
+              <Alert
+                type="error"
+                showIcon
+                message={t('security.risk.incidentListLoadFailed')}
+                description={t('security.risk.incidentListLoadFailedDescription')}
+                action={(
+                  <Button
+                    loading={incidentsQuery.isFetching}
+                    onClick={() => void incidentsQuery.refetch()}
+                  >
+                    {t('common.retry')}
+                  </Button>
+                )}
+              />
+            ) : incidentsQuery.isLoading && !incidentDetail ? (
+              <div className="py-8 text-center"><Spin /></div>
+            ) : incidentDetailQuery.isError ? (
+              <Alert
+                type="error"
+                showIcon
+                message={t('security.risk.detailLoadFailed')}
+                description={t('security.risk.detailLoadFailedDescription')}
+                action={(
+                  <Button
+                    loading={incidentDetailQuery.isFetching}
+                    onClick={() => void incidentDetailQuery.refetch()}
+                  >
+                    {t('common.retry')}
+                  </Button>
+                )}
+              />
+            ) : incidentDetailQuery.isLoading ? (
+              <div className="py-8 text-center"><Spin /></div>
+            ) : !selectedIncidentId || !incidentDetail ? (
               <Empty description={t('security.risk.selectIncident')} />
             ) : (
               <Space orientation="vertical" style={{ width: '100%' }} size={14}>
@@ -1875,44 +2139,91 @@ export default function SecurityComplianceCenter() {
                     </Space>
                   </Descriptions.Item>
                 </Descriptions>
+                {workflowPauseNeedsApprovalCenter ? (
+                  <Alert
+                    type="info"
+                    showIcon
+                    message={t('security.risk.workflowRecoveryHint')}
+                  />
+                ) : null}
                 <Space wrap>
-                  <Button onClick={() => {
+                  <Button disabled={!canDecideIncident} onClick={() => {
                     setIncidentActionType('assign');
                     setIncidentActionOpen(true);
                   }}
                   >
                     {t('security.risk.assign')}
                   </Button>
-                  <Button onClick={() => {
+                  <Button disabled={!canDecideIncident} onClick={() => {
                     setIncidentActionType('resolve');
                     setIncidentActionOpen(true);
                   }}
                   >
                     {t('security.risk.resolve')}
                   </Button>
-                  <Button onClick={() => {
+                  <Button disabled={!canDecideIncident} onClick={() => {
                     setIncidentActionType('ignore');
                     setIncidentActionOpen(true);
                   }}
                   >
                     {t('security.risk.ignore')}
                   </Button>
-                  <Button danger onClick={() => {
+                  <Button danger disabled={!canDecideIncident} onClick={() => {
                     setIncidentActionType('escalate');
                     setIncidentActionOpen(true);
                   }}
                   >
                     {t('security.risk.escalate')}
                   </Button>
-                  {(() => {
+                  {incidentDetail.decision === 'pause' ? (
+                    <>
+                      <Button
+                        disabled={!canDecideIncident}
+                        loading={readEvidenceMutation.isPending}
+                        onClick={() => readEvidenceMutation.mutate(incidentDetail.id)}
+                      >
+                        读取待审证据
+                      </Button>
+                      {pendingEvidence?.incidentId === incidentDetail.id ? (
+                        <>
+                          <Button
+                            type="primary"
+                            loading={releaseEvidenceMutation.isPending}
+                            onClick={() => releaseEvidenceMutation.mutate(pendingEvidence)}
+                          >
+                            批准并释放
+                          </Button>
+                          <Button
+                            danger
+                            loading={rejectEvidenceMutation.isPending}
+                            onClick={() => rejectEvidenceMutation.mutate(pendingEvidence)}
+                          >
+                            拒绝证据
+                          </Button>
+                        </>
+                      ) : null}
+                    </>
+                  ) : null}
+                  {workflowPauseNeedsApprovalCenter ? (
+                    <Button
+                      type="primary"
+                      disabled={!canDecideIncident}
+                      onClick={() => navigate(
+                        `/approval-center?view=pending&filterType=security_incident&type=security_incident&id=${encodeURIComponent(incidentDetail.id)}`,
+                      )}
+                    >
+                      {t('security.risk.workflowRecoveryInApprovalCenter')}
+                    </Button>
+                  ) : (() => {
                     const resumable =
-                      (incidentDetail.sourceType === 'agent_execution' || incidentDetail.sourceType === 'workflow_instance')
+                      ['agent_execution', 'direct_chat'].includes(incidentDetail.sourceType)
                       && incidentDetail.decision !== 'block'
                       && ['new', 'assigned', 'investigating'].includes(incidentDetail.status);
                     if (!resumable) return null;
                     return (
                       <Button
                         type="primary"
+                        disabled={!canDecideIncident}
                         loading={resumeIncidentMutation.isPending}
                         onClick={() => {
                           Modal.confirm({
@@ -1939,38 +2250,152 @@ export default function SecurityComplianceCenter() {
       <Row gutter={[16, 16]}>
         <Col xs={24} xl={10}>
           <Card title={t('security.risk.track')} style={{ borderRadius: 20 }}>
-            <Timeline
-              items={incidentActions.map((item: SecurityIncidentAction) => ({
-                color: item.actionType === 'resolve' ? 'green' : item.actionType === 'escalate' ? 'red' : 'blue',
-                children: (
-                  <Space orientation="vertical" size={2}>
-                    <Text strong>{actionTypeLabel(item.actionType, t)}</Text>
-                    <Text type="secondary">{item.comment || '-'}</Text>
-                    <Text type="secondary">{item.operatorName || 'system'} · {formatDateTime(item.actionAt)}</Text>
-                  </Space>
-                ),
-              }))}
-            />
+            {incidentsQuery.isError ? (
+              <Alert
+                type="error"
+                showIcon
+                message={t('security.risk.incidentListLoadFailed')}
+                description={t('security.risk.incidentListLoadFailedDescription')}
+                action={(
+                  <Button
+                    loading={incidentsQuery.isFetching}
+                    onClick={() => void incidentsQuery.refetch()}
+                  >
+                    {t('common.retry')}
+                  </Button>
+                )}
+              />
+            ) : incidentsQuery.isLoading ? (
+              <div className="py-6 text-center"><Spin /></div>
+            ) : !selectedIncidentId ? (
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('security.risk.selectIncident')} />
+            ) : incidentDetailQuery.isError ? (
+              <Alert
+                type="error"
+                showIcon
+                message={t('security.risk.detailLoadFailed')}
+                description={t('security.risk.timelineBlockedByDetailFailure')}
+                action={(
+                  <Button
+                    loading={incidentDetailQuery.isFetching}
+                    onClick={() => void incidentDetailQuery.refetch()}
+                  >
+                    {t('common.retry')}
+                  </Button>
+                )}
+              />
+            ) : incidentDetailQuery.isLoading ? (
+              <div className="py-6 text-center"><Spin /></div>
+            ) : incidentActionsQuery.isError ? (
+              <Alert
+                type="error"
+                showIcon
+                message={t('security.risk.timelineLoadFailed')}
+                description={t('security.risk.timelineLoadFailedDescription')}
+                action={(
+                  <Button
+                    loading={incidentActionsQuery.isFetching}
+                    onClick={() => void incidentActionsQuery.refetch()}
+                  >
+                    {t('common.retry')}
+                  </Button>
+                )}
+              />
+            ) : incidentActionsQuery.isLoading ? (
+              <div className="py-6 text-center"><Spin /></div>
+            ) : incidentActions.length ? (
+              <Timeline
+                items={incidentActions.map((item: SecurityIncidentAction) => ({
+                  color: item.actionType === 'resolve' ? 'green' : item.actionType === 'escalate' ? 'red' : 'blue',
+                  children: (
+                    <Space orientation="vertical" size={2}>
+                      <Text strong>{actionTypeLabel(item.actionType, t)}</Text>
+                      <Text type="secondary">{item.comment || '-'}</Text>
+                      <Text type="secondary">{item.operatorName || 'system'} · {formatDateTime(item.actionAt)}</Text>
+                    </Space>
+                  ),
+                }))}
+              />
+            ) : (
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('security.risk.noActions')} />
+            )}
           </Card>
         </Col>
         <Col xs={24} xl={14}>
           <Card title={t('security.risk.traceAudit')} style={{ borderRadius: 20 }}>
-            <Table
-              rowKey="id"
-              size="small"
-              dataSource={traceAudits}
-              columns={auditColumns}
-              pagination={false}
-              scroll={{ x: 700 }}
-              locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('security.risk.noTrace')} /> }}
-            />
+            {incidentsQuery.isError ? (
+              <Alert
+                type="error"
+                showIcon
+                message={t('security.risk.incidentListLoadFailed')}
+                description={t('security.risk.incidentListLoadFailedDescription')}
+                action={(
+                  <Button
+                    loading={incidentsQuery.isFetching}
+                    onClick={() => void incidentsQuery.refetch()}
+                  >
+                    {t('common.retry')}
+                  </Button>
+                )}
+              />
+            ) : incidentsQuery.isLoading ? (
+              <div className="py-6 text-center"><Spin /></div>
+            ) : !selectedIncidentId ? (
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('security.risk.selectIncident')} />
+            ) : incidentDetailQuery.isError ? (
+              <Alert
+                type="error"
+                showIcon
+                message={t('security.risk.detailLoadFailed')}
+                description={t('security.risk.traceBlockedByDetailFailure')}
+                action={(
+                  <Button
+                    loading={incidentDetailQuery.isFetching}
+                    onClick={() => void incidentDetailQuery.refetch()}
+                  >
+                    {t('common.retry')}
+                  </Button>
+                )}
+              />
+            ) : incidentDetailQuery.isLoading ? (
+              <div className="py-6 text-center"><Spin /></div>
+            ) : !incidentDetail?.traceId ? (
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('security.risk.noTrace')} />
+            ) : traceAuditsQuery.isError ? (
+              <Alert
+                type="error"
+                showIcon
+                message={t('security.risk.traceLoadFailed')}
+                description={t('security.risk.traceLoadFailedDescription')}
+                action={(
+                  <Button
+                    loading={traceAuditsQuery.isFetching}
+                    onClick={() => void traceAuditsQuery.refetch()}
+                  >
+                    {t('common.retry')}
+                  </Button>
+                )}
+              />
+            ) : traceAuditsQuery.isLoading ? (
+              <div className="py-6 text-center"><Spin /></div>
+            ) : (
+              <Table
+                rowKey="id"
+                size="small"
+                dataSource={traceAudits}
+                columns={auditColumns}
+                pagination={false}
+                scroll={{ x: 700 }}
+                locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('security.risk.noTrace')} /> }}
+              />
+            )}
           </Card>
         </Col>
       </Row>
 
       <Card
         title={t('security.risk.controlCenter')}
-        extra={<Button type="primary" icon={<PlusOutlined />} onClick={() => openCreatePolicyDrawer('risk')}>{t('security.risk.createPolicy')}</Button>}
+        extra={<Button type="primary" icon={<PlusOutlined />} disabled={!canManagePolicy} onClick={() => openCreatePolicyDrawer('risk')}>{t('security.risk.createPolicy')}</Button>}
         style={{ borderRadius: 20 }}
       >
         <Space wrap style={{ marginBottom: 16 }}>
@@ -1983,7 +2408,13 @@ export default function SecurityComplianceCenter() {
           size="small"
           dataSource={auditsQuery.data?.records ?? []}
           columns={auditColumns}
-          pagination={false}
+          pagination={{
+            current: auditsQuery.data?.current ?? auditPage,
+            pageSize: auditsQuery.data?.size ?? 20,
+            total: auditsQuery.data?.total ?? 0,
+            showSizeChanger: false,
+            onChange: setAuditPage,
+          }}
           scroll={{ x: 700 }}
           locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('security.risk.noAudit')} /> }}
         />
@@ -1993,7 +2424,13 @@ export default function SecurityComplianceCenter() {
           size="small"
           dataSource={policiesQuery.data?.records ?? []}
           columns={policyColumns}
-          pagination={false}
+          pagination={{
+            current: policiesQuery.data?.current ?? policyPage,
+            pageSize: policiesQuery.data?.size ?? 20,
+            total: policiesQuery.data?.total ?? 0,
+            showSizeChanger: false,
+            onChange: setPolicyPage,
+          }}
           scroll={{ x: 600 }}
           locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('security.risk.noPolicy')} /> }}
         />
@@ -2007,19 +2444,26 @@ export default function SecurityComplianceCenter() {
         <Col xs={24} xl={14}>
           <Card
             title={t('security.industryPack.packCenter')}
-            extra={<Button type="primary" icon={<PlusOutlined />} onClick={openCreateRulePackDrawer}>{t('security.industryPack.createPack')}</Button>}
+            extra={<Button type="primary" icon={<PlusOutlined />} disabled={!canManagePolicy} onClick={openCreateRulePackDrawer}>{t('security.industryPack.createPack')}</Button>}
             style={{ borderRadius: 20 }}
           >
             <Space wrap style={{ marginBottom: 16 }}>
               <Search placeholder={t('security.industryPack.searchPlaceholder')} allowClear onSearch={setPackKeyword} style={{ width: 240 }} />
               <Select placeholder={t('security.filter.status')} allowClear style={{ width: 140 }} options={getPolicyStatusOptions(t)} onChange={setPackStatus} />
             </Space>
+            {rulePacksQuery.isError ? <Alert type="error" showIcon message="规则包查询失败，行业覆盖状态未知" style={{ marginBottom: 12 }} /> : null}
             <Table
               rowKey="id"
               size="small"
               dataSource={rulePacksQuery.data?.records ?? []}
               columns={rulePackColumns}
-              pagination={false}
+              pagination={{
+                current: rulePacksQuery.data?.current ?? rulePackPage,
+                pageSize: rulePacksQuery.data?.size ?? 20,
+                total: rulePacksQuery.data?.total ?? 0,
+                showSizeChanger: false,
+                onChange: setRulePackPage,
+              }}
               scroll={{ x: 680 }}
               onRow={(record) => ({ onClick: () => setSelectedRulePackId(record.id) })}
               locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('security.industryPack.emptyPack')} /> }}
@@ -2106,7 +2550,11 @@ export default function SecurityComplianceCenter() {
   return (
     <PageContainer
       title={t('security.pageTitle')}
-      extra={<Tag color="gold">{t('security.hero.tagEffective')}</Tag>}
+      extra={(
+        <Tag color={securityDataFailed ? 'red' : securityDataLoading ? 'processing' : 'green'}>
+          {securityDataFailed ? '安全状态未知' : securityDataLoading ? '加载中' : '数据已校验'}
+        </Tag>
+      )}
     >
       {activeTab === 'overview' ? null : renderHero()}
 
@@ -2137,6 +2585,14 @@ export default function SecurityComplianceCenter() {
           form={policyForm}
           layout="vertical"
           onFinish={handleSubmitPolicy}
+          onValuesChange={(changed) => {
+            if (!Object.prototype.hasOwnProperty.call(changed, 'policyScope')) {
+              return;
+            }
+            policyForm.setFieldValue('bindingDrafts', changed.policyScope === 'tenant'
+              ? [{ bindingType: 'tenant', priority: 10, bindingConfigText: '{\n}' }]
+              : []);
+          }}
         >
           <Row gutter={16}>
             <Col span={12}>

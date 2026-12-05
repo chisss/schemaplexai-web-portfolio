@@ -51,7 +51,11 @@ import {
   escalateSecurityIncident,
   fetchSecurityIncidentActions,
   fetchSecurityIncidentDetail,
+  fetchPendingSecurityEvidence,
   ignoreSecurityIncident,
+  releasePendingSecurityEvidence,
+  rejectPendingSecurityEvidence,
+  rebindSecurityIncidentPauseSnapshot,
   resolveSecurityIncident,
   resumeSecurityIncidentResource,
 } from '@/api/securityCompliance';
@@ -64,8 +68,17 @@ import type {
   ApprovalCenterType,
   ApprovalCenterView,
 } from '@/types/approvalCenter';
-import type { SecurityIncident, SecurityIncidentAction, SecurityIncidentActionDTO } from '@/types/securityCompliance';
+import type {
+  SecurityIncident,
+  SecurityIncidentAction,
+  SecurityIncidentActionDTO,
+  SecurityPendingDeliverable,
+} from '@/types/securityCompliance';
 import type { ReviewSessionReviewer } from '@/types/workflow';
+import {
+  classifyLegacyWorkflowPause,
+  isExplicitApprovalDetailSelection,
+} from '@/utils/securityRecovery';
 
 const { Paragraph, Text } = Typography;
 const { Search, TextArea } = Input;
@@ -340,6 +353,8 @@ export default function ApprovalCenter() {
   const canReview = hasPermission('approval:center:review');
   const canAssign = hasPermission('approval:center:assign');
   const canExport = hasPermission('approval:center:export');
+  const canViewApprovalCenter = hasPermission('approval:center:view');
+  const canDecideSecurity = hasPermission('security:incident:decide');
 
   const view = (searchParams.get('view') as ApprovalCenterView) || 'pending';
   const filterType = (searchParams.get('filterType') as ApprovalCenterType | null) || undefined;
@@ -411,6 +426,8 @@ export default function ApprovalCenter() {
   const [securityActionOpen, setSecurityActionOpen] = useState(false);
   const [securityActionType, setSecurityActionType] = useState<'assign' | 'resolve' | 'ignore' | 'escalate'>('resolve');
   const [securityComment, setSecurityComment] = useState('');
+  const [securityEvidenceComment, setSecurityEvidenceComment] = useState('');
+  const [securityEditedInputText, setSecurityEditedInputText] = useState('');
   const [securityAssigneeId, setSecurityAssigneeId] = useState('');
   const [securityAssigneeName, setSecurityAssigneeName] = useState('');
 
@@ -454,29 +471,40 @@ export default function ApprovalCenter() {
     keyword,
     page: currentPage,
     size: pageSize,
-  });
-  const overviewAllQuery = useApprovalCenterItems({ view: 'all', page: 1, size: 1 });
-  const overviewPendingQuery = useApprovalCenterItems({ view: 'pending', page: 1, size: 1 });
-  const overviewProcessedQuery = useApprovalCenterItems({ view: 'processed', page: 1, size: 1 });
-  const overviewWorkflowQuery = useApprovalCenterItems({ view: 'all', type: 'workflow_review', page: 1, size: 1 });
-  const overviewQualityQuery = useApprovalCenterItems({ view: 'all', type: 'quality_issue', page: 1, size: 1 });
-  const overviewSecurityQuery = useApprovalCenterItems({ view: 'all', type: 'security_incident', page: 1, size: 1 });
+  }, { enabled: canViewApprovalCenter });
+  const overviewAllQuery = useApprovalCenterItems(
+    { view: 'all', page: 1, size: 1 }, { enabled: canViewApprovalCenter });
+  const overviewPendingQuery = useApprovalCenterItems(
+    { view: 'pending', page: 1, size: 1 }, { enabled: canViewApprovalCenter });
+  const overviewProcessedQuery = useApprovalCenterItems(
+    { view: 'processed', page: 1, size: 1 }, { enabled: canViewApprovalCenter });
+  const overviewWorkflowQuery = useApprovalCenterItems(
+    { view: 'all', type: 'workflow_review', page: 1, size: 1 }, { enabled: canViewApprovalCenter });
+  const overviewQualityQuery = useApprovalCenterItems(
+    { view: 'all', type: 'quality_issue', page: 1, size: 1 }, { enabled: canViewApprovalCenter });
+  const overviewSecurityQuery = useApprovalCenterItems(
+    { view: 'all', type: 'security_incident', page: 1, size: 1 }, { enabled: canViewApprovalCenter });
 
-  const items = approvalListQuery.data?.records ?? [];
-  const overviewLoading = overviewAllQuery.isLoading
+  const items = useMemo(
+    () => canViewApprovalCenter ? approvalListQuery.data?.records ?? [] : [],
+    [approvalListQuery.data?.records, canViewApprovalCenter],
+  );
+  const overviewLoading = canViewApprovalCenter && (
+    overviewAllQuery.isLoading
     || overviewPendingQuery.isLoading
     || overviewProcessedQuery.isLoading
     || overviewWorkflowQuery.isLoading
     || overviewQualityQuery.isLoading
-    || overviewSecurityQuery.isLoading;
+    || overviewSecurityQuery.isLoading
+  );
 
   const overviewStats = useMemo(() => {
-    const total = overviewAllQuery.data?.total ?? 0;
-    const pendingCount = overviewPendingQuery.data?.total ?? 0;
-    const processedCount = overviewProcessedQuery.data?.total ?? 0;
-    const workflowCount = overviewWorkflowQuery.data?.total ?? 0;
-    const qualityCount = overviewQualityQuery.data?.total ?? 0;
-    const securityCount = overviewSecurityQuery.data?.total ?? 0;
+    const total = canViewApprovalCenter ? overviewAllQuery.data?.total ?? 0 : 0;
+    const pendingCount = canViewApprovalCenter ? overviewPendingQuery.data?.total ?? 0 : 0;
+    const processedCount = canViewApprovalCenter ? overviewProcessedQuery.data?.total ?? 0 : 0;
+    const workflowCount = canViewApprovalCenter ? overviewWorkflowQuery.data?.total ?? 0 : 0;
+    const qualityCount = canViewApprovalCenter ? overviewQualityQuery.data?.total ?? 0 : 0;
+    const securityCount = canViewApprovalCenter ? overviewSecurityQuery.data?.total ?? 0 : 0;
     return {
       total,
       pendingCount,
@@ -494,6 +522,7 @@ export default function ApprovalCenter() {
     overviewWorkflowQuery.data?.total,
     overviewQualityQuery.data?.total,
     overviewSecurityQuery.data?.total,
+    canViewApprovalCenter,
   ]);
 
   const typeDistributionOption = useMemo(() => buildDonutChartOption({
@@ -541,7 +570,7 @@ export default function ApprovalCenter() {
     () => items.find((item) => item.id === selectedId && item.approvalType === selectedType) || null,
     [items, selectedId, selectedType],
   );
-  const detailModalOpen = !!selectedId && !!selectedType;
+  const detailModalOpen = isExplicitApprovalDetailSelection(selectedType, selectedId);
   const qualityDrawerOpen = detailModalOpen && selectedType === 'quality_issue';
   const detailDialogOpen = detailModalOpen && selectedType !== 'quality_issue';
   const detailModalWidth = screens.xl
@@ -549,15 +578,6 @@ export default function ApprovalCenter() {
     : screens.lg
       ? '85%'
       : 'calc(100vw - 16px)';
-
-  useEffect(() => {
-    if (!detailModalOpen || approvalListQuery.isLoading || approvalListQuery.isFetching) {
-      return;
-    }
-    if (!items.length || !selectedItem) {
-      updateQuery({ id: undefined, type: undefined });
-    }
-  }, [approvalListQuery.isFetching, approvalListQuery.isLoading, detailModalOpen, items, selectedItem]);
 
   useEffect(() => {
     const validKeys = new Set(items.map((item) => toSelectionKey(item)));
@@ -576,11 +596,34 @@ export default function ApprovalCenter() {
     queryKey: ['approval-center-security-incident', selectedId],
     queryFn: async () => (await fetchSecurityIncidentDetail(selectedId!)).data,
     enabled: selectedType === 'security_incident' && !!selectedId,
+    retry: false,
   });
   const securityActionQuery = useQuery({
     queryKey: ['approval-center-security-incident-actions', selectedId],
     queryFn: async () => (await fetchSecurityIncidentActions(selectedId!)).data,
     enabled: selectedType === 'security_incident' && !!selectedId,
+    retry: false,
+  });
+  const securityPausePhase = String(securityIncidentQuery.data?.payload?.pausePhase || '');
+  const securityWorkflowPause = securityIncidentQuery.data?.decision === 'pause'
+    && ['workflow_instance', 'workflow_node'].includes(String(securityIncidentQuery.data?.sourceType || ''));
+  const securityLegacyWorkflowPause = securityWorkflowPause && !securityPausePhase;
+  const securityRequiresOutputEvidence = securityPausePhase === 'output'
+    || (!securityPausePhase && securityIncidentQuery.data?.sourceType === 'direct_chat')
+    || securityLegacyWorkflowPause;
+  const securityEvidenceQuery = useQuery({
+    queryKey: ['approval-center-security-evidence', selectedId],
+    queryFn: async () => (await fetchPendingSecurityEvidence(selectedId!)).data,
+    enabled: selectedType === 'security_incident'
+      && securityIncidentQuery.data?.decision === 'pause'
+      && securityRequiresOutputEvidence,
+    retry: false,
+  });
+  const securityLegacyPauseState = classifyLegacyWorkflowPause(securityLegacyWorkflowPause, {
+    isLoading: securityEvidenceQuery.isLoading,
+    isError: securityEvidenceQuery.isError,
+    isSuccess: securityEvidenceQuery.isSuccess,
+    hasEvidence: Boolean(securityEvidenceQuery.data),
   });
 
   const approveReview = useApproveReviewSession();
@@ -604,7 +647,27 @@ export default function ApprovalCenter() {
     },
   });
   const securityResumeMutation = useMutation({
-    mutationFn: resumeSecurityIncidentResource,
+    mutationFn: (params: { id: string; editedInput?: Record<string, unknown> }) =>
+      resumeSecurityIncidentResource(params.id, params.editedInput),
+  });
+  const securityEvidenceMutation = useMutation({
+    mutationFn: async (params: {
+      action: 'release' | 'reject';
+      incidentId: string;
+      contentSha256: string;
+      comment: string;
+    }) => params.action === 'release'
+      ? releasePendingSecurityEvidence(params.incidentId, {
+        contentSha256: params.contentSha256,
+        comment: params.comment,
+      })
+      : rejectPendingSecurityEvidence(params.incidentId, {
+        contentSha256: params.contentSha256,
+        comment: params.comment,
+      }),
+  });
+  const securityRebindMutation = useMutation({
+    mutationFn: rebindSecurityIncidentPauseSnapshot,
   });
 
   const selectedBatchItems = useMemo(() => {
@@ -636,6 +699,7 @@ export default function ApprovalCenter() {
       queryClient.invalidateQueries({ queryKey: ['quality-issue'] }),
       queryClient.invalidateQueries({ queryKey: ['approval-center-security-incident'] }),
       queryClient.invalidateQueries({ queryKey: ['approval-center-security-incident-actions'] }),
+      queryClient.invalidateQueries({ queryKey: ['approval-center-security-evidence'] }),
       queryClient.invalidateQueries({ queryKey: ['my-pending-reviews'] }),
       queryClient.invalidateQueries({ queryKey: ['in-app-inbox'] }),
     ]);
@@ -650,6 +714,10 @@ export default function ApprovalCenter() {
   };
 
   const closeItemDetail = () => {
+    if (!canViewApprovalCenter) {
+      navigate('/security-compliance/risk', { replace: true });
+      return;
+    }
     updateQuery({ id: undefined, type: undefined });
   };
 
@@ -791,6 +859,12 @@ export default function ApprovalCenter() {
     if (!incident) {
       return;
     }
+    const outputPause = securityRequiresOutputEvidence;
+    const evidence = securityEvidenceQuery.data;
+    if (outputPause && evidence?.status !== 'released') {
+      message.warning(t('approvalCenter.security.evidenceReleaseFirst'));
+      return;
+    }
     Modal.confirm({
       title: t('approvalCenter.confirm.resumeBusinessTitle'),
       content: t('approvalCenter.confirm.resumeBusinessContent'),
@@ -798,7 +872,7 @@ export default function ApprovalCenter() {
       cancelText: t('common.cancel'),
       onOk: async () => {
         try {
-          await securityResumeMutation.mutateAsync(incident.id);
+          await securityResumeMutation.mutateAsync({ id: incident.id });
           message.success(t('approvalCenter.messages.businessResumed'));
           await refreshCenter();
         } catch {
@@ -806,6 +880,70 @@ export default function ApprovalCenter() {
         }
       },
     });
+  };
+
+  const handleResumeWorkflowInput = async () => {
+    const incident = securityIncidentQuery.data;
+    if (!incident) return;
+    let editedInput: Record<string, unknown>;
+    try {
+      const parsed: unknown = JSON.parse(securityEditedInputText);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('object required');
+      }
+      editedInput = parsed as Record<string, unknown>;
+    } catch {
+      message.warning(t('approvalCenter.security.invalidEditedInput'));
+      return;
+    }
+    try {
+      await securityResumeMutation.mutateAsync({ id: incident.id, editedInput });
+      setSecurityEditedInputText('');
+      message.success(t('approvalCenter.messages.businessResumed'));
+      await refreshCenter();
+    } catch {
+      message.error(t('approvalCenter.messages.resumeFailed'));
+    }
+  };
+
+  const submitSecurityEvidence = async (action: 'release' | 'reject') => {
+    const incident = securityIncidentQuery.data;
+    const evidence = securityEvidenceQuery.data;
+    if (!incident || !evidence) {
+      message.warning(t('approvalCenter.security.evidenceUnavailable'));
+      return;
+    }
+    if (!securityEvidenceComment.trim()) {
+      message.warning(t('approvalCenter.messages.securityCommentRequired'));
+      return;
+    }
+    try {
+      await securityEvidenceMutation.mutateAsync({
+        action,
+        incidentId: incident.id,
+        contentSha256: evidence.contentSha256,
+        comment: securityEvidenceComment.trim(),
+      });
+      setSecurityEvidenceComment('');
+      message.success(t(action === 'release'
+        ? 'approvalCenter.security.evidenceReleased'
+        : 'approvalCenter.security.evidenceRejected'));
+      await refreshCenter();
+    } catch {
+      message.error(t('approvalCenter.security.evidenceActionFailed'));
+    }
+  };
+
+  const rebindSecuritySnapshot = async () => {
+    const incident = securityIncidentQuery.data;
+    if (!incident) return;
+    try {
+      await securityRebindMutation.mutateAsync(incident.id);
+      message.success(t('approvalCenter.security.snapshotRebound'));
+      await refreshCenter();
+    } catch {
+      message.error(t('approvalCenter.security.snapshotRebindFailed'));
+    }
   };
 
   const handleExportAudit = async () => {
@@ -1035,7 +1173,25 @@ export default function ApprovalCenter() {
   };
 
   const renderSecurityDetail = () => {
-    if (securityIncidentQuery.isLoading || securityActionQuery.isLoading) {
+    if (securityIncidentQuery.isError) {
+      return (
+        <Alert
+          type="error"
+          showIcon
+          title={t('approvalCenter.security.detailQueryFailed')}
+          description={t('approvalCenter.security.detailQueryFailedDescription')}
+          action={(
+            <Button
+              loading={securityIncidentQuery.isFetching}
+              onClick={() => void securityIncidentQuery.refetch()}
+            >
+              {t('common.retry')}
+            </Button>
+          )}
+        />
+      );
+    }
+    if (securityIncidentQuery.isLoading) {
       return <div className="py-16 text-center"><Spin /></div>;
     }
     const incident = securityIncidentQuery.data as SecurityIncident | undefined;
@@ -1044,13 +1200,27 @@ export default function ApprovalCenter() {
       return <Empty description={t('approvalCenter.security.missing')} />;
     }
     const pending = ['new', 'assigned', 'investigating', 'escalated'].includes(incident.status);
-    const resumable = (incident.sourceType === 'agent_execution' || incident.sourceType === 'workflow_instance')
+    const evidence = securityEvidenceQuery.data as SecurityPendingDeliverable | null | undefined;
+    const evidenceReleased = evidence?.status === 'released';
+    const legacyWorkflowInputPause = securityLegacyPauseState === 'input';
+    const inputPause = securityPausePhase === 'input' || legacyWorkflowInputPause;
+    const outputPause = incident.decision === 'pause'
+      && (securityPausePhase === 'output'
+        || (!securityPausePhase && incident.sourceType === 'direct_chat')
+        || securityLegacyPauseState === 'output');
+    const legacyWorkflowPhaseResolving = securityLegacyPauseState === 'resolving';
+    const legacyWorkflowEvidenceFailed = securityLegacyPauseState === 'failed';
+    const resumable = ['agent_execution', 'workflow_instance', 'workflow_node', 'direct_chat'].includes(incident.sourceType)
       && incident.decision !== 'block'
-      && pending;
+      && pending
+      && !inputPause
+      && !legacyWorkflowPhaseResolving
+      && !legacyWorkflowEvidenceFailed
+      && (!outputPause || evidenceReleased);
 
     return (
       <Space orientation="vertical" size="large" style={{ width: '100%' }}>
-        {!canReview && !canAssign && pending ? renderPermissionHint(t('approvalCenter.permission.securityDenied')) : null}
+        {!canDecideSecurity && pending ? renderPermissionHint(t('approvalCenter.permission.securityDenied')) : null}
         <Card title={t('approvalCenter.security.overview')} size="small">
           <Descriptions column={2} size="small">
             <Descriptions.Item label={t('approvalCenter.security.incidentNo')}>{incident.incidentNo}</Descriptions.Item>
@@ -1080,17 +1250,23 @@ export default function ApprovalCenter() {
         {pending ? (
           <Card title={t('approvalCenter.security.actions')} size="small">
             <Space wrap>
-              {canAssign ? <Button onClick={() => openSecurityAction('assign')}>{t(SECURITY_ACTION_LABEL_KEY_MAP.assign)}</Button> : null}
-              {canReview ? <Button onClick={() => openSecurityAction('resolve')}>{t(SECURITY_ACTION_LABEL_KEY_MAP.resolve)}</Button> : null}
-              {canReview ? <Button onClick={() => openSecurityAction('ignore')}>{t(SECURITY_ACTION_LABEL_KEY_MAP.ignore)}</Button> : null}
-              {canReview ? <Button danger onClick={() => openSecurityAction('escalate')}>{t(SECURITY_ACTION_LABEL_KEY_MAP.escalate)}</Button> : null}
-              {canReview && resumable ? (
+              {canDecideSecurity ? <Button onClick={() => openSecurityAction('assign')}>{t(SECURITY_ACTION_LABEL_KEY_MAP.assign)}</Button> : null}
+              {canDecideSecurity ? <Button onClick={() => openSecurityAction('resolve')}>{t(SECURITY_ACTION_LABEL_KEY_MAP.resolve)}</Button> : null}
+              {canDecideSecurity ? <Button onClick={() => openSecurityAction('ignore')}>{t(SECURITY_ACTION_LABEL_KEY_MAP.ignore)}</Button> : null}
+              {canDecideSecurity ? <Button danger onClick={() => openSecurityAction('escalate')}>{t(SECURITY_ACTION_LABEL_KEY_MAP.escalate)}</Button> : null}
+              {canDecideSecurity && resumable ? (
                 <Button type="primary" loading={securityResumeMutation.isPending} onClick={() => void handleResumeSecurity()}>
                   {t('approvalCenter.security.resumeBusiness')}
                 </Button>
               ) : null}
+              {canDecideSecurity && outputPause && !evidenceReleased ? (
+                <Button disabled>{t('approvalCenter.security.evidenceReleaseFirst')}</Button>
+              ) : null}
+              {canDecideSecurity && legacyWorkflowPhaseResolving ? (
+                <Button disabled loading>{t('common.loading')}</Button>
+              ) : null}
             </Space>
-            {canAssign ? (
+            {canDecideSecurity ? (
               <Text type="secondary" style={{ display: 'block', marginTop: 12 }}>
                 {t('approvalCenter.security.assignHint')}
               </Text>
@@ -1098,8 +1274,154 @@ export default function ApprovalCenter() {
           </Card>
         ) : null}
 
+        {incident.decision === 'pause' && legacyWorkflowEvidenceFailed ? (
+          <Alert
+            type="error"
+            showIcon
+            title={t('approvalCenter.security.evidenceQueryFailed')}
+            description={t('approvalCenter.security.evidenceQueryFailedDescription')}
+            action={canDecideSecurity ? (
+              <Button loading={securityEvidenceQuery.isFetching} onClick={() => void securityEvidenceQuery.refetch()}>
+                {t('common.retry')}
+              </Button>
+            ) : undefined}
+          />
+        ) : null}
+
+        {incident.decision === 'pause' && (inputPause || outputPause) ? (
+          <Card
+            title={t('approvalCenter.security.evidence')}
+            size="small"
+            extra={<Button type="link" onClick={() => navigate(`/security-compliance/risk?incidentId=${incident.id}`)}>
+              {t('approvalCenter.security.openSecurityCenter')}
+            </Button>}
+          >
+            {inputPause ? (
+              <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+                <Alert
+                  type="info"
+                  showIcon
+                  title={t('approvalCenter.security.inputPauseTitle')}
+                  description={t('approvalCenter.security.inputPauseDescription')}
+                />
+                {canDecideSecurity && ['workflow_instance', 'workflow_node'].includes(incident.sourceType) ? (
+                  <Space orientation="vertical" size="small" style={{ width: '100%' }}>
+                    <TextArea
+                      value={securityEditedInputText}
+                      onChange={(event) => setSecurityEditedInputText(event.target.value)}
+                      placeholder={t('approvalCenter.security.editedInputPlaceholder')}
+                      autoSize={{ minRows: 4, maxRows: 10 }}
+                    />
+                    <Button
+                      type="primary"
+                      loading={securityResumeMutation.isPending}
+                      onClick={() => void handleResumeWorkflowInput()}
+                    >
+                      {t('approvalCenter.security.submitEditedInput')}
+                    </Button>
+                  </Space>
+                ) : null}
+              </Space>
+            ) : securityEvidenceQuery.isLoading ? (
+              <div className="py-8 text-center"><Spin /></div>
+            ) : securityEvidenceQuery.isError ? (
+              <Alert
+                type="error"
+                showIcon
+                title={t('approvalCenter.security.evidenceQueryFailed')}
+                description={t('approvalCenter.security.evidenceQueryFailedDescription')}
+                action={canDecideSecurity ? (
+                  <Button loading={securityEvidenceQuery.isFetching} onClick={() => void securityEvidenceQuery.refetch()}>
+                    {t('common.retry')}
+                  </Button>
+                ) : undefined}
+              />
+            ) : !evidence ? (
+              <Alert
+                type="warning"
+                showIcon
+                title={t('approvalCenter.security.evidenceUnavailable')}
+                description={t('approvalCenter.security.evidenceUnavailableDescription')}
+              />
+            ) : (
+              <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+                <Descriptions column={2} size="small">
+                  <Descriptions.Item label={t('approvalCenter.security.evidenceStatus')}>
+                    <Tag color={evidenceReleased ? 'success' : evidence.status === 'rejected' ? 'error' : 'warning'}>
+                      {evidence.status}
+                    </Tag>
+                  </Descriptions.Item>
+                  <Descriptions.Item label={t('approvalCenter.security.evidenceExpiresAt')}>
+                    {formatDateTime(evidence.expiresAt)}
+                  </Descriptions.Item>
+                  <Descriptions.Item label={t('approvalCenter.security.evidenceDigest')} span={2}>
+                    <Text code copyable>{evidence.contentSha256}</Text>
+                  </Descriptions.Item>
+                </Descriptions>
+                <TextArea
+                  value={evidence.content || ''}
+                  readOnly
+                  autoSize={{ minRows: 3, maxRows: 8 }}
+                  aria-label={t('approvalCenter.security.evidenceContent')}
+                />
+                {evidence.status === 'staged' && canDecideSecurity ? (
+                  <Space orientation="vertical" size="small" style={{ width: '100%' }}>
+                    <TextArea
+                      value={securityEvidenceComment}
+                      onChange={(event) => setSecurityEvidenceComment(event.target.value)}
+                      placeholder={t('approvalCenter.security.evidenceCommentPlaceholder')}
+                      autoSize={{ minRows: 2, maxRows: 4 }}
+                    />
+                    <Space wrap>
+                      <Button
+                        type="primary"
+                        loading={securityEvidenceMutation.isPending}
+                        onClick={() => void submitSecurityEvidence('release')}
+                      >
+                        {t('approvalCenter.security.releaseEvidence')}
+                      </Button>
+                      <Button
+                        danger
+                        loading={securityEvidenceMutation.isPending}
+                        onClick={() => void submitSecurityEvidence('reject')}
+                      >
+                        {t('approvalCenter.security.rejectEvidence')}
+                      </Button>
+                    </Space>
+                  </Space>
+                ) : null}
+                {evidenceReleased && canDecideSecurity && pending ? (
+                  <Button
+                    loading={securityRebindMutation.isPending}
+                    onClick={() => void rebindSecuritySnapshot()}
+                  >
+                    {t('approvalCenter.security.rebindSnapshot')}
+                  </Button>
+                ) : null}
+              </Space>
+            )}
+          </Card>
+        ) : null}
+
         <Card title={t('approvalCenter.security.timeline')} size="small">
-          {actions.length ? (
+          {securityActionQuery.isError ? (
+            <Alert
+              type="error"
+              showIcon
+              title={t('approvalCenter.security.timelineQueryFailed')}
+              description={t('approvalCenter.security.timelineQueryFailedDescription')}
+              action={(
+                <Button
+                  loading={securityActionQuery.isFetching}
+                  onClick={() => void securityActionQuery.refetch()}
+                >
+                  {t('common.retry')}
+                </Button>
+              )}
+            />
+          ) : securityActionQuery.isLoading ? (
+            <div className="py-6 text-center"><Spin /></div>
+          ) : actions.length ? (
             <List
               dataSource={actions}
               renderItem={(item) => (
@@ -1239,7 +1561,7 @@ export default function ApprovalCenter() {
   return (
     <PageContainer
       title={t('approvalCenter.title')}
-      extra={(
+      extra={canViewApprovalCenter ? (
         <Space wrap>
           {canExport ? (
             <Button icon={<DownloadOutlined />} onClick={() => void handleExportAudit()}>
@@ -1250,9 +1572,10 @@ export default function ApprovalCenter() {
             {t('approvalCenter.list.itemCount', { count: approvalListQuery.data?.total || 0 })}
           </Tag>
         </Space>
-      )}
+      ) : undefined}
     >
-      <Space orientation="vertical" size="large" style={{ width: '100%' }}>
+      {canViewApprovalCenter ? (
+        <Space orientation="vertical" size="large" style={{ width: '100%' }}>
         <Row gutter={[16, 16]}>
           <Col xs={24} xl={12}>
             <Card
@@ -1376,7 +1699,19 @@ export default function ApprovalCenter() {
             }}
           />
         </Card>
-      </Space>
+        </Space>
+      ) : (
+        <Alert
+          type="info"
+          showIcon
+          title={t('approvalCenter.security.deepLinkOnly')}
+          action={(
+            <Button onClick={() => navigate('/security-compliance/risk')}>
+              {t('approvalCenter.security.openSecurityCenter')}
+            </Button>
+          )}
+        />
+      )}
 
       <Modal
         title={detailTitle}

@@ -7,6 +7,7 @@ import type {
   SecurityBindingSaveDTO,
   SecurityCheckDecisionResult,
   SecurityIncident,
+  SecurityPendingDeliverable,
   SecurityIncidentAction,
   SecurityIncidentActionDTO,
   SecurityIncidentQueryDTO,
@@ -162,8 +163,33 @@ export const escalateSecurityIncident = (id: string, data: SecurityIncidentActio
 /**
  * 恢复被安全暂停的资源
  */
-export const resumeSecurityIncidentResource = (id: string) =>
-  request.post<unknown, R<SecurityIncident>>(`/security-compliance/incidents/${id}/resume-resource`);
+export const resumeSecurityIncidentResource = (id: string, editedInput?: Record<string, unknown>) =>
+  request.post<unknown, R<{ grantId: string }>>(
+    `/security-compliance/incidents/${id}/review-grants`,
+    { editedInput },
+  )
+    .then((response) => request.post<unknown, R<SecurityIncident>>(
+      `/security-compliance/incidents/${id}/resume-resource`,
+      { grantId: response.data.grantId, editedInput },
+    ));
+
+export const fetchPendingSecurityEvidence = (id: string) =>
+  request.get<unknown, R<SecurityPendingDeliverable | null>>(`/security-compliance/incidents/${id}/evidence`);
+
+export const releasePendingSecurityEvidence = (id: string, data: { contentSha256: string; comment: string }) =>
+  request.post<unknown, R<SecurityPendingDeliverable>>(
+    `/security-compliance/incidents/${id}/evidence/release`, data,
+  );
+
+export const rejectPendingSecurityEvidence = (id: string, data: { contentSha256: string; comment: string }) =>
+  request.post<unknown, R<SecurityPendingDeliverable>>(
+    `/security-compliance/incidents/${id}/evidence/reject`, data,
+  );
+
+export const rebindSecurityIncidentPauseSnapshot = (id: string) =>
+  request.post<unknown, R<SecurityIncident>>(
+    `/security-compliance/incidents/${id}/rebind-pause-snapshot`,
+  );
 
 /**
  * 分页查询规则包

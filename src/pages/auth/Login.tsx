@@ -13,17 +13,20 @@ import {
   SafetyCertificateOutlined,
   ArrowRightOutlined,
 } from '@ant-design/icons';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/store/useAuthStore';
 import { login } from '@/api/auth';
 import type { LoginDTO } from '@/types/auth';
+import { resolveLoginReturnPath } from '@/utils/authNavigation';
+import { clearSessionCache } from '@/lib/queryClient';
 
 export default function Login() {
   const { t } = useTranslation();
   const { message } = AntApp.useApp();
-  const navigate = useNavigate();
   const location = useLocation();
+  const queryClient = useQueryClient();
   const { setTokens, setUserInfo } = useAuthStore();
   const [loading, setLoading] = useState(false);
   const capabilities = useMemo(
@@ -49,13 +52,18 @@ export default function Login() {
     setLoading(true);
     try {
       const res = await login(values);
-      // 保存 token 和用户信息
+      // 新账号登录前先清除上一会话的所有查询缓存
+      clearSessionCache(queryClient);
       setTokens(res.data.accessToken, res.data.refreshToken);
       setUserInfo(res.data.userInfo);
       message.success(t('login.loginSuccess'));
-      // 跳转到原始页面或首页
-      const from = (location.state as { from?: string } | null)?.from || '/';
-      navigate(from, { replace: true });
+      // 硬导航重建 JS 环境，阻断上一账号的在途异步回调
+      const from = resolveLoginReturnPath(
+        location.search,
+        (location.state as { from?: string } | null)?.from,
+        window.location.origin,
+      );
+      window.location.replace(from);
     } catch {
       // 错误已在拦截器中处理
     } finally {

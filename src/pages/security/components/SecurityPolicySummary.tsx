@@ -29,7 +29,8 @@ export default function SecurityPolicySummary({ overview, onConfigureRuntime }: 
   const domainStats = overview?.domainStats ?? [];
   const totalPolicies = overview?.totalPolicies ?? 0;
   const activePolicies = overview?.activePolicies ?? 0;
-  const coverage = totalPolicies > 0 ? Math.round((activePolicies / totalPolicies) * 100) : 0;
+  const coverageGapDomains = overview?.coverageGapDomains ?? 0;
+  const coverage = Math.max(0, Math.round(((4 - Math.min(coverageGapDomains, 4)) / 4) * 100));
 
   if (!overview || totalPolicies === 0) {
     return (
@@ -47,6 +48,9 @@ export default function SecurityPolicySummary({ overview, onConfigureRuntime }: 
       <div>
         <Text type="secondary">{t('security.summary.coverage')}</Text>
         <Progress percent={coverage} size="small" />
+        <Text type="secondary" style={{ display: 'block', marginTop: 4 }}>
+          已配置域覆盖，不等于 Agent/场景执行覆盖证明
+        </Text>
       </div>
       <Space wrap>
         <Tag color="green">{t('security.summary.activeCount', { count: activePolicies })}</Tag>
