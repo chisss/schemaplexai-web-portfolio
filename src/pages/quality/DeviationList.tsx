@@ -3,7 +3,7 @@ import { Badge, Button, Card, Col, Input, Progress, Row, Select, Space, Statisti
 import { CheckCircleOutlined, ExclamationCircleOutlined, SearchOutlined, WarningOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useDeviations, useDeviationStatistics } from '@/api/quality';
-import { useSpecList } from '@/api/spec';
+import { useSopList } from '@/api/sop';
 import { useWorkspaces } from '@/api/workspace';
 import type { Deviation, DeviationQueryDTO } from '@/types/quality';
 import { formatDateTime } from '@/utils/date';
@@ -55,10 +55,9 @@ export default function DeviationList({ embedded = false }: DeviationListProps) 
   const { data: deviationData, isLoading } = useDeviations(filters);
   const { data: statistics, isLoading: statisticsLoading } = useDeviationStatistics({ specId: filters.specId });
   const { data: workspacePage } = useWorkspaces({ page: 1, size: 200 });
-  const { data: specPage } = useSpecList({
+  const { data: specPage } = useSopList({
     page: 1,
     size: 200,
-    projectId: filters.workspaceId,
   });
 
   const workspaceOptions = (workspacePage?.records || []).map((item) => ({
@@ -66,9 +65,13 @@ export default function DeviationList({ embedded = false }: DeviationListProps) 
     value: item.id,
   }));
 
-  const specOptions = (specPage?.records || []).map((item) => ({
+  const specOptions = (specPage?.records || []).filter((item) => Boolean(item.sourceSpecId)).filter((item) => {
+    if (!filters.workspaceId) return true;
+    const workspaceIds = item.profileData?.rd_extension?.workspaceIds;
+    return Array.isArray(workspaceIds) && workspaceIds.includes(filters.workspaceId);
+  }).map((item) => ({
     label: item.name,
-    value: item.id,
+    value: item.sourceSpecId as string,
   }));
 
   const records = useMemo(() => {
@@ -116,7 +119,7 @@ export default function DeviationList({ embedded = false }: DeviationListProps) 
       render: (value: string) => value || '-',
     },
     {
-      title: 'Spec',
+      title: 'SOP',
       dataIndex: 'specName',
       key: 'specName',
       width: 200,

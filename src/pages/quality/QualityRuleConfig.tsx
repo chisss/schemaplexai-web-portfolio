@@ -25,7 +25,7 @@ import {
 import { DeleteOutlined, PlusOutlined, QuestionCircleOutlined, SaveOutlined } from '@ant-design/icons';
 import { useAgentList } from '@/api/agent';
 import { useWorkflowTemplates } from '@/api/workflow';
-import { useSpecList } from '@/api/spec';
+import { useSopList } from '@/api/sop';
 import { useAiModels } from '@/api/system';
 import {
   useCreateQualityProfile,
@@ -126,7 +126,7 @@ export default function QualityRuleConfig({ embedded = false }: QualityRuleConfi
   const { data: modelList } = useAiModels();
   const { data: agentPage } = useAgentList({ page: 1, size: 200 });
   const { data: workflowPage } = useWorkflowTemplates({ page: 1, size: 200 });
-  const { data: specPage } = useSpecList({ page: 1, size: 200 });
+  const { data: specPage } = useSopList({ page: 1, size: 200 });
   const createMutation = useCreateQualityProfile();
   const updateMutation = useUpdateQualityProfile();
   const deleteMutation = useDeleteQualityProfile();
@@ -134,7 +134,9 @@ export default function QualityRuleConfig({ embedded = false }: QualityRuleConfi
   const modelOptions = useMemo(() => (modelList || []).map((item) => ({ value: item.id, label: item.name })), [modelList]);
   const agentOptions = useMemo(() => (agentPage?.records || []).map((item) => ({ value: item.id, label: item.name })), [agentPage?.records]);
   const workflowOptions = useMemo(() => (workflowPage?.records || []).map((item) => ({ value: item.id, label: item.name })), [workflowPage?.records]);
-  const specOptions = useMemo(() => (specPage?.records || []).map((item) => ({ value: item.id, label: item.name })), [specPage?.records]);
+  const specOptions = useMemo(() => (specPage?.records || [])
+    .filter((item) => Boolean(item.sourceSpecId))
+    .map((item) => ({ value: item.sourceSpecId as string, label: item.name })), [specPage?.records]);
 
   const dimensionTitles = useMemo<Record<DimensionKey, string>>(() => ({
     ambiguity: t('quality.ruleConfig.dimensionAmbiguity'),

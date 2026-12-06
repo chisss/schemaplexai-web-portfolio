@@ -9,6 +9,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "test:security-recovery": "node --experimental-strip-types --test tests/*.test.ts",
+    "test:sop": "node --experimental-strip-types --test tests/sop*.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {

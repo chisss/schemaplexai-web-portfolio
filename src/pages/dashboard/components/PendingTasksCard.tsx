@@ -84,7 +84,7 @@ export default function PendingTasksCard() {
       return normalizeActionUrl(item.reviewActionUrl);
     }
     if (!item.specId) {
-      return '/spec';
+      return '/sop';
     }
     const query = new URLSearchParams();
     if (item.workflowInstanceId) {
@@ -94,7 +94,7 @@ export default function PendingTasksCard() {
       query.set('nodeId', item.workflowNodeId);
     }
     query.set('mode', 'review');
-    return `/spec/${item.specId}/edit?${query.toString()}`;
+    return `/sop/${item.specId}/edit?${query.toString()}`;
   };
 
   const openReview = (item: ReviewSession) => {

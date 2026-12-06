@@ -3,7 +3,7 @@ import { App as AntApp, Badge, Button, Card, Col, Descriptions, Drawer, Input, R
 import { PlayCircleOutlined, SearchOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useAnalyzeIntentDefect, useIntentDefects, useUpdateIntentDefectStatus } from '@/api/quality';
-import { useSpecList } from '@/api/spec';
+import { useSopList } from '@/api/sop';
 import type { IntentDefectQueryDTO, IntentDefect } from '@/types/quality';
 import { useAppStore } from '@/store/useAppStore';
 import { formatDateTime } from '@/utils/date';
@@ -26,14 +26,14 @@ export default function IntentDefectList({ embedded = false }: IntentDefectListP
   const [analyzeDocType, setAnalyzeDocType] = useState<string>('requirements');
   const [detail, setDetail] = useState<IntentDefect | null>(null);
 
-  const { data: specPage } = useSpecList({ page: 1, size: 200 });
+  const { data: specPage } = useSopList({ page: 1, size: 200 });
   const { data, isLoading } = useIntentDefects(queryParams);
   const analyzeMutation = useAnalyzeIntentDefect();
   const updateStatusMutation = useUpdateIntentDefectStatus();
 
-  const specOptions = useMemo(() => (specPage?.records || []).map((item) => ({
+  const specOptions = useMemo(() => (specPage?.records || []).filter((item) => Boolean(item.sourceSpecId)).map((item) => ({
     label: item.name,
-    value: item.id,
+    value: item.sourceSpecId as string,
   })), [specPage?.records]);
 
   const defectTypeLabelMap = useMemo<Record<string, string>>(() => ({
@@ -75,7 +75,7 @@ export default function IntentDefectList({ embedded = false }: IntentDefectListP
       render: (value: string, record: IntentDefect) => <Button type="link" style={{ padding: 0 }} onClick={() => setDetail(record)}>{value}</Button>,
     },
     {
-      title: 'Spec',
+      title: 'SOP',
       dataIndex: 'specName',
       key: 'specName',
       width: 180,
@@ -198,7 +198,7 @@ export default function IntentDefectList({ embedded = false }: IntentDefectListP
           <Select
             allowClear
             showSearch
-            placeholder="Spec"
+            placeholder="SOP"
             style={{ width: 220 }}
             value={queryParams.specId}
             onChange={(value) => setQueryParams((prev) => ({ ...prev, page: 1, specId: value }))}

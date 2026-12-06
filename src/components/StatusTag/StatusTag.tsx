@@ -22,15 +22,29 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '@/store/useAppStore';
 import type { AgentStatus } from '@/types/agent';
-import type { SpecStatus } from '@/types/spec';
+import type { SopStatus } from '@/types/sop';
 import type { WorkflowInstanceStatus } from '@/types/workflow';
 import React from "react";
 
-type StatusType = AgentStatus | SpecStatus | WorkflowInstanceStatus;
+type LegacySpecStatus =
+  | 'draft'
+  | 'requirements_review'
+  | 'requirements_approved'
+  | 'design_review'
+  | 'design_approved'
+  | 'tasks_review'
+  | 'ready'
+  | 'in_progress'
+  | 'failed'
+  | 'completed'
+  | 'acceptance'
+  | 'archived';
+
+type StatusType = AgentStatus | LegacySpecStatus | SopStatus | WorkflowInstanceStatus;
 
 interface StatusTagProps {
   status: StatusType;
-  type?: 'agent' | 'spec' | 'workflow';
+  type?: 'agent' | 'spec' | 'sop' | 'workflow';
 }
 
 /** 单种状态的颜色三元组，分亮/暗两套 */
@@ -81,7 +95,7 @@ export default function StatusTag({ status, type = 'agent' }: StatusTagProps) {
   };
 
   // ── Spec 状态 ────────────────────────────────────────────────
-  const specStatusMap: Record<SpecStatus, StatusConfig> = {
+  const specStatusMap: Record<LegacySpecStatus, StatusConfig> = {
     draft: {
       light: { bg: 'rgba(100,116,139,0.09)', text: '#475569', border: 'rgba(100,116,139,0.22)' },
       dark:  { bg: 'rgba(100,116,139,0.16)', text: '#86909C', border: 'rgba(100,116,139,0.30)' },
@@ -156,6 +170,30 @@ export default function StatusTag({ status, type = 'agent' }: StatusTagProps) {
     },
   };
 
+  // ── SOP 通用生命周期 ─────────────────────────────────────────
+  const sopStatusMap: Record<SopStatus, StatusConfig> = {
+    draft: specStatusMap.draft,
+    review: {
+      light: { bg: 'rgba(255,125,0,0.10)', text: '#D25F00', border: 'rgba(255,125,0,0.28)' },
+      dark: { bg: 'rgba(255,125,0,0.18)', text: '#FF9A2E', border: 'rgba(255,125,0,0.35)' },
+      label: t('sop.statusReview'),
+      icon: <AuditOutlined />,
+    },
+    published: {
+      light: { bg: 'rgba(16,185,129,0.10)', text: '#059669', border: 'rgba(16,185,129,0.28)' },
+      dark: { bg: 'rgba(16,185,129,0.18)', text: '#34d399', border: 'rgba(16,185,129,0.35)' },
+      label: t('sop.statusPublished'),
+      icon: <CheckCircleFilled />,
+    },
+    executing: {
+      light: { bg: 'rgba(22,93,255,0.12)', text: '#0E42D2', border: 'rgba(22,93,255,0.30)' },
+      dark: { bg: 'rgba(22,93,255,0.20)', text: '#6AA1FF', border: 'rgba(22,93,255,0.38)' },
+      label: t('sop.statusExecuting'),
+      icon: <SyncOutlined spin />,
+    },
+    archived: specStatusMap.archived,
+  };
+
   // ── Workflow 状态 ────────────────────────────────────────────
   const workflowStatusMap: Record<WorkflowInstanceStatus, StatusConfig> = {
     pending: {
@@ -199,7 +237,8 @@ export default function StatusTag({ status, type = 'agent' }: StatusTagProps) {
   // ── 选取配置 ──────────────────────────────────────────────────
   let config: StatusConfig | undefined;
   if (type === 'agent') config = agentStatusMap[status as AgentStatus];
-  else if (type === 'spec') config = specStatusMap[status as SpecStatus];
+  else if (type === 'spec') config = specStatusMap[status as LegacySpecStatus];
+  else if (type === 'sop') config = sopStatusMap[status as SopStatus];
   else if (type === 'workflow') config = workflowStatusMap[status as WorkflowInstanceStatus];
 
   if (!config) {

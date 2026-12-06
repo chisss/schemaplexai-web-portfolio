@@ -39,7 +39,7 @@ export default function WatchedItemsCard() {
       title: t('menu.spec'),
       description: t('dashboard.watchedSpecsDesc'),
       count: 0,
-      path: '/spec',
+      path: '/sop',
     },
     {
       type: 'workflow',

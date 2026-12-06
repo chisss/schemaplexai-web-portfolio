@@ -11,6 +11,7 @@ import RoutePlaceholder from './RoutePlaceholder';
 import LazyRouteErrorBoundary from './LazyRouteErrorBoundary';
 import RouteErrorBoundary from './RouteErrorBoundary';
 import LegacyEvaluationTaskRedirect from './LegacyEvaluationTaskRedirect';
+import LegacySpecRedirect from './LegacySpecRedirect';
 
 // 懒加载组件
 const Login = lazy(() => import('@/pages/auth/Login'));
@@ -18,12 +19,15 @@ const Dashboard = lazy(() => import('@/pages/dashboard/Dashboard'));
 const AgentList = lazy(() => import('@/pages/agent/AgentList'));
 const AgentCreate = lazy(() => import('@/pages/agent/AgentCreate'));
 const AgentDetail = lazy(() => import('@/pages/agent/AgentDetail'));
-const SpecList = lazy(() => import('@/pages/spec/SpecList'));
-const SpecCreate = lazy(() => import('@/pages/spec/SpecCreate'));
-const SpecDetail = lazy(() => import('@/pages/spec/SpecDetail'));
-const SpecEditor = lazy(() => import('@/pages/spec/SpecEditor'));
 const ArtifactDetail = lazy(() => import('@/pages/artifact/ArtifactDetail'));
-const SpecTemplateList = lazy(() => import('@/pages/spec/SpecTemplateList'));
+const SopList = lazy(() => import('@/pages/sop/SopList'));
+const SopCreate = lazy(() => import('@/pages/sop/SopCreate'));
+const SopDetail = lazy(() => import('@/pages/sop/SopDetail'));
+const SopEditor = lazy(() => import('@/pages/sop/SopEditor'));
+const SopTemplateList = lazy(() => import('@/pages/sop/SopTemplateList'));
+const SopExecutionList = lazy(() => import('@/pages/sop/SopExecutionList'));
+const SopExecute = lazy(() => import('@/pages/sop/SopExecute'));
+const SopCategoryConfig = lazy(() => import('@/pages/sop/SopCategoryConfig'));
 const ContextList = lazy(() => import('@/pages/context/ContextList'));
 const ContextCreate = lazy(() => import('@/pages/context/ContextCreate'));
 const ContextDetail = lazy(() => import('@/pages/context/ContextDetail'));
@@ -134,11 +138,15 @@ const router = createBrowserRouter([
       { path: 'agent', element: renderLazy(AgentList) },
       { path: 'agent/create', element: renderLazy(AgentCreate) },
       { path: 'agent/:id', element: renderLazy(AgentDetail) },
-      { path: 'spec', element: renderLazy(SpecList) },
-      { path: 'spec/create', element: renderLazy(SpecCreate) },
-      { path: 'spec/templates', element: renderLazy(SpecTemplateList) },
-      { path: 'spec/:id', element: renderLazy(SpecDetail) },
-      { path: 'spec/:id/edit', element: renderLazy(SpecEditor) },
+      { path: 'sop', element: renderLazy(SopList) },
+      { path: 'sop/create', element: renderLazy(SopCreate) },
+      { path: 'sop/templates', element: renderLazy(SopTemplateList) },
+      { path: 'sop/executions', element: renderLazy(SopExecutionList) },
+      { path: 'sop/categories', element: renderLazy(SopCategoryConfig) },
+      { path: 'sop/:id/execute', element: renderLazy(SopExecute) },
+      { path: 'sop/:id/edit', element: renderLazy(SopEditor) },
+      { path: 'sop/:id', element: renderLazy(SopDetail) },
+      { path: 'spec/*', element: <LegacySpecRedirect /> },
       { path: 'artifacts/:id', element: renderLazy(ArtifactDetail) },
       { path: 'context', element: renderLazy(ContextList) },
       { path: 'context/create', element: renderLazy(ContextCreate) },

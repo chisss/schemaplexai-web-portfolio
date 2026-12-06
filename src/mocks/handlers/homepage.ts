@@ -57,7 +57,7 @@ const defaultData: HomepageAggregate = {
     quickEntries: [
       { id: 'quick-create-agent', label: '创建 Agent', icon: 'RobotOutlined', targetUrl: '/agent/create' },
       { id: 'quick-create-workflow', label: '创建工作流', icon: 'ApartmentOutlined', targetUrl: '/workflow/create' },
-      { id: 'quick-write-spec', label: '编写 Spec', icon: 'FileTextOutlined', targetUrl: '/spec/create' },
+      { id: 'quick-write-spec', label: '编写 SOP', icon: 'FileTextOutlined', targetUrl: '/sop/create' },
       { id: 'quick-view-monitor', label: '查看监控', icon: 'BarChartOutlined', targetUrl: '/monitor' },
     ],
   },

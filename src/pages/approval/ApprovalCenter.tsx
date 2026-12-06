@@ -317,7 +317,7 @@ const formatDateTime = (value?: string) => {
 
 const buildWorkflowContextPath = (item: ApprovalCenterItem) => {
   if (!item.specId) {
-    return '/spec';
+    return '/sop';
   }
   const query = new URLSearchParams();
   if (item.workflowInstanceId) {
@@ -327,7 +327,7 @@ const buildWorkflowContextPath = (item: ApprovalCenterItem) => {
     query.set('nodeId', item.workflowNodeId);
   }
   query.set('mode', 'review');
-  return `/spec/${item.specId}/edit?${query.toString()}`;
+  return `/sop/${item.specId}/edit?${query.toString()}`;
 };
 
 const toSelectionKey = (item: ApprovalCenterItem) => `${item.approvalType}:${item.id}`;

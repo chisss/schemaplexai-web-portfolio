@@ -8,7 +8,7 @@ const DETAIL_SEGMENT_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}
 
 const MODULE_LABEL_KEYS: Array<{ prefix: string; key: string }> = [
   { prefix: '/agent', key: 'menu.agent' },
-  { prefix: '/spec', key: 'menu.spec' },
+  { prefix: '/sop', key: 'menu.sop' },
   { prefix: '/context', key: 'menu.context' },
   { prefix: '/workflow', key: 'menu.workflow' },
   { prefix: '/quality', key: 'menu.quality' },
@@ -29,9 +29,11 @@ const EXACT_ROUTE_LABEL_KEYS: Record<string, string> = {
   '/': 'menu.dashboard',
   '/agent': 'menu.agent',
   '/agent/create': 'agent.createAgent',
-  '/spec': 'menu.spec',
-  '/spec/create': 'spec.create.title',
-  '/spec/templates': 'spec.createTemplate',
+  '/sop': 'menu.sop',
+  '/sop/create': 'sop.create',
+  '/sop/templates': 'sop.templates',
+  '/sop/executions': 'sop.executions',
+  '/sop/categories': 'sop.categories',
   '/context': 'menu.context',
   '/context/create': 'context.create.title',
   '/workflow/config': 'workflow.center',

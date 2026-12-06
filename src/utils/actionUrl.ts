@@ -1,5 +1,5 @@
 const INTERNAL_ROUTE_PREFIXES = [
-  '/spec',
+  '/sop',
   '/notification',
   '/dashboard',
   '/agent',

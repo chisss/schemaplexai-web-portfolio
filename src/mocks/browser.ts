@@ -5,7 +5,8 @@
 import { setupWorker } from 'msw/browser';
 import { authHandlers } from './handlers/auth';
 import { agentHandlers } from './handlers/agent';
-import { specHandlers } from './handlers/spec';
+import { sopHandlers } from './handlers/sop';
+import { organizationHandlers } from './handlers/organization';
 import { i18nHandlers } from './handlers/i18n';
 import { workflowHandlers } from './handlers/workflow';
 import { monitorHandlers } from './handlers/monitor';
@@ -19,7 +20,8 @@ export const worker = setupWorker(
   ...i18nHandlers,
   ...authHandlers,
   ...agentHandlers,
-  ...specHandlers,
+  ...sopHandlers,
+  ...organizationHandlers,
   ...skillHandlers,
   ...systemHandlers,
   ...monitorHandlers,

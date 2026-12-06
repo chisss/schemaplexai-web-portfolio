@@ -56,7 +56,7 @@ export default function QuickActionsPanel() {
           block
           size="large"
           style={secondaryButtonStyle}
-          onClick={() => navigate('/spec/create')}
+          onClick={() => navigate('/sop/create')}
         >
           新建 Spec
         </Button>

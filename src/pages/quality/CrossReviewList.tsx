@@ -3,16 +3,16 @@ import { Badge, Button, Card, Drawer, Form, Input, message, Modal, Select, Space
 import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useCrossReviewDetail, useCrossReviews, useCreateCrossReview, useQualityProfiles } from '@/api/quality';
-import { useSpecDetail, useSpecList } from '@/api/spec';
+import { useSopDetail, useSopList } from '@/api/sop';
 import { useAiModels } from '@/api/system';
 import type { CrossReview, CrossReviewQueryDTO } from '@/types/quality';
-import type { Spec } from '@/types/spec';
+import type { Sop } from '@/types/sop';
 import { formatDateTime } from '@/utils/date';
 import PageContainer from '@/components/PageContainer/PageContainer';
 import CrossReviewDetailView from './components/CrossReviewDetailView';
 
 const { Text } = Typography;
-const COMPLETED_SPEC_STATUSES = new Set(['completed', 'acceptance', 'archived']);
+const COMPLETED_SPEC_STATUSES = new Set(['published', 'executing', 'archived']);
 
 interface CrossReviewListProps {
   embedded?: boolean;
@@ -29,16 +29,16 @@ export default function CrossReviewList({ embedded = false }: CrossReviewListPro
 
   const { data: pageData, isLoading } = useCrossReviews(query);
   const { data: reviewDetail, isLoading: detailLoading } = useCrossReviewDetail(selectedReviewId || '');
-  const { data: specPage } = useSpecList({ page: 1, size: 200 });
-  const { data: selectedSpecDetail } = useSpecDetail(selectedSpecId || '');
+  const { data: specPage } = useSopList({ page: 1, size: 200 });
+  const { data: selectedSpecDetail } = useSopDetail(selectedSpecId || '');
   const { data: modelList } = useAiModels();
   const { data: profileList } = useQualityProfiles();
   const createMutation = useCreateCrossReview();
 
   const specOptions = useMemo(
     () => (specPage?.records || [])
-      .filter((item: Spec) => COMPLETED_SPEC_STATUSES.has(item.status))
-      .map((item: Spec) => ({ value: item.id, label: item.name })),
+      .filter((item: Sop) => Boolean(item.sourceSpecId) && COMPLETED_SPEC_STATUSES.has(item.status))
+      .map((item: Sop) => ({ value: item.sourceSpecId as string, label: item.name })),
     [specPage?.records],
   );
   const modelOptions = useMemo(() => (modelList || []).map((item) => ({ value: item.id, label: item.name })), [modelList]);
@@ -64,7 +64,7 @@ export default function CrossReviewList({ embedded = false }: CrossReviewListPro
       render: (value: string, record: CrossReview) => <Button type="link" style={{ padding: 0 }} onClick={() => setSelectedReviewId(record.id)}>{value}</Button>,
     },
     {
-      title: 'Spec',
+      title: 'SOP',
       dataIndex: 'specName',
       key: 'specName',
       width: 180,
