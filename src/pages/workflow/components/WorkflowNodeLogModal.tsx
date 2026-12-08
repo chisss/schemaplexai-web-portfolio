@@ -54,7 +54,7 @@ export default function WorkflowNodeLogModal({
       onCancel={onClose}
       footer={null}
       width={880}
-      destroyOnClose
+      destroyOnHidden
     >
       {isLoading ? (
         <div style={{ textAlign: 'center', padding: 48 }}><Spin /></div>

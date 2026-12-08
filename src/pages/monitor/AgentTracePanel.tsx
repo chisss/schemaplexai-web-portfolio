@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Card, Col, Empty, Row, Select, Table, Tag, Typography, theme } from 'antd';
 import { useTranslation } from 'react-i18next';
+import { BRAND_PRIMARY } from '@/theme/tokens';
 import LightweightECharts from '@/components/ECharts/LightweightECharts';
 import { useAgentTraces, useRecentAgentTraces, useTraceSpans } from '@/api/monitor';
 import { formatDateTime } from '@/utils/date';
@@ -60,19 +61,19 @@ export default function AgentTracePanel({ agents }: AgentTracePanelProps) {
       || recentTraces.data?.find((item) => Boolean(item.agentId))?.agentId
       || agents[0]?.agentId;
     if (fallbackAgentId) {
-      setSelectedAgentId(fallbackAgentId);
+      queueMicrotask(() => setSelectedAgentId(fallbackAgentId));
     }
   }, [agentOptions, agents, recentTraces.data, selectedAgentId]);
 
   useEffect(() => {
     if (!traces.data?.length) {
       if (selectedTraceId) {
-        setSelectedTraceId(undefined);
+        queueMicrotask(() => setSelectedTraceId(undefined));
       }
       return;
     }
     if (!selectedTraceId || !traces.data.some((item) => item.traceId === selectedTraceId)) {
-      setSelectedTraceId(traces.data[0].traceId);
+      queueMicrotask(() => setSelectedTraceId(traces.data[0].traceId));
     }
   }, [selectedTraceId, traces.data]);
 
@@ -81,7 +82,7 @@ export default function AgentTracePanel({ agents }: AgentTracePanelProps) {
     if (!items.length) {
       return { xAxis: { type: 'value' }, yAxis: { type: 'category', data: [] }, series: [] };
     }
-    const firstStartedAt = new Date(items[0].startedAt || items[0].createdAt || Date.now()).getTime();
+    const firstStartedAt = new Date(items[0].startedAt || items[0].createdAt || 0).getTime();
     return {
       tooltip: {
         trigger: 'axis',
@@ -106,7 +107,7 @@ export default function AgentTracePanel({ agents }: AgentTracePanelProps) {
           itemStyle: { color: 'transparent' },
           emphasis: { disabled: true },
           data: items.map((item) => {
-            const currentStartedAt = new Date(item.startedAt || item.createdAt || Date.now()).getTime();
+            const currentStartedAt = new Date(item.startedAt || item.createdAt || 0).getTime();
             return Math.max(0, currentStartedAt - firstStartedAt);
           }),
         },
@@ -117,7 +118,7 @@ export default function AgentTracePanel({ agents }: AgentTracePanelProps) {
             value: item.durationMs || 0,
             itemStyle: {
               color: item.spanType === 'LLM'
-                ? '#1677ff'
+                ? BRAND_PRIMARY
                 : item.spanType === 'TOOL'
                 ? '#fa8c16'
                 : '#52c41a',

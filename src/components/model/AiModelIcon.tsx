@@ -1,34 +1,23 @@
 import { RobotOutlined } from '@ant-design/icons';
-import { lazy, Suspense } from 'react';
 import type { ComponentType, CSSProperties } from 'react';
+import ChatGLMIcon from '@lobehub/icons/es/ChatGLM';
+import ClaudeIcon from '@lobehub/icons/es/Claude';
+import DeepSeekIcon from '@lobehub/icons/es/DeepSeek';
+import DoubaoIcon from '@lobehub/icons/es/Doubao';
+import GeminiIcon from '@lobehub/icons/es/Gemini';
+import MetaIcon from '@lobehub/icons/es/Meta';
+import MistralIcon from '@lobehub/icons/es/Mistral';
+import MoonshotIcon from '@lobehub/icons/es/Moonshot';
+import OpenAIIcon from '@lobehub/icons/es/OpenAI';
+import QwenIcon from '@lobehub/icons/es/Qwen';
+import XAIIcon from '@lobehub/icons/es/XAI';
 
 type LobeIconType = 'avatar' | 'mono' | 'color' | 'combine' | 'combine-color';
 
-interface LobeIconBaseProps {
-  className?: string;
-  shape?: 'circle' | 'square';
-  size?: number;
-  style?: CSSProperties;
-  type?: LobeIconType;
-}
-
-interface LazyModelIconProps extends LobeIconBaseProps {
-  model: string;
-}
-
-interface LazyProviderIconProps extends LobeIconBaseProps {
-  provider: string;
-}
-
-const LazyModelIcon = lazy(async () => {
-  const module = await import('@lobehub/icons');
-  return { default: module.ModelIcon as ComponentType<LazyModelIconProps> };
-});
-
-const LazyProviderIcon = lazy(async () => {
-  const module = await import('@lobehub/icons');
-  return { default: module.ProviderIcon as ComponentType<LazyProviderIconProps> };
-});
+type CompoundIcon = ComponentType<Record<string, unknown>> & {
+  Avatar?: ComponentType<Record<string, unknown>>;
+  Combine?: ComponentType<Record<string, unknown>>;
+};
 
 export interface AiModelIconProps {
   className?: string;
@@ -41,6 +30,20 @@ export interface AiModelIconProps {
   style?: CSSProperties;
   type?: LobeIconType;
 }
+
+const BRAND_ICONS: Record<string, CompoundIcon> = {
+  openai: OpenAIIcon as unknown as CompoundIcon,
+  claude: ClaudeIcon as unknown as CompoundIcon,
+  gemini: GeminiIcon as unknown as CompoundIcon,
+  deepseek: DeepSeekIcon as unknown as CompoundIcon,
+  qwen: QwenIcon as unknown as CompoundIcon,
+  doubao: DoubaoIcon as unknown as CompoundIcon,
+  moonshot: MoonshotIcon as unknown as CompoundIcon,
+  zhipu: ChatGLMIcon as unknown as CompoundIcon,
+  xai: XAIIcon as unknown as CompoundIcon,
+  mistral: MistralIcon as unknown as CompoundIcon,
+  meta: MetaIcon as unknown as CompoundIcon,
+};
 
 const MAINSTREAM_MODEL_MATCHERS = [
   { provider: 'openai', patterns: [/gpt/i, /\bo1\b/i, /\bo3\b/i, /\bo4\b/i, /chatgpt/i, /whisper/i, /dall-e/i, /codex/i] },
@@ -57,44 +60,21 @@ const MAINSTREAM_MODEL_MATCHERS = [
 ];
 
 const PROVIDER_ALIASES: Record<string, string> = {
-  alibaba: 'alibaba',
-  anthropic: 'anthropic',
+  anthropic: 'claude',
   claude: 'claude',
-  aws: 'aws',
-  azure: 'azure',
-  'azure-openai': 'azure',
-  'azureopenai': 'azure',
-  bailian: 'bailian',
-  百炼: 'bailian',
-  bedrock: 'bedrock',
-  bytedance: 'bytedance',
-  cohere: 'cohere',
   deepseek: 'deepseek',
   doubao: 'doubao',
   gemini: 'gemini',
-  google: 'google',
+  google: 'gemini',
   grok: 'xai',
-  huggingface: 'huggingface',
-  hunyuan: 'hunyuan',
   kimi: 'moonshot',
-  llamaindex: 'llamaindex',
   meta: 'meta',
-  microsoft: 'microsoft',
-  midjourney: 'midjourney',
-  minimax: 'minimax',
   mistral: 'mistral',
   moonshot: 'moonshot',
-  newapi: 'newapi',
-  ollama: 'ollama',
-  opencode: 'opencode',
   openai: 'openai',
-  openrouter: 'openrouter',
   qwen: 'qwen',
-  stepfun: 'stepfun',
   tongyi: 'qwen',
-  volcengine: 'volcengine',
   xai: 'xai',
-  yuanbao: 'yuanbao',
   zhipu: 'zhipu',
 };
 
@@ -107,18 +87,17 @@ function normalizeProviderToken(value?: string): string {
 }
 
 function resolveMainstreamProvider(modelText?: string): string | undefined {
-  if (!modelText) {
-    return undefined;
-  }
-  return MAINSTREAM_MODEL_MATCHERS.find((item) => item.patterns.some((pattern) => pattern.test(modelText)))?.provider;
+  if (!modelText) return undefined;
+  return MAINSTREAM_MODEL_MATCHERS.find((item) =>
+    item.patterns.some((pattern) => pattern.test(modelText)))?.provider;
 }
 
 function resolveProviderKey(provider?: string, providerCode?: string): string | undefined {
-  const normalizedProvider = normalizeProviderToken(provider);
-  const normalizedProviderCode = normalizeProviderToken(providerCode);
-  return PROVIDER_ALIASES[normalizedProviderCode] ?? PROVIDER_ALIASES[normalizedProvider];
+  return PROVIDER_ALIASES[normalizeProviderToken(providerCode)]
+    ?? PROVIDER_ALIASES[normalizeProviderToken(provider)];
 }
 
+/** 只打包 11 个主流品牌图标，避免 @lobehub/icons 整包进入产物。 */
 export default function AiModelIcon({
   className,
   modelId,
@@ -131,55 +110,21 @@ export default function AiModelIcon({
   type = 'color',
 }: AiModelIconProps) {
   const modelText = [modelId, modelName].filter(Boolean).join(' ').trim();
-  const matchedMainstreamProvider = resolveMainstreamProvider(modelText);
-  const providerKey = matchedMainstreamProvider ?? resolveProviderKey(provider, providerCode);
-  const fallbackIcon = <RobotOutlined className={className} style={{ fontSize: size, ...style }} />;
-
-  // 优先让主流模型命中 ModelIcon，其他情况再回退到 ProviderIcon。
-  if (matchedMainstreamProvider && modelText) {
-    return (
-      <Suspense fallback={fallbackIcon}>
-        <LazyModelIcon
-          className={className}
-          model={modelText}
-          shape={shape}
-          size={size}
-          style={style}
-          type={type}
-        />
-      </Suspense>
-    );
+  const brandKey = resolveMainstreamProvider(modelText) ?? resolveProviderKey(provider, providerCode);
+  const BrandIcon = brandKey ? BRAND_ICONS[brandKey] : undefined;
+  if (!BrandIcon) {
+    return <RobotOutlined className={className} style={{ fontSize: size, ...style }} />;
   }
 
-  if (providerKey) {
-    return (
-      <Suspense fallback={fallbackIcon}>
-        <LazyProviderIcon
-          className={className}
-          provider={providerKey}
-          shape={shape}
-          size={size}
-          style={style}
-          type={type}
-        />
-      </Suspense>
-    );
+  const commonProps = { className, size, style, shape };
+  if (type === 'avatar' && BrandIcon.Avatar) {
+    return <BrandIcon.Avatar {...commonProps} />;
   }
-
-  if (modelText) {
-    return (
-      <Suspense fallback={fallbackIcon}>
-        <LazyModelIcon
-          className={className}
-          model={modelText}
-          shape={shape}
-          size={size}
-          style={style}
-          type={type}
-        />
-      </Suspense>
-    );
+  if ((type === 'color' || type === 'combine-color') && BrandIcon.Combine) {
+    return <BrandIcon.Combine {...commonProps} type="color" />;
   }
-
-  return fallbackIcon;
+  if (type === 'combine' && BrandIcon.Combine) {
+    return <BrandIcon.Combine {...commonProps} type="mono" />;
+  }
+  return <BrandIcon {...commonProps} />;
 }

@@ -4,10 +4,10 @@ import type { PageResult, R } from '@/types/common';
 import type { NotificationRecord, NotificationRecordQueryDTO } from '@/types/integration';
 
 export const fetchNotificationRecords = (params: NotificationRecordQueryDTO) =>
-  request.get<any, R<PageResult<NotificationRecord>>>('/notification-records', { params });
+  request.get<unknown, R<PageResult<NotificationRecord>>>('/notification-records', { params });
 
 export const fetchNotificationRecordDetail = (id: string) =>
-  request.get<any, R<NotificationRecord>>(`/notification-records/${id}`);
+  request.get<unknown, R<NotificationRecord>>(`/notification-records/${id}`);
 
 export function useNotificationRecords(params: NotificationRecordQueryDTO) {
   return useQuery({

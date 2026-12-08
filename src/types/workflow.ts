@@ -2,6 +2,7 @@
  * 工作流相关类型定义
  * 与后端 WorkflowTemplateVO / WorkflowInstanceVO / WorkflowNodeExecutionVO 对齐
  */
+import { BRAND_PRIMARY } from '@/theme/tokens';
 
 export type WorkflowStatus = 'draft' | 'published' | 'archived';
 export type WorkflowInstanceStatus = 'pending' | 'running' | 'paused' | 'completed' | 'failed' | 'cancelled';
@@ -39,7 +40,7 @@ export type NodeCategory = 'trigger' | 'execution' | 'control' | 'end';
 /** 节点分类颜色映射 */
 export const NODE_CATEGORY_COLORS: Record<NodeCategory, string> = {
   trigger: '#10b981',
-  execution: '#165DFF',
+  execution: BRAND_PRIMARY,
   control: '#8b5cf6',
   end: '#F53F3F',
 };
@@ -64,12 +65,12 @@ export const NODE_TYPE_REGISTRY: NodeTypeMeta[] = [
   { type: 'trigger_manual', category: 'trigger', labelKey: 'workflow.designer.node.triggerManual', label: 'Manual Trigger', labelEn: 'Manual Trigger', icon: 'PlayCircleOutlined', color: '#10b981', descriptionKey: 'workflow.designer.nodeDesc.triggerManual', description: 'Manually start workflow', descriptionEn: 'Manually start workflow' },
   { type: 'trigger_cron', category: 'trigger', labelKey: 'workflow.designer.node.triggerCron', label: 'Cron Trigger', labelEn: 'Cron Trigger', icon: 'ClockCircleOutlined', color: '#10b981', descriptionKey: 'workflow.designer.nodeDesc.triggerCron', description: 'Trigger by cron schedule', descriptionEn: 'Trigger by cron schedule' },
   { type: 'trigger_event', category: 'trigger', labelKey: 'workflow.designer.node.triggerEvent', label: 'Event Trigger', labelEn: 'Event Trigger', icon: 'ThunderboltOutlined', color: '#10b981', descriptionKey: 'workflow.designer.nodeDesc.triggerEvent', description: 'Trigger by events', descriptionEn: 'Trigger by events' },
-  { type: 'agent', category: 'execution', labelKey: 'workflow.designer.node.agent', label: 'Agent Node', labelEn: 'Agent Node', icon: 'RobotOutlined', color: '#165DFF', descriptionKey: 'workflow.designer.nodeDesc.agent', description: 'Schedule AI Agent to execute tasks', descriptionEn: 'Schedule AI Agent to execute tasks' },
-  { type: 'notification', category: 'execution', labelKey: 'workflow.designer.node.notification', label: 'Notification', labelEn: 'Notification', icon: 'SendOutlined', color: '#165DFF', descriptionKey: 'workflow.designer.nodeDesc.notification', description: 'Send notification message', descriptionEn: 'Send notification message' },
-  { type: 'database', category: 'execution', labelKey: 'workflow.designer.node.database', label: 'Database', labelEn: 'Database', icon: 'DatabaseOutlined', color: '#165DFF', descriptionKey: 'workflow.designer.nodeDesc.database', description: 'Execute database operation', descriptionEn: 'Execute database operation' },
-  { type: 'script', category: 'execution', labelKey: 'workflow.designer.node.script', label: 'Script', labelEn: 'Script', icon: 'CodeOutlined', color: '#165DFF', descriptionKey: 'workflow.designer.nodeDesc.script', description: 'Execute custom script', descriptionEn: 'Execute custom script' },
-  { type: 'deviation_analysis', category: 'execution', labelKey: 'workflow.designer.node.deviationAnalysis', label: 'Deviation Analysis', labelEn: 'Deviation Analysis', icon: 'BranchesOutlined', color: '#165DFF', descriptionKey: 'workflow.designer.nodeDesc.deviationAnalysis', description: 'Analyze spec deviation', descriptionEn: 'Analyze spec deviation' },
-  { type: 'quality_report', category: 'execution', labelKey: 'workflow.designer.node.qualityReport', label: 'Quality Report', labelEn: 'Quality Report', icon: 'AuditOutlined', color: '#165DFF', descriptionKey: 'workflow.designer.nodeDesc.qualityReport', description: 'Generate quality report', descriptionEn: 'Generate quality report' },
+  { type: 'agent', category: 'execution', labelKey: 'workflow.designer.node.agent', label: 'Agent Node', labelEn: 'Agent Node', icon: 'RobotOutlined', color: BRAND_PRIMARY, descriptionKey: 'workflow.designer.nodeDesc.agent', description: 'Schedule AI Agent to execute tasks', descriptionEn: 'Schedule AI Agent to execute tasks' },
+  { type: 'notification', category: 'execution', labelKey: 'workflow.designer.node.notification', label: 'Notification', labelEn: 'Notification', icon: 'SendOutlined', color: BRAND_PRIMARY, descriptionKey: 'workflow.designer.nodeDesc.notification', description: 'Send notification message', descriptionEn: 'Send notification message' },
+  { type: 'database', category: 'execution', labelKey: 'workflow.designer.node.database', label: 'Database', labelEn: 'Database', icon: 'DatabaseOutlined', color: BRAND_PRIMARY, descriptionKey: 'workflow.designer.nodeDesc.database', description: 'Execute database operation', descriptionEn: 'Execute database operation' },
+  { type: 'script', category: 'execution', labelKey: 'workflow.designer.node.script', label: 'Script', labelEn: 'Script', icon: 'CodeOutlined', color: BRAND_PRIMARY, descriptionKey: 'workflow.designer.nodeDesc.script', description: 'Execute custom script', descriptionEn: 'Execute custom script' },
+  { type: 'deviation_analysis', category: 'execution', labelKey: 'workflow.designer.node.deviationAnalysis', label: 'Deviation Analysis', labelEn: 'Deviation Analysis', icon: 'BranchesOutlined', color: BRAND_PRIMARY, descriptionKey: 'workflow.designer.nodeDesc.deviationAnalysis', description: 'Analyze spec deviation', descriptionEn: 'Analyze spec deviation' },
+  { type: 'quality_report', category: 'execution', labelKey: 'workflow.designer.node.qualityReport', label: 'Quality Report', labelEn: 'Quality Report', icon: 'AuditOutlined', color: BRAND_PRIMARY, descriptionKey: 'workflow.designer.nodeDesc.qualityReport', description: 'Generate quality report', descriptionEn: 'Generate quality report' },
   { type: 'human_review', category: 'control', labelKey: 'workflow.designer.node.humanReview', label: 'Human Review', labelEn: 'Human Review', icon: 'AuditOutlined', color: '#FF7D00', descriptionKey: 'workflow.designer.nodeDesc.humanReview', description: 'Wait for human approval', descriptionEn: 'Wait for human approval' },
   { type: 'condition', category: 'control', labelKey: 'workflow.designer.node.condition', label: 'Condition', labelEn: 'Condition', icon: 'BranchesOutlined', color: '#8b5cf6', descriptionKey: 'workflow.designer.nodeDesc.condition', description: 'Conditional branch logic', descriptionEn: 'Conditional branch logic' },
   { type: 'loop', category: 'control', labelKey: 'workflow.designer.node.loop', label: 'Loop', labelEn: 'Loop', icon: 'RetweetOutlined', color: '#8b5cf6', descriptionKey: 'workflow.designer.nodeDesc.loop', description: 'Loop iteration', descriptionEn: 'Loop iteration' },
@@ -149,7 +150,7 @@ export interface TriggerNodeConfig {
   description?: string;
   cronExpression?: string;
   timezone?: string;
-  triggerInputs?: Record<string, any> | string;
+  triggerInputs?: Record<string, unknown> | string;
   eventType?: 'spec_change' | 'git_push' | 'webhook' | 'custom';
   eventFilter?: string;
 }

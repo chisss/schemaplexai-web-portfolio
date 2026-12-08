@@ -1,6 +1,5 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import {
-  Alert,
   Button,
   Card,
   Col,
@@ -11,18 +10,14 @@ import {
   Segmented,
   Select,
   Space,
-  Spin,
-  Statistic,
   Table,
   Tag,
   Typography,
   message,
 } from 'antd';
 import {
-  DatabaseOutlined,
   DeleteOutlined,
   EditOutlined,
-  LinkOutlined,
   PlusOutlined,
   SafetyCertificateOutlined,
   TableOutlined,
@@ -32,6 +27,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageContainer from '@/components/PageContainer/PageContainer';
+import { FieldHelp, MetricStrip, QueryState } from '@/components/ui';
 import { useDatabaseSources, useDeleteDatabaseSource, useTestDatabaseSource } from '@/api/database';
 import type { DatabaseConnectionMode, DatabaseSource } from '@/types/database';
 import DatabaseSourceModal from './database/DatabaseSourceModal';
@@ -54,7 +50,7 @@ export default function DatabaseConnection() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingSource, setEditingSource] = useState<DatabaseSource | null>(null);
   const deferredKeyword = useDeferredValue(keyword);
-  const { data, isLoading } = useDatabaseSources({
+  const sourcesQuery = useDatabaseSources({
     page: 1,
     size: 200,
     keyword: deferredKeyword || undefined,
@@ -62,10 +58,11 @@ export default function DatabaseConnection() {
     databaseType,
     connectionMode,
   });
+  const { data, isLoading } = sourcesQuery;
   const deleteMutation = useDeleteDatabaseSource();
   const testMutation = useTestDatabaseSource();
 
-  const databaseServers = data?.records ?? [];
+  const databaseServers = useMemo(() => data?.records ?? [], [data?.records]);
   const healthyCount = useMemo(
     () => databaseServers.filter((item) => item.status === 'active').length,
     [databaseServers],
@@ -103,12 +100,12 @@ export default function DatabaseConnection() {
 
   const renderStatusTag = (value: string) => {
     if (value === 'active') {
-      return <Tag color="green">active</Tag>;
+      return <Tag color="green">{t('common.active')}</Tag>;
     }
     if (value === 'error') {
-      return <Tag color="red">error</Tag>;
+      return <Tag color="red">{t('common.error')}</Tag>;
     }
-    return <Tag>{value || 'inactive'}</Tag>;
+    return <Tag>{value ? t('common.inactive') : t('common.unknownStatus')}</Tag>;
   };
 
   return (
@@ -131,9 +128,16 @@ export default function DatabaseConnection() {
                 <Tag color="cyan" style={{ width: 'fit-content', margin: 0 }}>
                   Database Workspace
                 </Tag>
-                <Title level={2} style={{ margin: 0 }}>
-                  {t('database.heroTitle')}
-                </Title>
+                <Space size={6}>
+                  <Title level={2} style={{ margin: 0 }}>
+                    {t('database.heroTitle')}
+                  </Title>
+                  <FieldHelp
+                    mode="popover"
+                    title={t('database.accessStrategy')}
+                    content={t('database.accessStrategyDescNew')}
+                  />
+                </Space>
                 <Paragraph style={{ margin: 0 }}>
                   {t('database.heroDescription')}
                 </Paragraph>
@@ -146,33 +150,14 @@ export default function DatabaseConnection() {
               </Space>
             </Col>
             <Col xs={24} xl={9}>
-              <Row gutter={[12, 12]}>
-                <Col xs={24} sm={8}>
-                  <Card size="small">
-                    <Statistic title={t('database.supportedTypes')} value={DATABASE_TYPE_OPTIONS.length} prefix={<DatabaseOutlined />} />
-                  </Card>
-                </Col>
-                <Col xs={24} sm={8}>
-                  <Card size="small">
-                    <Statistic title={t('database.registered')} value={databaseServers.length} prefix={<LinkOutlined />} />
-                  </Card>
-                </Col>
-                <Col xs={24} sm={8}>
-                  <Card size="small">
-                    <Statistic title={t('database.healthyConnections')} value={healthyCount} prefix={<ThunderboltOutlined />} />
-                  </Card>
-                </Col>
-              </Row>
+              <MetricStrip items={[
+                { key: 'supported', label: t('database.supportedTypes'), value: DATABASE_TYPE_OPTIONS.length },
+                { key: 'registered', label: t('database.registered'), value: databaseServers.length, tone: 'primary' },
+                { key: 'healthy', label: t('database.healthyConnections'), value: healthyCount, tone: 'success' },
+              ]} />
             </Col>
           </Row>
         </Card>
-
-        <Alert
-          type="info"
-          showIcon
-          message={t('database.accessStrategy')}
-          description={t('database.accessStrategyDescNew')}
-        />
 
         <Card style={{ borderRadius: 8 }}>
           <Row gutter={[16, 16]} align="middle">
@@ -202,9 +187,9 @@ export default function DatabaseConnection() {
                 style={{ width: '100%' }}
                 placeholder={t('database.filterStatus')}
                 options={[
-                  { label: 'active', value: 'active' },
-                  { label: 'inactive', value: 'inactive' },
-                  { label: 'error', value: 'error' },
+                  { label: t('common.active'), value: 'active' },
+                  { label: t('common.inactive'), value: 'inactive' },
+                  { label: t('common.error'), value: 'error' },
                 ]}
               />
             </Col>
@@ -240,7 +225,13 @@ export default function DatabaseConnection() {
           extra={<Tag color="gold">{t('database.connectionCount', { count: databaseServers.length })}</Tag>}
           style={{ borderRadius: 8 }}
         >
-          <Spin spinning={isLoading}>
+          <QueryState
+            status={isLoading ? 'loading' : sourcesQuery.isError ? 'error' : 'ready'}
+            title={t('database.loadFailed')}
+            description={t('database.loadFailedDescription')}
+            error={sourcesQuery.error}
+            onRetry={() => void sourcesQuery.refetch()}
+          >
             {databaseServers.length === 0 ? (
               <Empty
                 description={t('database.emptyDataSourceDescription')}
@@ -379,12 +370,12 @@ export default function DatabaseConnection() {
                 })}
               </Row>
             )}
-          </Spin>
+          </QueryState>
         </Card>
 
         <Card style={{ borderRadius: 8 }}>
           <Space align="start">
-            <SafetyCertificateOutlined style={{ color: '#1677ff', marginTop: 4 }} />
+            <SafetyCertificateOutlined style={{ color: 'var(--color-primary)', marginTop: 4 }} />
             <div>
               <Text strong>{t('database.securityAdvice')}</Text>
               <Paragraph style={{ marginBottom: 0, marginTop: 8 }}>

@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "test:security-recovery": "node --experimental-strip-types --test tests/*.test.ts",
     "test:sop": "node --experimental-strip-types --test tests/sop*.test.ts",
+    "verify:web-ui": "pnpm lint && pnpm build && node scripts/verify-web-ui.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

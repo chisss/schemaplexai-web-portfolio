@@ -5,7 +5,7 @@ import {
   mockSops,
   mockSopTemplates,
 } from '../data/sop';
-import type { Sop, SopChecklistItem, SopCreateDTO, SopDocument } from '@/types/sop';
+import type { Sop, SopChecklistItem, SopCreateDTO, SopDocument, SopExecution } from '@/types/sop';
 
 const ok = (data: unknown, message = 'success') => HttpResponse.json({ code: 200, message, data });
 
@@ -49,7 +49,7 @@ export const sopHandlers = [
   }),
 
   http.post('/api/sops/ai-assist', async ({ request }) => {
-    const body = await request.json() as Record<string, any>;
+    const body = await request.json() as Record<string, unknown>;
     return ok({
       name: body.name || 'AI 生成标准作业 SOP',
       description: body.description,
@@ -233,7 +233,7 @@ export const sopHandlers = [
     return ok(copy);
   }),
   http.post('/api/sop-templates', async ({ request }) => {
-    const body = await request.json() as Record<string, any>;
+    const body = await request.json() as Record<string, unknown>;
     const template = {
       ...body,
       id: `tpl-${Date.now()}`,
@@ -252,7 +252,7 @@ export const sopHandlers = [
     return ok(mockSopCategories.filter((item) => !industry || item.industry === industry));
   }),
   http.post('/api/sop-categories', async ({ request }) => {
-    const body = await request.json() as Record<string, any>;
+    const body = await request.json() as Record<string, unknown>;
     const category = {
       ...body,
       id: `cat-${Date.now()}`,
@@ -277,7 +277,7 @@ export const sopHandlers = [
   http.post('/api/sops/:id/executions', ({ params }) => {
     const sop = findSop(String(params.id));
     if (!sop) return HttpResponse.json({ code: 31001, message: 'SOP不存在', data: null }, { status: 404 });
-    const execution: any = {
+    const execution: SopExecution = {
       id: `exec-${Date.now()}`,
       sopId: sop.id,
       sopCode: sop.code,
@@ -285,7 +285,15 @@ export const sopHandlers = [
       sopVersion: sop.version,
       status: 'in_progress',
       actualStartAt: new Date().toISOString(),
-      checklistResult: (sop.checklistItems || []).map((item) => ({ ...item, completed: false, value: null, evidence: [] })),
+      checklistResult: (sop.checklistItems || []).map((item, index) => ({
+        itemId: item.id || `${sop.id}-item-${index}`,
+        itemContent: item.itemContent,
+        checkType: item.checkType,
+        required: item.required,
+        completed: false,
+        value: null,
+        evidence: [],
+      })),
       exceptionRecords: [],
       signatures: [],
       stepProgress: Object.fromEntries((sop.documents || []).map((document) => [document.sectionKey, false])),

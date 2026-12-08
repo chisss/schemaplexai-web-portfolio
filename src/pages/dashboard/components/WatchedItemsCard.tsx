@@ -61,7 +61,7 @@ export default function WatchedItemsCard() {
     const iconStyle = { fontSize: 20 };
     switch (type) {
       case 'spec':
-        return <FileTextOutlined style={{ ...iconStyle, color: '#165DFF' }} />;
+        return <FileTextOutlined style={{ ...iconStyle, color: 'var(--color-primary)' }} />;
       case 'workflow':
         return <ApiOutlined style={{ ...iconStyle, color: '#22c55e' }} />;
       case 'project':
@@ -74,7 +74,7 @@ export default function WatchedItemsCard() {
   const getBgColor = (type: string) => {
     switch (type) {
       case 'spec':
-        return 'rgba(22, 93, 255, 0.08)';
+        return 'rgba(37, 99, 235, 0.08)';
       case 'workflow':
         return 'rgba(34, 197, 94, 0.08)';
       case 'project':
@@ -117,7 +117,7 @@ export default function WatchedItemsCard() {
                 transition: 'all 0.2s ease',
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.borderColor = '#165DFF';
+                e.currentTarget.style.borderColor = 'var(--color-primary)';
                 e.currentTarget.style.transform = 'translateX(4px)';
               }}
               onMouseLeave={(e) => {
@@ -170,7 +170,7 @@ export default function WatchedItemsCard() {
                   {item.count > 0 && (
                     <span
                       style={{
-                        background: '#165DFF',
+                        background: 'var(--color-primary)',
                         color: '#fff',
                         padding: '2px 8px',
                         borderRadius: 10,

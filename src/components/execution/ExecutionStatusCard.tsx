@@ -61,7 +61,7 @@ export default function ExecutionStatusCard({
       case 'queued':
         return <ClockCircleFilled style={{ color: '#64748b' }} />;
       case 'running':
-        return <SyncOutlined spin style={{ color: '#165DFF' }} />;
+        return <SyncOutlined spin style={{ color: 'var(--color-primary)' }} />;
       case 'completed':
         return <CheckCircleFilled style={{ color: '#059669' }} />;
       case 'completed_with_fallback':

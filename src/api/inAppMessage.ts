@@ -7,16 +7,16 @@ import type { PageResult, R } from '@/types/common';
 import type { InAppMessage } from '@/types/notification';
 
 export const fetchInAppInbox = (params?: { page?: number; size?: number; status?: string; keyword?: string }) =>
-  request.get<any, R<PageResult<InAppMessage>>>('/in-app-messages/inbox', { params });
+  request.get<unknown, R<PageResult<InAppMessage>>>('/in-app-messages/inbox', { params });
 
 export const fetchInAppUnreadCount = () =>
-  request.get<any, R<number>>('/in-app-messages/unread-count');
+  request.get<unknown, R<number>>('/in-app-messages/unread-count');
 
 export const markInAppMessageRead = (recipientId: string) =>
-  request.post<any, R<void>>(`/in-app-messages/${recipientId}/read`);
+  request.post<unknown, R<void>>(`/in-app-messages/${recipientId}/read`);
 
 export const archiveInAppMessage = (recipientId: string) =>
-  request.post<any, R<void>>(`/in-app-messages/${recipientId}/archive`);
+  request.post<unknown, R<void>>(`/in-app-messages/${recipientId}/archive`);
 
 export function useInAppInbox(params?: { page?: number; size?: number; status?: string; keyword?: string }) {
   return useQuery({

@@ -36,6 +36,7 @@ import type {
 import EvaluationPageHeader from './EvaluationPageHeader';
 import EvaluationExperimentTable from './EvaluationExperimentTable';
 import { CAPABILITY_META } from './capabilityMeta';
+import { QueryState } from '@/components/ui';
 
 const { Text, Paragraph } = Typography;
 
@@ -384,11 +385,21 @@ export default function CapabilityExperimentPage({
           </Button>
         }
       >
-        <EvaluationExperimentTable
-          experiments={experiments.data?.records || []}
-          loading={experiments.isLoading}
-          capability={capability}
-        />
+        <QueryState
+          status={experiments.isLoading ? 'loading' : experiments.isError ? 'error' : (experiments.data?.records?.length ?? 0) ? 'ready' : 'empty'}
+          title={t('evaluation.console.experimentList.emptyTitle')}
+          description={experiments.isError
+            ? t('evaluation.console.experimentList.loadFailed')
+            : t('evaluation.console.experimentList.emptyDescription')}
+          error={experiments.error}
+          onRetry={() => void experiments.refetch()}
+        >
+          <EvaluationExperimentTable
+            experiments={experiments.data?.records || []}
+            loading={experiments.isLoading}
+            capability={capability}
+          />
+        </QueryState>
       </Card>
     </div>
   );

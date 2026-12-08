@@ -145,13 +145,25 @@ export default function ContextCreate() {
     }
 
     const data = result as Record<string, unknown>;
-    const nextValues: Partial<ContextCreateFormValues> = {};
-    if (typeof data.name === 'string') nextValues.name = data.name;
-    if (typeof data.description === 'string') nextValues.description = data.description;
-    if (typeof data.initialContent === 'string') nextValues.initialContent = data.initialContent;
-    if (typeof data.content === 'string') nextValues.initialContent = data.content;
-    if (Object.keys(nextValues).length > 0) {
-      form.setFieldsValue(nextValues);
+    let filled = false;
+    if (typeof data.name === 'string') {
+      form.setFieldValue('name', data.name);
+      filled = true;
+    }
+    if (typeof data.description === 'string') {
+      form.setFieldValue('description', data.description);
+      filled = true;
+    }
+    const initialContent = typeof data.initialContent === 'string'
+      ? data.initialContent
+      : typeof data.content === 'string'
+        ? data.content
+        : undefined;
+    if (initialContent !== undefined) {
+      form.setFieldValue('initialContent', initialContent);
+      filled = true;
+    }
+    if (filled) {
       message.success(t('context.agentAssist.generatedFilledForm'));
     }
   }, [form, result, status, t]);
@@ -300,7 +312,7 @@ export default function ContextCreate() {
                 key: 'agent-assist',
                 label: (
                   <Space>
-                    <RobotOutlined style={{ color: '#165DFF' }} />
+                    <RobotOutlined style={{ color: 'var(--color-primary)' }} />
                     <span style={{ fontWeight: 500 }}>{t('context.agentAssist.title')}</span>
                     {selectedProject && (
                       <Tag color="blue">{selectedProject.label}</Tag>
@@ -389,7 +401,7 @@ export default function ContextCreate() {
                         }
                         onClick={handleAgentGenerate}
                         icon={<RobotOutlined />}
-                        style={{ background: 'linear-gradient(135deg, #165DFF 0%, #0E42D2 100%)', border: 'none' }}
+                        style={{ background: 'linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%)', border: 'none' }}
                       >
                         {t('context.agentAssist.generate')}
                       </Button>

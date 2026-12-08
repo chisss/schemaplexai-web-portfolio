@@ -26,65 +26,65 @@ import type {
 // ============ 基础请求函数 ============
 
 export const fetchAgentList = (params: AgentQueryDTO) =>
-  request.get<any, R<PageResult<Agent>>>('/agents', { params });
+  request.get<unknown, R<PageResult<Agent>>>('/agents', { params });
 
 export const fetchAllAgents = () =>
-  request.get<any, R<Agent[]>>('/agents/all');
+  request.get<unknown, R<Agent[]>>('/agents/all');
 
 export const fetchSystemAgent = () =>
-  request.get<any, R<Agent>>('/agents/system/default');
+  request.get<unknown, R<Agent>>('/agents/system/default');
 
 export const fetchAgentDetail = (id: string) =>
-  request.get<any, R<Agent>>(`/agents/${id}`);
+  request.get<unknown, R<Agent>>(`/agents/${id}`);
 
 export const createAgent = (data: AgentCreateDTO) =>
-  request.post<any, R<Agent>>('/agents', data);
+  request.post<unknown, R<Agent>>('/agents', data);
 
 export const updateAgent = (id: string, data: AgentUpdateDTO) =>
-  request.put<any, R<Agent>>(`/agents/${id}`, data);
+  request.put<unknown, R<Agent>>(`/agents/${id}`, data);
 
 export const deleteAgent = (id: string) =>
-  request.delete<any, R<void>>(`/agents/${id}`);
+  request.delete<unknown, R<void>>(`/agents/${id}`);
 
 export const updateAgentStatus = (id: string, status: string) =>
-  request.put<any, R<void>>(`/agents/${id}/status`, null, { params: { status } });
+  request.put<unknown, R<void>>(`/agents/${id}/status`, null, { params: { status } });
 
 // -- 配置管理 --
 export const fetchAgentConfigs = (id: string) =>
-  request.get<any, R<AgentConfig[]>>(`/agents/${id}/configs`);
+  request.get<unknown, R<AgentConfig[]>>(`/agents/${id}/configs`);
 
 export const saveAgentConfig = (id: string, data: AgentConfigDTO) =>
-  request.post<any, R<AgentConfig>>(`/agents/${id}/configs`, data);
+  request.post<unknown, R<AgentConfig>>(`/agents/${id}/configs`, data);
 
 export const deleteAgentConfig = (id: string, configId: string) =>
-  request.delete<any, R<void>>(`/agents/${id}/configs/${configId}`);
+  request.delete<unknown, R<void>>(`/agents/${id}/configs/${configId}`);
 
 // -- 团队成员管理 --
 export const fetchTeamMembers = (id: string) =>
-  request.get<any, R<AgentTeamMember[]>>(`/agents/${id}/team-members`);
+  request.get<unknown, R<AgentTeamMember[]>>(`/agents/${id}/team-members`);
 
 export const saveTeamMembers = (id: string, data: AgentTeamMemberBatchDTO) =>
-  request.post<any, R<AgentTeamMember[]>>(`/agents/${id}/team-members`, data);
+  request.post<unknown, R<AgentTeamMember[]>>(`/agents/${id}/team-members`, data);
 
 export const deleteTeamMember = (id: string, memberId: string) =>
-  request.delete<any, R<void>>(`/agents/${id}/team-members/${memberId}`);
+  request.delete<unknown, R<void>>(`/agents/${id}/team-members/${memberId}`);
 
 // -- 上下文绑定管理 --
 export const fetchContextBindings = (id: string) =>
-  request.get<any, R<AgentContextBinding[]>>(`/agents/${id}/context-bindings`);
+  request.get<unknown, R<AgentContextBinding[]>>(`/agents/${id}/context-bindings`);
 
 export const createContextBinding = (id: string, data: AgentContextBindingCreateDTO) =>
-  request.post<any, R<AgentContextBinding>>(`/agents/${id}/context-bindings`, data);
+  request.post<unknown, R<AgentContextBinding>>(`/agents/${id}/context-bindings`, data);
 
 export const deleteContextBinding = (id: string, bindingId: string) =>
-  request.delete<any, R<void>>(`/agents/${id}/context-bindings/${bindingId}`);
+  request.delete<unknown, R<void>>(`/agents/${id}/context-bindings/${bindingId}`);
 
 // -- 工具绑定管理 --
 export const fetchAgentToolBindings = (id: string) =>
-  request.get<any, R<AgentToolBinding[]>>(`/agents/${id}/tools`);
+  request.get<unknown, R<AgentToolBinding[]>>(`/agents/${id}/tools`);
 
 export const saveAgentToolBindings = (id: string, data: AgentToolBindingBatchDTO) =>
-  request.put<any, R<AgentToolBinding[]>>(`/agents/${id}/tools`, data);
+  request.put<unknown, R<AgentToolBinding[]>>(`/agents/${id}/tools`, data);
 
 // ============ TanStack Query Hooks ============
 
@@ -294,7 +294,7 @@ export function useSaveAgentToolBindings() {
 // ============ 执行管理 ============
 
 export const executeAgent = (id: string, data: AgentExecuteDTO) =>
-  request.post<any, R<AgentExecuteResultVO>>(`/agents/${id}/execute`, data);
+  request.post<unknown, R<AgentExecuteResultVO>>(`/agents/${id}/execute`, data);
 
 export const uploadAgentChatAttachment = (file: File) => {
   const formData = new FormData();
@@ -305,10 +305,10 @@ export const uploadAgentChatAttachment = (file: File) => {
 };
 
 export const directChat = (data: DirectChatDTO) =>
-  request.post<any, R<DirectChatResponse>>('/chat/direct', data);
+  request.post<unknown, R<DirectChatResponse>>('/chat/direct', data);
 
 export const fetchReleasedDirectChat = (conversationId: string, incidentId: string) =>
-  request.get<any, R<ReleasedDirectChatReply>>('/chat/direct/released', {
+  request.get<unknown, R<ReleasedDirectChatReply>>('/chat/direct/released', {
     params: { conversationId, incidentId },
   });
 
@@ -318,34 +318,34 @@ export const fetchDirectChatSecurityState = (conversationId: string) =>
   });
 
 export const generateImage = (data: ImageGenerationDTO) =>
-  request.post<any, R<ImageGenerationResponse>>('/chat/images/generations', data);
+  request.post<unknown, R<ImageGenerationResponse>>('/chat/images/generations', data);
 
 export const fetchExecutions = (id: string, params: AgentExecutionQueryDTO) =>
-  request.get<any, R<PageResult<AgentExecution>>>(`/agents/${id}/executions`, { params });
+  request.get<unknown, R<PageResult<AgentExecution>>>(`/agents/${id}/executions`, { params });
 
 export const fetchExecutionDetail = (id: string, execId: string) =>
-  request.get<any, R<AgentExecution>>(`/agents/${id}/executions/${execId}`);
+  request.get<unknown, R<AgentExecution>>(`/agents/${id}/executions/${execId}`);
 
 export const fetchExecutionLogs = (id: string, execId: string, params: AgentExecutionQueryDTO) =>
-  request.get<any, R<PageResult<AgentExecutionLog>>>(`/agents/${id}/executions/${execId}/logs`, { params });
+  request.get<unknown, R<PageResult<AgentExecutionLog>>>(`/agents/${id}/executions/${execId}/logs`, { params });
 
 export const fetchExecutionLogDetail = (id: string, execId: string, logId: string) =>
-  request.get<any, R<AgentExecutionLog>>(`/agents/${id}/executions/${execId}/logs/${logId}`);
+  request.get<unknown, R<AgentExecutionLog>>(`/agents/${id}/executions/${execId}/logs/${logId}`);
 
 export const fetchConversationHistory = (conversationId: string) =>
-  request.get<any, R<ConversationMessage[]>>(`/agents/conversations/${conversationId}/history`);
+  request.get<unknown, R<ConversationMessage[]>>(`/agents/conversations/${conversationId}/history`);
 
 export const stopExecution = (id: string, execId: string) =>
-  request.post<any, R<void>>(`/agents/${id}/executions/${execId}/stop`);
+  request.post<unknown, R<void>>(`/agents/${id}/executions/${execId}/stop`);
 
 export const cancelExecution = (id: string, execId: string) =>
-  request.post<any, R<void>>(`/agents/${id}/executions/${execId}/cancel`);
+  request.post<unknown, R<void>>(`/agents/${id}/executions/${execId}/cancel`);
 
 export const submitExecutionInput = (
   id: string,
   execId: string,
   data: { message?: string; options?: Record<string, unknown> } | ApprovalDecisionDTO,
-) => request.post<any, R<void>>(`/agents/${id}/executions/${execId}/input`, data);
+) => request.post<unknown, R<void>>(`/agents/${id}/executions/${execId}/input`, data);
 
 export function useExecuteAgent() {
   return useMutation({
@@ -414,10 +414,10 @@ export function useStopExecution() {
 // ============ 专属指令 ============
 
 export const checkAgentInstructions = (agentId: string) =>
-  request.get<any, R<AgentInstructionsCheckResult>>(`/agents/${agentId}/instructions-check`);
+  request.get<unknown, R<AgentInstructionsCheckResult>>(`/agents/${agentId}/instructions-check`);
 
 export const initAgentInstructions = (agentId: string, data: InitInstructionsDTO) =>
-  request.post<any, R<{ itemId: string }>>(`/agents/${agentId}/instructions/init`, data);
+  request.post<unknown, R<{ itemId: string }>>(`/agents/${agentId}/instructions/init`, data);
 
 export function useCheckAgentInstructions(agentId: string) {
   return useQuery({
@@ -443,10 +443,10 @@ export function useInitAgentInstructions() {
 // ============ 内置工具 & 可用工具 ============
 
 export const fetchBuiltinTools = () =>
-  request.get<any, R<BuiltinTool[]>>('/tools/builtin');
+  request.get<unknown, R<BuiltinTool[]>>('/tools/builtin');
 
 export const fetchAvailableTools = (agentId: string) =>
-  request.get<any, R<AvailableTool[]>>(`/agents/${agentId}/available-tools`);
+  request.get<unknown, R<AvailableTool[]>>(`/agents/${agentId}/available-tools`);
 
 export function useBuiltinTools() {
   return useQuery({
@@ -468,27 +468,27 @@ export function useAvailableTools(agentId: string) {
 // ============ 成员工具绑定 ============
 
 export const fetchMemberToolBindings = (memberId: string) =>
-  request.get<any, R<AgentToolBinding[]>>(`/agent-members/${memberId}/tools`);
+  request.get<unknown, R<AgentToolBinding[]>>(`/agent-members/${memberId}/tools`);
 
 export const saveMemberToolBindings = (
   memberId: string,
   data: MemberToolBindingBatchDTO | MemberToolBindingDTO[],
-) => request.put<any, R<AgentToolBinding[]>>(
+) => request.put<unknown, R<AgentToolBinding[]>>(
   `/agent-members/${memberId}/tools`,
   Array.isArray(data) ? data : data.tools,
 );
 
 export const deleteMemberToolBinding = (memberId: string, bindingId: string) =>
-  request.delete<any, R<void>>(`/agent-members/${memberId}/tools/${bindingId}`);
+  request.delete<unknown, R<void>>(`/agent-members/${memberId}/tools/${bindingId}`);
 
 export const fetchMemberContextBindings = (memberId: string) =>
-  request.get<any, R<AgentTeamMemberContextBinding[]>>(`/agent-members/${memberId}/contexts`);
+  request.get<unknown, R<AgentTeamMemberContextBinding[]>>(`/agent-members/${memberId}/contexts`);
 
 export const saveMemberContextBindings = (memberId: string, data: MemberContextBindingDTO[]) =>
-  request.put<any, R<AgentTeamMemberContextBinding[]>>(`/agent-members/${memberId}/contexts`, data);
+  request.put<unknown, R<AgentTeamMemberContextBinding[]>>(`/agent-members/${memberId}/contexts`, data);
 
 export const deleteMemberContextBinding = (memberId: string, bindingId: string) =>
-  request.delete<any, R<void>>(`/agent-members/${memberId}/contexts/${bindingId}`);
+  request.delete<unknown, R<void>>(`/agent-members/${memberId}/contexts/${bindingId}`);
 
 export function useMemberToolBindings(memberId: string) {
   return useQuery({

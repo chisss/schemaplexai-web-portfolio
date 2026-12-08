@@ -61,7 +61,7 @@ function DictFormModal({ open, editing, onCancel, onSuccess }: DictFormModalProp
       onOk={handleOk}
       onCancel={() => { form.resetFields(); onCancel(); }}
       confirmLoading={createDict.isPending || updateDict.isPending}
-      destroyOnClose
+      destroyOnHidden
     >
       <Form form={form} layout="vertical" initialValues={editing ?? { dictType: 'biz' }}>
         <Form.Item name="dictName" label={t('dict.dictName')} rules={[{ required: true, message: t('dict.dictNameRequired') }]}>
@@ -126,7 +126,7 @@ function DictItemFormModal({ open, dictCode, editing, onCancel, onSuccess }: Dic
       onOk={handleOk}
       onCancel={() => { form.resetFields(); onCancel(); }}
       confirmLoading={createItem.isPending || updateItem.isPending}
-      destroyOnClose
+      destroyOnHidden
       width={560}
     >
       <Form form={form} layout="vertical" initialValues={initialValues}>
@@ -290,7 +290,7 @@ function LocaleFormModal({ open, editing, onCancel, onSuccess }: LocaleFormModal
       onOk={handleOk}
       onCancel={() => { form.resetFields(); onCancel(); }}
       confirmLoading={createLocale.isPending || updateLocale.isPending}
-      destroyOnClose
+      destroyOnHidden
     >
       <Form
         form={form}
@@ -353,7 +353,7 @@ function MessageFormModal({ open, locale, editing, onCancel, onSuccess }: Messag
       onOk={handleOk}
       onCancel={() => { form.resetFields(); onCancel(); }}
       confirmLoading={createMsg.isPending || updateMsg.isPending}
-      destroyOnClose
+      destroyOnHidden
       width={560}
     >
       <Form form={form} layout="vertical" initialValues={editing}>

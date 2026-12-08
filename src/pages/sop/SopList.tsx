@@ -4,10 +4,9 @@ import {
   Button,
   Card,
   Col,
-  Dropdown,
   Empty,
+  Grid,
   Input,
-  Popconfirm,
   Radio,
   Row,
   Select,
@@ -21,7 +20,6 @@ import {
   AppstoreOutlined,
   DeleteOutlined,
   EditOutlined,
-  EllipsisOutlined,
   EyeOutlined,
   FileTextOutlined,
   PlayCircleOutlined,
@@ -32,14 +30,14 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageContainer from '@/components/PageContainer/PageContainer';
 import StatusTag from '@/components/StatusTag/StatusTag';
-import EmptyState from '@/components/EmptyState/EmptyState';
+import { ActionButtons, FilterBar, PersonDisplay, QueryState, ResponsiveTable } from '@/components/ui';
 import {
   useArchiveSop,
   useDeleteSop,
   useSopCategories,
   useSopList,
 } from '@/api/sop';
-import { useAuthStore } from '@/store/useAuthStore';
+import { useOrganizationMembers } from '@/api/organization';
 import type { Sop, SopIndustry, SopPriority, SopStatus } from '@/types/sop';
 import { formatDateTime } from '@/utils/date';
 
@@ -64,7 +62,6 @@ const STATUS_COLUMNS: Array<{ status: SopStatus; color: string }> = [
   { status: 'draft', color: '#86909c' },
   { status: 'review', color: '#ff7d00' },
   { status: 'published', color: '#10b981' },
-  { status: 'executing', color: '#165dff' },
   { status: 'archived', color: '#64748b' },
 ];
 
@@ -79,7 +76,6 @@ export default function SopList() {
   const { t } = useTranslation();
   const { message } = AntApp.useApp();
   const navigate = useNavigate();
-  const { hasPermission } = useAuthStore();
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
@@ -87,12 +83,19 @@ export default function SopList() {
   const [status, setStatus] = useState<string>();
   const [industry, setIndustry] = useState<string>();
   const [category, setCategory] = useState<string>();
+  const screens = Grid.useBreakpoint();
 
-  const { data, isLoading } = useSopList({ keyword, page, size, status, industry, category });
+  const listQuery = useSopList({ keyword, page, size, status, industry, category });
+  const { data, isLoading } = listQuery;
   const { data: categories = [] } = useSopCategories(industry);
+  const { data: members = [] } = useOrganizationMembers();
   const deleteSop = useDeleteSop();
   const archiveSop = useArchiveSop();
   const records = data?.records || [];
+  const memberById = useMemo(
+    () => new Map(members.map((member) => [member.id, member])),
+    [members],
+  );
 
   const industryLabel = (value: string) => {
     const key = `sop.industry${value
@@ -113,16 +116,14 @@ export default function SopList() {
       item.code === value && (!targetIndustry || item.industry === targetIndustry))?.name || value;
   };
 
+  const priorityLabel = (value: SopPriority) => t(
+    `sop.ui.priority${value.charAt(0).toUpperCase()}${value.slice(1)}`,
+  );
+
   const categoryOptions = useMemo(
     () => categories.map((item) => ({ label: item.name, value: item.code })),
     [categories],
   );
-
-  const canCreate = hasPermission('sop:create');
-  const canUpdate = hasPermission('sop:update');
-  const canDelete = hasPermission('sop:delete');
-  const canArchive = hasPermission('sop:archive');
-  const canExecute = hasPermission('sop:execute');
 
   const handleDelete = async (id: string) => {
     await deleteSop.mutateAsync(id);
@@ -134,53 +135,12 @@ export default function SopList() {
     message.success(t('sop.ui.archivedSuccess'));
   };
 
-  const actionMenu = (record: Sop) => ({
-    items: [
-      {
-        key: 'view',
-        icon: <EyeOutlined />,
-        label: t('sop.view'),
-        onClick: () => navigate(`/sop/${record.id}`),
-      },
-      ...(canUpdate && ['draft', 'review'].includes(record.status)
-        ? [{
-            key: 'edit',
-            icon: <EditOutlined />,
-            label: t('sop.edit'),
-            onClick: () => navigate(`/sop/${record.id}/edit`),
-          }]
-        : []),
-      ...(canExecute && ['published', 'executing'].includes(record.status)
-        ? [{
-            key: 'execute',
-            icon: <PlayCircleOutlined />,
-            label: t('sop.execute'),
-            onClick: () => navigate(`/sop/${record.id}/execute`),
-          }]
-        : []),
-      ...(canArchive && ['published', 'executing'].includes(record.status)
-        ? [{
-            key: 'archive',
-            label: t('sop.archive'),
-            onClick: () => handleArchive(record.id),
-          }]
-        : []),
-      ...(canDelete && record.status === 'draft'
-        ? [{
-            key: 'delete',
-            danger: true,
-            icon: <DeleteOutlined />,
-            label: t('sop.delete'),
-          }]
-        : []),
-    ],
-  });
-
   const columns: ColumnsType<Sop> = [
     {
       title: t('sop.code'),
       dataIndex: 'code',
       width: 160,
+      responsive: ['md'],
       render: (value: string, record) => (
         <Button type="link" className="!px-0 font-mono" onClick={() => navigate(`/sop/${record.id}`)}>
           {value}
@@ -204,15 +164,17 @@ export default function SopList() {
       title: t('sop.industry'),
       dataIndex: 'industry',
       width: 120,
+      responsive: ['md'],
       render: (value: string) => <Tag color="blue">{industryLabel(value)}</Tag>,
     },
     {
       title: t('sop.category'),
       dataIndex: 'category',
       width: 140,
+      responsive: ['lg'],
       render: (value: string | undefined, record) => <Tag>{categoryLabel(value, record.industry)}</Tag>,
     },
-    { title: t('sop.version'), dataIndex: 'version', width: 100 },
+    { title: t('sop.version'), dataIndex: 'version', width: 100, responsive: ['md'] },
     {
       title: t('sop.status'),
       dataIndex: 'status',
@@ -223,40 +185,90 @@ export default function SopList() {
       title: t('sop.owner'),
       dataIndex: 'ownerName',
       width: 130,
-      render: (_: string, record) => record.ownerName || record.owner || '-',
+      responsive: ['lg'],
+      render: (_: string, record) => {
+        const member = record.owner ? memberById.get(record.owner) : undefined;
+        return (
+          <PersonDisplay
+            compact
+            person={{
+              id: record.owner,
+              name: record.ownerName || member?.realName,
+              username: member?.username,
+            }}
+          />
+        );
+      },
     },
     {
       title: t('sop.effectiveDate'),
       dataIndex: 'effectiveDate',
       width: 170,
+      responsive: ['lg'],
       render: (value?: string) => (value ? formatDateTime(value) : '-'),
     },
     {
       title: t('sop.updatedAt'),
       dataIndex: 'updatedAt',
       width: 170,
+      responsive: ['xl'],
       render: (value: string) => formatDateTime(value),
     },
     {
       title: t('common.actions'),
       key: 'actions',
-      fixed: 'right',
-      width: 110,
+      fixed: screens.md ? 'right' : undefined,
+      width: 260,
       render: (_: unknown, record) => (
-        <Space>
-          <Button type="link" className="!px-0" onClick={() => navigate(`/sop/${record.id}`)}>
-            {t('sop.view')}
-          </Button>
-          {canDelete && record.status === 'draft' ? (
-            <Popconfirm title={t('sop.ui.deleteConfirm')} onConfirm={() => handleDelete(record.id)}>
-              <Button type="link" danger className="!px-0">{t('sop.delete')}</Button>
-            </Popconfirm>
-          ) : (
-            <Dropdown menu={actionMenu(record)} trigger={['click']}>
-              <Button type="text" icon={<EllipsisOutlined />} />
-            </Dropdown>
-          )}
-        </Space>
+        <ActionButtons
+          items={[
+            {
+              key: 'view',
+              label: t('sop.view'),
+              icon: <EyeOutlined />,
+              type: 'link',
+              onClick: () => navigate(`/sop/${record.id}`),
+            },
+            {
+              key: 'edit',
+              label: t('sop.edit'),
+              icon: <EditOutlined />,
+              type: 'link',
+              permission: 'sop:update',
+              disabled: !['draft', 'review'].includes(record.status),
+              onClick: () => navigate(`/sop/${record.id}/edit`),
+            },
+            {
+              key: 'execute',
+              label: t('sop.execute'),
+              icon: <PlayCircleOutlined />,
+              type: 'link',
+              permission: 'sop:execute',
+              disabled: !['published', 'executing'].includes(record.status),
+              onClick: () => navigate(`/sop/${record.id}/execute`),
+            },
+            {
+              key: 'archive',
+              label: t('sop.archive'),
+              type: 'link',
+              permission: 'sop:archive',
+              disabled: !['published', 'executing'].includes(record.status),
+              confirmTitle: t('sop.ui.archiveConfirm'),
+              onClick: () => void handleArchive(record.id),
+            },
+            {
+              key: 'delete',
+              label: t('sop.delete'),
+              icon: <DeleteOutlined />,
+              type: 'link',
+              danger: true,
+              permission: 'sop:delete',
+              disabled: record.status !== 'draft',
+              confirmTitle: t('sop.ui.deleteConfirm'),
+              onClick: () => void handleDelete(record.id),
+            },
+          ]}
+        />
       ),
     },
   ];
@@ -264,15 +276,17 @@ export default function SopList() {
   const renderCard = (record: Sop) => (
     <Card
       key={record.id}
-      hoverable
       className="h-full overflow-hidden rounded-2xl"
-      onClick={() => navigate(`/sop/${record.id}`)}
-      cover={<div style={{ height: 4, background: record.industry === 'rd' ? '#165dff' : '#10b981' }} />}
+      cover={<div style={{ height: 4, background: record.industry === 'rd' ? 'var(--color-primary)' : '#10b981' }} />}
     >
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
           <Text type="secondary" className="font-mono text-xs">{record.code}</Text>
-          <Typography.Title level={5} className="!mb-1 !mt-1">{record.name}</Typography.Title>
+          <Typography.Title level={5} className="!mb-1 !mt-1">
+            <Button type="link" className="!h-auto !p-0 !text-left" onClick={() => navigate(`/sop/${record.id}`)}>
+              {record.name}
+            </Button>
+          </Typography.Title>
         </div>
         <StatusTag status={record.status} type="sop" />
       </div>
@@ -282,7 +296,7 @@ export default function SopList() {
       <Space wrap size={[6, 6]}>
         <Tag color="blue">{industryLabel(record.industry)}</Tag>
         {record.category && <Tag>{categoryLabel(record.category, record.industry)}</Tag>}
-        <Tag color={PRIORITY_COLORS[record.priority]}>{record.priority}</Tag>
+        <Tag color={PRIORITY_COLORS[record.priority]}>{priorityLabel(record.priority)}</Tag>
       </Space>
       <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
         <span>v{record.version}</span>
@@ -309,20 +323,20 @@ export default function SopList() {
           >
             <Space direction="vertical" size="middle" className="w-full">
               {items.map((record) => (
-                <Card
-                  key={record.id}
-                  size="small"
-                  hoverable
-                  className="cursor-pointer rounded-xl"
-                  onClick={() => navigate(`/sop/${record.id}`)}
-                >
-                  <div className="font-medium">{record.name}</div>
+                <div key={record.id} className="rounded-xl border border-slate-200 bg-white p-3">
+                  <Button
+                    type="link"
+                    className="!h-auto !p-0 !text-left font-medium"
+                    onClick={() => navigate(`/sop/${record.id}`)}
+                  >
+                    {record.name}
+                  </Button>
                   <div className="mt-1 font-mono text-xs text-slate-400">{record.code}</div>
                   <Space wrap size={[4, 4]} className="mt-3">
                     <Tag color="blue">{industryLabel(record.industry)}</Tag>
-                    <Tag color={PRIORITY_COLORS[record.priority]}>{record.priority}</Tag>
+                    <Tag color={PRIORITY_COLORS[record.priority]}>{priorityLabel(record.priority)}</Tag>
                   </Space>
-                </Card>
+                </div>
               ))}
               {items.length === 0 && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('sop.ui.noData')} />}
             </Space>
@@ -337,83 +351,91 @@ export default function SopList() {
       title={t('sop.center')}
       description={t('sop.ui.pageDescription')}
       extra={
-        canCreate ? (
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/sop/create')}>
-            {t('sop.create')}
-          </Button>
-        ) : null
+        <ActionButtons
+          items={[
+            {
+              key: 'create',
+              label: t('sop.create'),
+              icon: <PlusOutlined />,
+              type: 'primary',
+              size: 'middle',
+              permission: 'sop:create',
+              onClick: () => navigate('/sop/create'),
+            },
+          ]}
+        />
       }
     >
-      <Card variant="borderless" className="mb-5 rounded-2xl shadow-sm">
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-          <Space wrap size="middle">
-            <Input.Search
-              allowClear
-              value={keyword}
-              placeholder={t('sop.searchPlaceholder')}
-              style={{ width: 340 }}
-              onChange={(event) => {
-                setKeyword(event.target.value);
-                setPage(1);
-              }}
-            />
-            <Select
-              allowClear
-              placeholder={t('sop.status')}
-              value={status}
-              style={{ width: 140 }}
-              onChange={(value) => {
-                setStatus(value);
-                setPage(1);
-              }}
-              options={STATUS_COLUMNS.map((item) => ({
-                label: statusLabel(item.status),
-                value: item.status,
-              }))}
-            />
-            <Select
-              allowClear
-              showSearch
-              placeholder={t('sop.industry')}
-              value={industry}
-              style={{ width: 150 }}
-              onChange={(value) => {
-                setIndustry(value);
-                setCategory(undefined);
-                setPage(1);
-              }}
-              options={INDUSTRIES.map((item) => ({ label: industryLabel(item), value: item }))}
-            />
-            <Select
-              allowClear
-              placeholder={t('sop.category')}
-              value={category}
-              style={{ width: 160 }}
-              onChange={(value) => {
-                setCategory(value);
-                setPage(1);
-              }}
-              options={categoryOptions}
-            />
-          </Space>
+      <FilterBar
+        className="mb-5"
+        actions={(
           <Radio.Group value={viewMode} onChange={(event) => setViewMode(event.target.value)} optionType="button">
             <Radio.Button value="list"><UnorderedListOutlined /> {t('sop.ui.listView')}</Radio.Button>
             <Radio.Button value="card"><AppstoreOutlined /> {t('sop.ui.cardView')}</Radio.Button>
             <Radio.Button value="kanban"><FileTextOutlined /> {t('sop.ui.kanbanView')}</Radio.Button>
           </Radio.Group>
-        </div>
-      </Card>
+        )}
+      >
+        <Input.Search
+          allowClear
+          value={keyword}
+          placeholder={t('sop.searchPlaceholder')}
+          onChange={(event) => {
+            setKeyword(event.target.value);
+            setPage(1);
+          }}
+        />
+        <Select
+          allowClear
+          placeholder={t('sop.status')}
+          value={status}
+          onChange={(value) => {
+            setStatus(value);
+            setPage(1);
+          }}
+          options={STATUS_COLUMNS.map((item) => ({
+            label: statusLabel(item.status),
+            value: item.status,
+          }))}
+        />
+        <Select
+          allowClear
+          showSearch
+          placeholder={t('sop.industry')}
+          value={industry}
+          onChange={(value) => {
+            setIndustry(value);
+            setCategory(undefined);
+            setPage(1);
+          }}
+          options={INDUSTRIES.map((item) => ({ label: industryLabel(item), value: item }))}
+        />
+        <Select
+          allowClear
+          placeholder={t('sop.category')}
+          value={category}
+          onChange={(value) => {
+            setCategory(value);
+            setPage(1);
+          }}
+          options={categoryOptions}
+        />
+      </FilterBar>
 
-      {records.length === 0 && !isLoading ? (
-        <EmptyState title={t('sop.ui.emptyTitle')} description={t('sop.ui.emptyDescription')} />
-      ) : viewMode === 'list' ? (
+      <QueryState
+        status={isLoading ? 'loading' : listQuery.isError ? 'error' : records.length ? 'ready' : 'empty'}
+        title={t('sop.ui.emptyTitle')}
+        description={listQuery.isError ? t('sop.ui.loadFail') : t('sop.ui.emptyDescription')}
+        error={listQuery.error}
+        onRetry={() => void listQuery.refetch()}
+      >
+      {viewMode === 'list' ? (
         <Card variant="borderless" className="rounded-2xl shadow-sm">
-          <Table<Sop>
+          <ResponsiveTable<Sop>
             rowKey="id"
             loading={isLoading}
             columns={columns}
             dataSource={records}
-            scroll={{ x: 1450 }}
             pagination={{
               current: page,
               pageSize: size,
@@ -451,6 +473,7 @@ export default function SopList() {
       ) : (
         renderKanban()
       )}
+      </QueryState>
     </PageContainer>
   );
 }

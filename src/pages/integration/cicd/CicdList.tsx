@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Table, Button, Input, Select, Space, Tag, Badge, Modal, message } from 'antd';
+import { Table, Button, Input, Select, Space, Tag, Badge, Modal, message, type BadgeProps } from 'antd';
 import { PlusOutlined, SearchOutlined, DeleteOutlined, PlayCircleOutlined } from '@ant-design/icons';
 import { formatDateTime } from '@/utils/date';
 import { Link, useNavigate } from 'react-router-dom';
@@ -15,12 +15,12 @@ const typeColorMap: Record<string, string> = {
   github_actions: 'blue',
 };
 
-const statusMap: Record<string, { color: string; textKey: string }> = {
+const statusMap: Record<string, { color: BadgeProps['status']; textKey: string }> = {
   inactive: { color: 'default', textKey: 'common.inactive' },
   active: { color: 'success', textKey: 'common.active' },
 };
 
-const runStatusMap: Record<string, { color: string; textKey: string }> = {
+const runStatusMap: Record<string, { color: BadgeProps['status']; textKey: string }> = {
   pending: { color: 'default', textKey: 'cicd.runStatusPending' },
   running: { color: 'processing', textKey: 'cicd.runStatusRunning' },
   success: { color: 'success', textKey: 'cicd.runStatusSuccess' },
@@ -76,7 +76,7 @@ export default function CicdList() {
       key: 'status',
       render: (val: string) => {
         const s = statusMap[val] || { color: 'default', textKey: val };
-        return <Badge status={s.color as any} text={t(s.textKey)} />;
+        return <Badge status={s.color} text={t(s.textKey)} />;
       },
     },
     {
@@ -86,7 +86,7 @@ export default function CicdList() {
       render: (val: string) => {
         if (!val) return '-';
         const s = runStatusMap[val] || { color: 'default', textKey: val };
-        return <Badge status={s.color as any} text={t(s.textKey)} />;
+        return <Badge status={s.color} text={t(s.textKey)} />;
       },
     },
     { title: t('cicd.lastRunAt'), dataIndex: 'lastRunAt', key: 'lastRunAt', render: (v: string) => v || '-' },
@@ -94,7 +94,7 @@ export default function CicdList() {
     {
       title: t('common.actions'),
       key: 'actions',
-      render: (_: any, record: CicdPipeline) => (
+      render: (_: unknown, record: CicdPipeline) => (
         <Space>
           <Button type="link" icon={<PlayCircleOutlined />} onClick={() => handleTrigger(record.id)}>
             {t('cicd.trigger')}

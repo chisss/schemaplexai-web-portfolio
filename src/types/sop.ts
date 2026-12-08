@@ -96,7 +96,7 @@ export interface Sop {
   description?: string;
   workflowId?: string;
   workflowInstanceId?: string;
-  profileData?: Record<string, any>;
+  profileData?: Record<string, unknown>;
   sourceSpecId?: string;
   lifecycleMode?: string;
   currentNodeId?: string;
@@ -143,7 +143,7 @@ export interface SopCreateDTO {
   tags?: string[];
   description?: string;
   workflowId?: string;
-  profileData?: Record<string, any>;
+  profileData?: Record<string, unknown>;
   templateId?: string;
   checklistItems?: SopChecklistItem[];
 }
@@ -155,9 +155,9 @@ export interface SopTemplate {
   name: string;
   industry: SopIndustry;
   category?: string;
-  sectionSchema: Array<Record<string, any>>;
+  sectionSchema: Array<Record<string, unknown>>;
   defaultWorkflowId?: string;
-  checklistTemplate: Array<Record<string, any>>;
+  checklistTemplate: Array<Record<string, unknown>>;
   isBuiltin: boolean;
   usageCount: number;
   description?: string;

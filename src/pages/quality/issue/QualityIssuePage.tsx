@@ -148,7 +148,7 @@ const QualityIssuePage: React.FC = () => {
       title: t('common.actions'),
       key: 'action',
       width: 160,
-      render: (_: any, record: QualityIssue) => (
+      render: (_: unknown, record: QualityIssue) => (
         <Space size="small">
           <Button size="small" onClick={() => navigate(`/quality/issues/${record.id}`)}>{t('common.detail')}</Button>
           {record.status === 'open' && (

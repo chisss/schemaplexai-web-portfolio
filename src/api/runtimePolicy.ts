@@ -4,10 +4,10 @@ import type { R } from '@/types/common';
 import type { TenantRuntimePolicy, TenantRuntimePolicyUpdateDTO } from '@/types/runtimePolicy';
 
 export const fetchTenantRuntimePolicy = (tenantId: string) =>
-  request.get<any, R<TenantRuntimePolicy>>(`/system/tenants/${tenantId}/runtime-policy`);
+  request.get<unknown, R<TenantRuntimePolicy>>(`/system/tenants/${tenantId}/runtime-policy`);
 
 export const updateTenantRuntimePolicy = (tenantId: string, data: TenantRuntimePolicyUpdateDTO) =>
-  request.put<any, R<TenantRuntimePolicy>>(`/system/tenants/${tenantId}/runtime-policy`, data);
+  request.put<unknown, R<TenantRuntimePolicy>>(`/system/tenants/${tenantId}/runtime-policy`, data);
 
 export function useTenantRuntimePolicy(tenantId?: string | null) {
   return useQuery({

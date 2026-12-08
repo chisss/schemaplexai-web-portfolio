@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { ApartmentOutlined, SaveOutlined } from '@ant-design/icons';
-import { Alert, Button, Divider, Form, Input, Select, Space, Switch, Tag, Typography } from 'antd';
+import { Button, Divider, Form, Input, Select, Space, Switch, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
+import { FieldHelp } from '@/components/ui';
 import type { SemanticGraphNode, SemanticNodeUpdateDTO } from '@/types/semantic';
 
 interface SemanticInspectorProps {
@@ -90,9 +91,16 @@ function SemanticInspectorForm({ node, revision, editable, saving, onSave }: Req
           <strong>{t('semantic.workbench.inspector.title')}</strong>
           <span>{t(`semantic.workbench.nodes.${node.kind === 'concept' ? 'concept' : 'property'}`)}</span>
         </div>
-        <Tag color={node.kind === 'concept' ? 'blue' : 'green'}>{node.kind}</Tag>
+        <Space size={4}>
+          {!editable && (
+            <FieldHelp
+              title={t('semantic.workbench.inspector.title')}
+              content={t('semantic.workbench.inspector.readOnly')}
+            />
+          )}
+          <Tag color={node.kind === 'concept' ? 'blue' : 'green'}>{node.kind}</Tag>
+        </Space>
       </div>
-      {!editable && <Alert showIcon type="info" message={t('semantic.workbench.inspector.readOnly')} />}
       <Paragraph className="semantic-iri" copyable={{ text: node.iri }}>{node.iri}</Paragraph>
       <Form form={form} layout="vertical" disabled={!editable} requiredMark="optional">
         <Form.Item name="name" label={t('semantic.workbench.inspector.name')} rules={[{ required: true }, { max: 100 }]}>

@@ -4,7 +4,7 @@ import type { R } from '@/types/common';
 import type { HomepageAggregate, HomepageMode } from '@/types/homepage';
 
 export const fetchHomepageAggregate = (mode?: HomepageMode) =>
-  request.get<any, R<HomepageAggregate>>('/homepage/aggregate', {
+  request.get<unknown, R<HomepageAggregate>>('/homepage/aggregate', {
     params: mode ? { mode } : undefined,
   });
 

@@ -9,7 +9,7 @@ import { formatDateTime } from '@/utils/date';
 
 const { Text } = Typography;
 
-function parseBoolean(input: any, fallbackValue: boolean) {
+function parseBoolean(input: unknown, fallbackValue: boolean) {
   if (typeof input === 'boolean') {
     return input;
   }
@@ -155,7 +155,9 @@ export default function BranchRuleManagement() {
                 return (
                   <Space size={4} wrap>
                     <Tag>{t('workspace.requirePullRequest')}: {protectionRules.requirePullRequest ? t('common.yes') : t('common.no')}</Tag>
-                    <Tag>{t('workspace.minReviewers')}: {protectionRules.minReviewers ?? 0}</Tag>
+                    <Tag>{t('workspace.minReviewers')}: {
+                      typeof protectionRules.minReviewers === 'number' ? protectionRules.minReviewers : 0
+                    }</Tag>
                     <Tag>{t('workspace.requireStatusChecks')}: {protectionRules.requireStatusChecks ? t('common.yes') : t('common.no')}</Tag>
                     <Tag>{t('workspace.disallowForcePush')}: {protectionRules.disallowForcePush ? t('common.yes') : t('common.no')}</Tag>
                   </Space>
@@ -199,7 +201,7 @@ export default function BranchRuleManagement() {
         onOk={saveRule}
         confirmLoading={createRuleMutation.isPending || updateRuleMutation.isPending}
         width={700}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={form} layout="vertical">
           <Form.Item

@@ -13,7 +13,6 @@ import {
   InputNumber,
   Radio,
   Tag,
-  Alert,
   Typography,
   Divider,
   Spin,
@@ -26,11 +25,11 @@ import {
   PlusOutlined,
   DeleteOutlined,
   CheckCircleOutlined,
-  InfoCircleOutlined,
 } from '@ant-design/icons';
 import { useBeforeUnload, useBlocker, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageContainer from '@/components/PageContainer/PageContainer';
+import { ActionButtons, FieldHelp } from '@/components/ui';
 import { useAvailableTools, useCreateAgent, useSaveTeamMembers, useCreateContextBinding, useDeleteContextBinding, useSaveAgentToolBindings } from '@/api/agent';
 import { useContextList } from '@/api/context';
 import { useAiModels, useTeamTemplates, useDictItemsByCode, useModelGroups } from '@/api/system';
@@ -743,14 +742,20 @@ export default function AgentCreate() {
           />
         </Form.Item>
 
-        <Form.Item name="aiModel" label={t('agent.create.drivingModel')}>
+        <Form.Item
+          name="aiModel"
+          label={(
+            <Space size={4}>
+              {t('agent.create.drivingModel')}
+              <FieldHelp
+                mode="popover"
+                title={t('agent.create.drivingModel')}
+                content={t('agent.create.modelBindingHint')}
+              />
+            </Space>
+          )}
+        >
           <div className="space-y-2">
-            <Alert
-              type="info"
-              showIcon
-              title="模型绑定说明"
-              description="Agent 不允许直接绑定向量模型。绑定单模型时会走“路由规则”页的降级链路；绑定模型组时会按模型组内顺序逐级降级。"
-            />
             <Radio.Group
               value={aiModelType}
               onChange={(e) => {
@@ -835,14 +840,11 @@ export default function AgentCreate() {
           <div className="mb-6">
             <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8, color: 'var(--color-primary)' }}>
               {t('agent.create.capabilityConfig')}
+              <FieldHelp
+                title={t('agent.create.capabilityConfig')}
+                content={t('agent.create.soloToolBindingHint')}
+              />
             </h3>
-            <Alert
-              type="info"
-              icon={<InfoCircleOutlined />}
-              showIcon
-              title={t('agent.create.soloToolBindingHint')}
-              className="mb-4"
-            />
           </div>
           {isLoadingAvailableTools ? (
             <div style={{ textAlign: 'center', padding: 32 }}><Spin /></div>
@@ -937,17 +939,24 @@ export default function AgentCreate() {
       {/* 底部按钮 */}
       <Divider />
       <div className="flex justify-between">
-        <Button size="large" onClick={() => setCurrentStep(0)}>
-          {t('agent.create.prevStep')}
-        </Button>
-        <Button
-          size="large"
-          type="primary"
-          loading={isSavingMembers || isSavingTools}
-          onClick={handleStep2Next}
-        >
-          {t('agent.create.nextStep')}
-        </Button>
+        <ActionButtons
+          items={[{
+            key: 'prev',
+            label: t('agent.create.prevStep'),
+            size: 'large',
+            onClick: () => setCurrentStep(0),
+          }]}
+        />
+        <ActionButtons
+          items={[{
+            key: 'next',
+            label: t('agent.create.nextStep'),
+            size: 'large',
+            type: 'primary',
+            loading: isSavingMembers || isSavingTools,
+            onClick: handleStep2Next,
+          }]}
+        />
       </div>
     </Card>
   );
@@ -962,21 +971,11 @@ export default function AgentCreate() {
       <div className="mb-6">
         <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--color-primary)', marginBottom: 8 }}>
           {t('agent.create.contextBinding')}
+          <FieldHelp
+            title={t('agent.create.contextBinding')}
+            content={`${t('agent.create.contextBindingHint')} ${t('agent.create.autoInstructionsHint')}`}
+          />
         </h3>
-        <Alert
-          type="warning"
-          showIcon
-          icon={<InfoCircleOutlined />}
-          title={t('agent.create.contextBindingHint')}
-          className="mb-4"
-        />
-        <Alert
-          type="info"
-          showIcon
-          icon={<InfoCircleOutlined />}
-          title={t('agent.create.autoInstructionsHint')}
-          className="mb-4"
-        />
       </div>
 
       {/* 绑定类型切换 */}
@@ -1079,21 +1078,32 @@ export default function AgentCreate() {
       {/* 底部按钮 */}
       <Divider />
       <div className="flex justify-between">
-        <Button size="large" onClick={() => setCurrentStep(agentType === 'solo' ? 0 : 1)}>
-          {t('agent.create.prevStep')}
-        </Button>
-        <Space>
-          <Button size="large" ghost onClick={exitWizard}>
-            {t('agent.create.skipForNow')}
-          </Button>
-          <Button
-            size="large"
-            type="primary"
-            onClick={handleFinish}
-          >
-            {t('agent.create.finishConfig')}
-          </Button>
-        </Space>
+        <ActionButtons
+          items={[{
+            key: 'prev',
+            label: t('agent.create.prevStep'),
+            size: 'large',
+            onClick: () => setCurrentStep(agentType === 'solo' ? 0 : 1),
+          }]}
+        />
+        <ActionButtons
+          items={[
+            {
+              key: 'skip',
+              label: t('agent.create.skipForNow'),
+              size: 'large',
+              ghost: true,
+              onClick: exitWizard,
+            },
+            {
+              key: 'finish',
+              label: t('agent.create.finishConfig'),
+              size: 'large',
+              type: 'primary',
+              onClick: handleFinish,
+            },
+          ]}
+        />
       </div>
     </Card>
   );
@@ -1103,9 +1113,14 @@ export default function AgentCreate() {
       title={t('agent.create.title')}
       description={t('agent.create.pageDescription')}
       extra={
-        <Button icon={<ArrowLeftOutlined />} onClick={() => navigate(-1)}>
-          {t('common.back')}
-        </Button>
+        <ActionButtons
+          items={[{
+            key: 'back',
+            label: t('common.back'),
+            icon: <ArrowLeftOutlined />,
+            onClick: () => navigate(-1),
+          }]}
+        />
       }
     >
       <div className="mx-auto max-w-7xl">
@@ -1226,13 +1241,14 @@ export default function AgentCreate() {
                 </div>
               )}
 
-              <Alert
-                type="info"
-                showIcon
-                title={t('agent.create.focusHint')}
-                description={currentFocusText}
-                style={{ marginTop: 18 }}
-              />
+              <div className="mt-5 flex items-center gap-2 text-sm text-slate-500">
+                <span>{t('agent.create.focusHint')}</span>
+                <FieldHelp
+                  mode="popover"
+                  title={t('agent.create.focusHint')}
+                  content={currentFocusText}
+                />
+              </div>
             </Card>
           </div>
         </div>

@@ -35,6 +35,7 @@ import {
   BankOutlined,
   HddOutlined,
 } from '@ant-design/icons';
+import { PERMISSIONS } from './permissions';
 
 export interface NavigationItem {
   path: string;
@@ -172,20 +173,26 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
       { path: '/integration/skill', labelKey: 'menu.integrationSkill', permissionCode: 'integration:skill:list', icon: <ThunderboltOutlined /> },
       { path: '/integration/mcp', labelKey: 'menu.integrationMcp', permissionCode: 'integration:mcp:list', icon: <ToolOutlined /> },
       { path: '/integration/cicd', labelKey: 'menu.integrationCicd', permissionCode: 'integration:cicd:list', icon: <RocketOutlined /> },
+      {
+        path: '/integration/tool-governance',
+        labelKey: 'menu.integrationToolGovernance',
+        permissionCode: PERMISSIONS.integrationToolGovernanceView,
+        icon: <SafetyCertificateOutlined />,
+      },
       { path: '/integration/marketplace', labelKey: 'marketplace.title', permissionCode: 'integration:marketplace:list', icon: <RocketOutlined /> },
     ],
   },
   {
     path: '/notification',
     labelKey: 'menu.notificationManagement',
-    permissionCode: 'integration:channel:list',
+    permissionCode: PERMISSIONS.notificationInboxView,
     icon: <MessageOutlined style={iconStyle} />,
     navGroup: 'platform',
     children: [
-      { path: '/notification/inbox', labelKey: 'menu.notificationInbox', permissionCode: 'integration:channel:list', icon: <AlertOutlined /> },
-      { path: '/notification/channel', labelKey: 'menu.notificationChannel', permissionCode: 'integration:channel:list', icon: <MessageOutlined /> },
-      { path: '/notification/message-template', labelKey: 'menu.notificationMessageTemplate', permissionCode: 'integration:channel:list', icon: <MessageOutlined /> },
-      { path: '/notification/record', labelKey: 'menu.notificationRecord', permissionCode: 'integration:channel:list', icon: <AlertOutlined /> },
+      { path: '/notification/inbox', labelKey: 'menu.notificationInbox', permissionCode: PERMISSIONS.notificationInboxView, icon: <AlertOutlined /> },
+      { path: '/notification/channel', labelKey: 'menu.notificationChannel', permissionCode: PERMISSIONS.notificationChannelView, icon: <MessageOutlined /> },
+      { path: '/notification/message-template', labelKey: 'menu.notificationMessageTemplate', permissionCode: PERMISSIONS.notificationTemplateView, icon: <MessageOutlined /> },
+      { path: '/notification/record', labelKey: 'menu.notificationRecord', permissionCode: PERMISSIONS.notificationRecordView, icon: <AlertOutlined /> },
     ],
   },
   {

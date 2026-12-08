@@ -1,0 +1,48 @@
+.system-status-card {
+  height: 100%;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+}
+
+[data-theme="dark"] .system-status-card {
+  border-color: #313233;
+}
+
+.system-status-card .ant-card-body {
+  padding: 16px 20px;
+}
+
+.system-status-card__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.system-status-card__title strong {
+  font-weight: 600;
+}
+
+.system-status-card__row {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.system-status-card__label {
+  color: #4e5969;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.system-status-card__value {
+  color: #1d2129;
+  font-size: 13px;
+}
+
+[data-theme="dark"] .system-status-card__label {
+  color: #86909c;
+}
+
+[data-theme="dark"] .system-status-card__value {
+  color: #f2f3f5;
+}

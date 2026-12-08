@@ -51,8 +51,10 @@ export default function QualityIssueHandleDrawer({
 
   useEffect(() => {
     if (!open) {
-      setRemark('');
-      setAction('fix');
+      queueMicrotask(() => {
+        setRemark('');
+        setAction('fix');
+      });
     }
   }, [open]);
 

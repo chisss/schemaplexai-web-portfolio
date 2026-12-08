@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import {
-  Alert,
   Button,
   Card,
   Col,
@@ -20,6 +19,7 @@ import {
   useSaveEvaluationSetting,
 } from '@/api/evaluation';
 import EvaluationPageHeader from './components/EvaluationPageHeader';
+import { FieldHelp } from '@/components/ui';
 
 const { Paragraph, Text } = Typography;
 
@@ -82,12 +82,14 @@ export default function EvaluationSettingsPage() {
         status="ROLE-GATED"
       />
 
-      <Alert
-        type="info"
-        showIcon
-        message={t('evaluation.console.settings.hardGateTitle')}
-        description={t('evaluation.console.settings.hardGateDescription')}
-      />
+      <div className="mb-5 flex items-center gap-2 text-sm text-slate-600">
+        <span>{t('evaluation.console.settings.hardGateTitle')}</span>
+        <FieldHelp
+          mode="popover"
+          title={t('evaluation.console.settings.hardGateTitle')}
+          content={t('evaluation.console.settings.hardGateDescription')}
+        />
+      </div>
 
       <Row gutter={[20, 20]}>
         <Col xs={24} xl={12}>

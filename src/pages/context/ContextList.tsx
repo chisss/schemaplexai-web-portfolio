@@ -1,12 +1,14 @@
-import { useState, useEffect } from 'react';
-import { Table, Button, Input, Space, Tag, Card, Radio, Row, Col, Typography, Avatar, message, Modal, Select, Pagination } from 'antd';
+import { useState, useEffect, useMemo } from 'react';
+import { Button, Input, Space, Tag, Card, Radio, Row, Col, Typography, Avatar, message, Modal, Select, Pagination } from 'antd';
 import { PlusOutlined, SearchOutlined, AppstoreOutlined, UnorderedListOutlined, DatabaseOutlined, ApartmentOutlined, ClockCircleOutlined, EyeOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageContainer from '@/components/PageContainer/PageContainer';
+import { FilterBar, QueryState, ResponsiveTable } from '@/components/ui';
 import KnowledgeGraph from './KnowledgeGraph';
 import { useContextList, useDeleteContext, fetchContextRelations, useAllContexts } from '@/api/context';
 import { useAuthStore } from '@/store/useAuthStore';
+import type { Context, ContextRelation } from '@/types/context';
 import EmptyState from '@/components/EmptyState/EmptyState';
 import { formatDateTime } from '@/utils/date';
 
@@ -22,7 +24,7 @@ const LEVEL_COLOR_MAP: Record<string, string> = {
 /** contextLevel → Avatar 背景色和图标色 */
 const LEVEL_AVATAR_MAP: Record<string, { bg: string; color: string }> = {
   global: { bg: '#f3e8ff', color: 'var(--color-purple)' },
-  project: { bg: '#e0f2fe', color: '#165DFF' },
+  project: { bg: 'var(--color-primary-bg)', color: 'var(--color-primary)' },
   task: { bg: '#cffafe', color: '#0284c7' },
   agent: { bg: '#ffedd5', color: '#FF7D00' },
 };
@@ -30,7 +32,7 @@ const LEVEL_AVATAR_MAP: Record<string, { bg: string; color: string }> = {
 /** contextLevel → 卡片顶部色条 hex */
 const LEVEL_HEX_MAP: Record<string, string> = {
   global: '#8b5cf6',
-  project: '#165DFF',
+  project: 'var(--color-primary)',
   task: '#0284c7',
   agent: '#FF7D00',
 };
@@ -51,20 +53,25 @@ export default function ContextList() {
   const canDelete = hasPermission('context:delete');
   const [viewMode, setViewMode] = useState<'list' | 'card'>('list');
   const [queryParams, setQueryParams] = useState<{ page: number; size: number; keyword?: string; contextLevel?: string }>({ page: 1, size: 10 });
-  const { data: contextData, isLoading } = useContextList(queryParams);
-  const { data: allContextData, isLoading: allLoading } = useAllContexts();
+  const contextQuery = useContextList(queryParams);
+  const allContextQuery = useAllContexts();
+  const { data: contextData, isLoading } = contextQuery;
+  const { data: allContextData, isLoading: allLoading } = allContextQuery;
   const deleteContextMutation = useDeleteContext();
 
   // 使用全量数据构建知识图谱
-  const allContextRecords = allContextData?.records || [];
+  const allContextRecords = useMemo(
+    () => allContextData?.records ?? [],
+    [allContextData?.records],
+  );
 
   // 聚合所有上下文的关联关系，用于知识图谱实线边
-  const [allRelations, setAllRelations] = useState<any[]>([]);
+  const [allRelations, setAllRelations] = useState<ContextRelation[]>([]);
   useEffect(() => {
     if (!allContextRecords.length) return;
-    Promise.all(allContextRecords.map((ctx: any) => fetchContextRelations(ctx.id).catch(() => [])))
+    Promise.all(allContextRecords.map((ctx) => fetchContextRelations(ctx.id).catch(() => [])))
       .then((results) => {
-        const merged: any[] = [];
+        const merged: ContextRelation[] = [];
         const seen = new Set<string>();
         for (const list of results) {
           for (const rel of list) {
@@ -76,7 +83,7 @@ export default function ContextList() {
         }
         setAllRelations(merged);
       });
-  }, [allContextRecords.length]);
+  }, [allContextRecords]);
 
   // 筛选表单状态
   const [filterKeyword, setFilterKeyword] = useState('');
@@ -98,7 +105,7 @@ export default function ContextList() {
       key: 'name',
       width: 160,
       ellipsis: true,
-      render: (text: string, record: any) => (
+      render: (text: string, record: Context) => (
         <Link to={`/context/${record.id}`} className="font-medium text-primary">
           {text}
         </Link>
@@ -136,7 +143,7 @@ export default function ContextList() {
       dataIndex: 'vectorStatus',
       key: 'vectorStatus',
       width: 150,
-      render: (_: string, record: any) => {
+      render: (_: string, record: Context) => {
         const status = VECTOR_STATUS_MAP[record.vectorStatus || 'none'] || VECTOR_STATUS_MAP.none;
         return (
           <Space size={6}>
@@ -162,7 +169,7 @@ export default function ContextList() {
       fixed: 'right' as const,
       onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
       onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
-      render: (_: any, record: any) => (
+      render: (_: unknown, record: Context) => (
         <Space size={8} wrap={false}>
           <Button
             type="link"
@@ -253,11 +260,10 @@ export default function ContextList() {
         {viewMode === 'list' ? (
         <Card variant="borderless" className="shadow-sm" style={{ borderRadius: 12 }}>
           {/* 搜索筛选区 */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 20, paddingBottom: 16, borderBottom: '1px solid var(--color-border)' }}>
+          <FilterBar className="mb-4">
             <Select
               allowClear
               placeholder={t('context.allLevel')}
-              style={{ width: 160 }}
               value={filterLevel}
               onChange={(val) => setFilterLevel(val)}
             >
@@ -269,21 +275,26 @@ export default function ContextList() {
             <Input
               placeholder={t('context.searchPlaceholder')}
               prefix={<SearchOutlined style={{ color: 'var(--color-text-tertiary)' }} />}
-              style={{ width: 240 }}
               value={filterKeyword}
               onChange={(e) => setFilterKeyword(e.target.value)}
               onPressEnter={handleSearch}
             />
             <Button type="primary" onClick={handleSearch}>{t('common.search')}</Button>
-          </div>
+          </FilterBar>
           {/* 表格 */}
-          <Table
+          <QueryState
+            status={isLoading ? 'loading' : contextQuery.isError ? 'error' : data.length ? 'ready' : 'empty'}
+            title={t('context.noContexts')}
+            description={contextQuery.isError ? t('context.loadFailed') : t('context.noContextsDesc')}
+            error={contextQuery.error}
+            onRetry={() => void contextQuery.refetch()}
+          >
+          <ResponsiveTable
             className="fixed-columns-table"
             columns={columns}
             dataSource={data}
             rowKey="id"
             loading={isLoading}
-            scroll={{ x: 900 }}
             pagination={{
               current: queryParams.page,
               pageSize: queryParams.size,
@@ -293,6 +304,7 @@ export default function ContextList() {
               onChange: (page, size) => setQueryParams(prev => ({ ...prev, page, size })),
             }}
           />
+          </QueryState>
         </Card>
       ) : data.length === 0 ? (
         <Card variant="borderless" className="shadow-sm rounded-xl">
@@ -309,7 +321,7 @@ export default function ContextList() {
             {data.map(item => {
             const levelKey = item.contextLevel;
             const accentColor = LEVEL_HEX_MAP[levelKey] || '#86909C';
-            const avatarStyle = LEVEL_AVATAR_MAP[levelKey] || { bg: '#f0f4ff', color: '#165DFF' };
+            const avatarStyle = LEVEL_AVATAR_MAP[levelKey] || { bg: 'var(--color-primary-bg)', color: 'var(--color-primary)' };
             const levelLabelMap: Record<string, string> = {
               'global': t('context.levelGlobal'),
               'project': t('context.levelProject'),
@@ -334,9 +346,11 @@ export default function ContextList() {
                     <Button type="link" icon={<EyeOutlined />} onClick={() => navigate(`/context/${item.id}`)} key="detail" style={{ color: 'var(--color-primary)' }}>
                       {t('common.detail')}
                     </Button>,
-                    <Button type="link" icon={<EditOutlined />} onClick={() => navigate(`/context/${item.id}/edit`)} key="edit" style={{ color: 'var(--color-text-secondary)' }}>
-                      {t('common.edit')}
-                    </Button>,
+                    ...(canUpdate ? [
+                      <Button type="link" icon={<EditOutlined />} onClick={() => navigate(`/context/${item.id}/edit`)} key="edit" style={{ color: 'var(--color-text-secondary)' }}>
+                        {t('common.edit')}
+                      </Button>,
+                    ] : []),
                   ]}
                 >
                   {/* 内容区 */}

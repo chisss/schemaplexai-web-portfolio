@@ -56,10 +56,11 @@ export default function MemberContextConfigModal({
     if (!open) {
       return;
     }
-    setBindings(existingBindings.map((item, index) => ({
+    const nextBindings = existingBindings.map((item, index) => ({
       ...item,
       sortOrder: item.sortOrder ?? index,
-    })));
+    }));
+    queueMicrotask(() => setBindings(nextBindings));
   }, [existingBindings, open]);
 
   const contextOptions = useMemo(

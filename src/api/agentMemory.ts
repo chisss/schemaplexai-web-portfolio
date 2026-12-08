@@ -35,7 +35,7 @@ export interface AgentMemoryQuery {
 }
 
 export function fetchAgentMemories(params: AgentMemoryQuery) {
-  return request.get<any, R<PageResult<AgentMemory>>>('/agent-memories', { params });
+  return request.get<unknown, R<PageResult<AgentMemory>>>('/agent-memories', { params });
 }
 
 export function deleteAgentMemory(id: string) {
@@ -64,15 +64,15 @@ export interface AgentFact {
 }
 
 export function fetchAgentFacts(agentId: string) {
-  return request.get<any, R<AgentFact[]>>(`/agents/${agentId}/facts`);
+  return request.get<unknown, R<AgentFact[]>>(`/agents/${agentId}/facts`);
 }
 
 export function saveAgentFact(agentId: string, key: string, value: unknown) {
-  return request.put<any, R<void>>(`/agents/${agentId}/facts/${encodeURIComponent(key)}`, value);
+  return request.put<unknown, R<void>>(`/agents/${agentId}/facts/${encodeURIComponent(key)}`, value);
 }
 
 export function deleteAgentFact(agentId: string, key: string) {
-  return request.delete<any, R<void>>(`/agents/${agentId}/facts/${encodeURIComponent(key)}`);
+  return request.delete<unknown, R<void>>(`/agents/${agentId}/facts/${encodeURIComponent(key)}`);
 }
 
 export function useAgentFacts(agentId?: string) {

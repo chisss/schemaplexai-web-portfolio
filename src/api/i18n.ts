@@ -8,8 +8,8 @@ import type { I18nLocale } from '@/types/i18n';
 
 /** 获取支持的语言列表 */
 export const fetchI18nLocales = () =>
-  request.get<any, R<I18nLocale[]>>('/i18n/locales');
+  request.get<unknown, R<I18nLocale[]>>('/i18n/locales');
 
 /** 获取翻译文案 */
 export const fetchI18nMessages = (locale: string) =>
-  request.get<any, R<Record<string, any>>>('/i18n/messages', { params: { locale } });
+  request.get<unknown, R<Record<string, unknown>>>('/i18n/messages', { params: { locale } });

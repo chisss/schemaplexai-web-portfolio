@@ -75,7 +75,7 @@ const DISABLED_ACTION_BUTTON_STYLE: React.CSSProperties = {
 };
 
 const START_ACTION_BUTTON_STYLE: React.CSSProperties = {
-  background: 'linear-gradient(135deg, #165DFF 0%, #0E42D2 100%)',
+  background: 'linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%)',
   border: 'none',
 };
 

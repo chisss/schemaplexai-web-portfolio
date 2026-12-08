@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Alert, Card, Descriptions, Button, Tag, Space, Tabs, Table, Spin, Modal,
   Form, Input, Select, Upload, message, Popconfirm, Typography,
 } from 'antd';
+import type { UploadProps } from 'antd';
 import {
   ArrowLeftOutlined, EditOutlined, PlusOutlined,
   CameraOutlined, UndoOutlined, EyeOutlined, UploadOutlined, DownloadOutlined,
@@ -195,7 +196,7 @@ export default function ContextDetail() {
       title: '向量状态',
       key: 'vectorStatus',
       width: 180,
-      render: (_: any, record: ContextItem) => {
+      render: (_: unknown, record: ContextItem) => {
         const status = VECTOR_STATUS_MAP[record.vectorStatus || 'none'] || VECTOR_STATUS_MAP.none;
         return (
           <Space size={6}>
@@ -218,7 +219,7 @@ export default function ContextDetail() {
       title: t('common.actions'),
       key: 'action',
       width: 200,
-      render: (_: any, record: ContextItem) => (
+      render: (_: unknown, record: ContextItem) => (
         <Space size="middle">
           <Button type="link" size="small" icon={<EyeOutlined />} onClick={() => setViewItem(record)}>
             {t('common.view')}
@@ -276,7 +277,7 @@ export default function ContextDetail() {
       title: t('common.actions'),
       key: 'action',
       width: 180,
-      render: (_: any, record: ContextSnapshot) => (
+      render: (_: unknown, record: ContextSnapshot) => (
         <Space>
           <Button type="link" size="small" icon={<EyeOutlined />} onClick={() => setViewSnapshot(record)}>
             {t('common.view')}
@@ -356,7 +357,7 @@ export default function ContextDetail() {
       title: '操作',
       key: 'action',
       width: 80,
-      render: (_: any, record: KnowledgeDocument) => (
+      render: (_: unknown, record: KnowledgeDocument) => (
         record.status === 'completed' ? (
           <Button
             type="link"
@@ -378,7 +379,7 @@ export default function ContextDetail() {
     },
   ];
 
-  const handleUploadKnowledge = async (options: any) => {
+  const handleUploadKnowledge: NonNullable<UploadProps['customRequest']> = async (options) => {
     const file = options.file as File;
     try {
       await uploadKnowledgeMutation.mutateAsync({ contextId, file });
@@ -386,7 +387,7 @@ export default function ContextDetail() {
       options.onSuccess?.({}, file);
     } catch (error) {
       message.error(`文档「${file.name}」上传失败`);
-      options.onError?.(error);
+      options.onError?.(error instanceof Error ? error : new Error(String(error)));
     }
   };
 
@@ -439,6 +440,11 @@ export default function ContextDetail() {
     },
   ];
 
+  const knowledgeSignature = useMemo(
+    () => knowledgeDocuments.map((document) => `${document.id}:${document.status}:${document.chunkCount ?? 0}`).join('|'),
+    [knowledgeDocuments],
+  );
+
   useEffect(() => {
     if (!contextId) {
       return;
@@ -447,8 +453,7 @@ export default function ContextDetail() {
   }, [
     contextId,
     refetchContextDetail,
-    knowledgeDocuments.length,
-    knowledgeDocuments.map((document) => `${document.id}:${document.status}:${document.chunkCount ?? 0}`).join('|'),
+    knowledgeSignature,
   ]);
 
   // ====== Tab 配置 ======

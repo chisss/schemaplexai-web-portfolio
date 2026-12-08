@@ -2,7 +2,7 @@
  * 分支树弹窗组件
  * 使用 Mermaid.js 渲染 Git 分支图
  */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal, Spin, Typography, Tag, Space, Empty, Card, Divider } from 'antd';
 import { BranchesOutlined, CheckCircleOutlined, TagOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
@@ -26,9 +26,9 @@ const ensureMermaidInited = () => {
     startOnLoad: false,
     theme: 'base',
     themeVariables: {
-      primaryColor: '#1677ff',
+      primaryColor: 'var(--color-primary)',
       primaryTextColor: '#fff',
-      primaryBorderColor: '#1677ff',
+      primaryBorderColor: 'var(--color-primary)',
       lineColor: '#8c8c8c',
       secondaryColor: '#52c41a',
       tertiaryColor: '#faad14',
@@ -68,7 +68,7 @@ export default function BranchTreeModal({ workspaceId, open, onClose, focusBranc
   }, []);
 
   // 生成 Mermaid gitGraph 定义
-  const generateGitGraph = () => {
+  const generateGitGraph = useCallback(() => {
     if (!branches || branches.length === 0) return '';
 
     const masterBranch = branches.find(b => b.name === 'master');
@@ -105,24 +105,24 @@ export default function BranchTreeModal({ workspaceId, open, onClose, focusBranc
     });
 
     return graph;
-  };
+  }, [branches]);
 
   // 渲染 mermaid 图（带竞态保护）
   useEffect(() => {
     if (!open || !branches || branches.length === 0 || !mermaidRef.current) {
-      setRendered(false);
+      queueMicrotask(() => setRendered(false));
       return;
     }
 
     const graphDefinition = generateGitGraph();
     if (!graphDefinition) {
-      setRendered(false);
+      queueMicrotask(() => setRendered(false));
       return;
     }
 
     // 递增版本号，用于检测竞态
     const renderVersion = ++renderVersionRef.current;
-    setRendered(false);
+    queueMicrotask(() => setRendered(false));
 
     mermaid.render(`mermaid-gitgraph-${workspaceId}-${renderVersion}`, graphDefinition)
       .then(({ svg }) => {
@@ -143,13 +143,13 @@ export default function BranchTreeModal({ workspaceId, open, onClose, focusBranc
       // 组件卸载或重新渲染时递增版本号，使旧渲染无效
       renderVersionRef.current += 1;
     };
-  }, [open, branches, workspaceId]);
+  }, [open, branches, generateGitGraph, workspaceId]);
 
   // Modal 关闭时清理
   useEffect(() => {
     if (!open && mermaidRef.current) {
       mermaidRef.current.innerHTML = '';
-      setRendered(false);
+      queueMicrotask(() => setRendered(false));
     }
   }, [open]);
 
@@ -235,7 +235,7 @@ export default function BranchTreeModal({ workspaceId, open, onClose, focusBranc
                     background: branch.name === focusBranch ? '#e6f7ff' :
                                branch.isCurrent ? '#f6ffed' :
                                branch.name === 'master' ? '#fafafa' : 'transparent',
-                    border: branch.name === focusBranch ? '1px solid #1677ff' : '1px solid transparent',
+                    border: branch.name === focusBranch ? '1px solid var(--color-primary)' : '1px solid transparent',
                   }}
                 >
                   <Space>

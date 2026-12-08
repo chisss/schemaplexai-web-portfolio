@@ -29,7 +29,7 @@ export default function WorkflowInstanceDetail() {
     cancelled: 'default',
   };
 
-  const timelineItems = (executions || []).map((exec: any) => ({
+  const timelineItems = (executions || []).map((exec) => ({
     key: exec.id,
     icon:
       exec.status === 'completed' ? <CheckCircleOutlined /> :

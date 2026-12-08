@@ -5,6 +5,10 @@ import { useRef, useState } from 'react';
 import PageContainer from '@/components/PageContainer/PageContainer';
 import { useDeleteMcpServer, useDiscoverMcpServerTools, useHealthCheckMcpServer, useMcpServerDetail, useUpdateMcpServer } from '@/api/mcp';
 import { DATABASE_PRESET_OPTIONS } from './mcpPresetConfig';
+import type {
+  McpServerType,
+  McpTransportType,
+} from '@/types/integration';
 
 const { Text } = Typography;
 const { TextArea } = Input;
@@ -98,10 +102,10 @@ export default function McpServerDetail() {
           name: values.name?.trim(),
           description: values.description?.trim(),
           url: values.url?.trim(),
-          transportType: values.transportType as any,
+          transportType: values.transportType as McpTransportType | undefined,
           authType: values.authType,
           status: values.status,
-          serverType: values.serverType as any,
+          serverType: values.serverType as McpServerType | undefined,
           presetCode: values.presetCode,
           authConfig:
             values.authConfigJson !== initialMaskedRef.current.authConfigJson
@@ -221,7 +225,7 @@ export default function McpServerDetail() {
               { title: '工具名', dataIndex: 'name', key: 'name' },
               { title: '描述', dataIndex: 'description', key: 'description' },
             ]}
-            dataSource={(server.tools as any[] | undefined) ?? []}
+            dataSource={server.tools ?? []}
             pagination={false}
           />
         </Card>

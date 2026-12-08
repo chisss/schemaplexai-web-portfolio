@@ -1,6 +1,7 @@
 import { DatabaseOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons';
-import { Alert, Button, Input, Popconfirm, Select, Space, Tag } from 'antd';
+import { Button, Input, Popconfirm, Select, Space, Tag } from 'antd';
 import { useTranslation } from 'react-i18next';
+import { FieldHelp } from '@/components/ui';
 import type { OntologyConfiguration, OntologyDataType, OntologyQueryProfile, OntologySchemaSnapshot } from '@/types/semantic';
 
 interface Props {
@@ -61,12 +62,14 @@ export default function OntologyQueryProfileEditor({ configuration, snapshot, di
   return (
     <section className="ontology-panel ontology-query-profile">
       <div className="ontology-panel-heading">
-        <h2><DatabaseOutlined /> {t('title')}</h2>
+        <h2>
+          <DatabaseOutlined /> {t('title')}
+          <FieldHelp title={t('title')} content={t('sourceRequired')} />
+        </h2>
         {profile && !disabled && <Popconfirm title={t('clearConfirm')} onConfirm={() => onChange(undefined)}>
           <Button type="text" danger size="small" icon={<DeleteOutlined />}>{t('clear')}</Button>
         </Popconfirm>}
       </div>
-      {!eligible && !profile && <Alert type="info" showIcon title={t('sourceRequired')} />}
       {!profile && eligible && (
         <div>
           <p className="ontology-muted">{t('intro')}</p>

@@ -6,7 +6,7 @@ import request from './request';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { R, PageResult } from '@/types/common';
 import type {
-  User, UserCreateDTO, UserUpdateDTO, UserQueryDTO,
+  User, UserCreateDTO, UserUpdateDTO, UserQueryDTO, Permission,
   Role, RoleCreateDTO, RoleUpdateDTO, RoleQueryDTO,
   Menu, MenuCreateDTO, MenuUpdateDTO,
   Tenant, TenantCreateDTO, TenantUpdateDTO,
@@ -23,147 +23,147 @@ import type {
 // ============ 用户管理 ============
 
 export const fetchUsers = (params: UserQueryDTO) =>
-  request.get<any, R<PageResult<User>>>('/system/users', { params });
+  request.get<unknown, R<PageResult<User>>>('/system/users', { params });
 
 export const fetchUserDetail = (id: string) =>
-  request.get<any, R<User>>(`/system/users/${id}`);
+  request.get<unknown, R<User>>(`/system/users/${id}`);
 
 export const createUser = (data: UserCreateDTO) =>
-  request.post<any, R<User>>('/system/users', data);
+  request.post<unknown, R<User>>('/system/users', data);
 
 export const updateUser = (id: string, data: UserUpdateDTO) =>
-  request.put<any, R<User>>(`/system/users/${id}`, data);
+  request.put<unknown, R<User>>(`/system/users/${id}`, data);
 
 export const deleteUser = (id: string) =>
-  request.delete<any, R<void>>(`/system/users/${id}`);
+  request.delete<unknown, R<void>>(`/system/users/${id}`);
 
 export const resetUserPassword = (id: string, newPassword: string) =>
-  request.put<any, R<void>>(`/system/users/${id}/password/reset`, JSON.stringify(newPassword), {
+  request.put<unknown, R<void>>(`/system/users/${id}/password/reset`, JSON.stringify(newPassword), {
     headers: { 'Content-Type': 'application/json' },
   });
 
 // ============ 角色管理 ============
 
 export const fetchRoles = (params: RoleQueryDTO) =>
-  request.get<any, R<PageResult<Role>>>('/system/roles', { params });
+  request.get<unknown, R<PageResult<Role>>>('/system/roles', { params });
 
 export const fetchAllRoles = () =>
-  request.get<any, R<Role[]>>('/system/roles/all');
+  request.get<unknown, R<Role[]>>('/system/roles/all');
 
 export const fetchRoleDetail = (id: string) =>
-  request.get<any, R<Role>>(`/system/roles/${id}`);
+  request.get<unknown, R<Role>>(`/system/roles/${id}`);
 
 export const createRole = (data: RoleCreateDTO) =>
-  request.post<any, R<Role>>('/system/roles', data);
+  request.post<unknown, R<Role>>('/system/roles', data);
 
 export const updateRole = (id: string, data: RoleUpdateDTO) =>
-  request.put<any, R<Role>>(`/system/roles/${id}`, data);
+  request.put<unknown, R<Role>>(`/system/roles/${id}`, data);
 
 export const deleteRole = (id: string) =>
-  request.delete<any, R<void>>(`/system/roles/${id}`);
+  request.delete<unknown, R<void>>(`/system/roles/${id}`);
 
 export const updateRoleStatus = (id: string, status: string) =>
-  request.put<any, R<void>>(`/system/roles/${id}/status`, { status });
+  request.put<unknown, R<void>>(`/system/roles/${id}/status`, { status });
 
 // ============ 菜单管理 ============
 
 export const fetchMenuTree = () =>
-  request.get<any, R<Menu[]>>('/system/menus/tree');
+  request.get<unknown, R<Menu[]>>('/system/menus/tree');
 
 export const fetchUserMenuTree = () =>
-  request.get<any, R<Menu[]>>('/system/menus/user-tree');
+  request.get<unknown, R<Menu[]>>('/system/menus/user-tree');
 
 export const fetchMenuDetail = (id: string) =>
-  request.get<any, R<Menu>>(`/system/menus/${id}`);
+  request.get<unknown, R<Menu>>(`/system/menus/${id}`);
 
 export const createMenu = (data: MenuCreateDTO) =>
-  request.post<any, R<Menu>>('/system/menus', data);
+  request.post<unknown, R<Menu>>('/system/menus', data);
 
 export const updateMenu = (id: string, data: MenuUpdateDTO) =>
-  request.put<any, R<Menu>>(`/system/menus/${id}`, data);
+  request.put<unknown, R<Menu>>(`/system/menus/${id}`, data);
 
 export const deleteMenu = (id: string) =>
-  request.delete<any, R<void>>(`/system/menus/${id}`);
+  request.delete<unknown, R<void>>(`/system/menus/${id}`);
 
 // ============ 租户管理 ============
 
 export const fetchTenants = (params: { page?: number; size?: number; keyword?: string }) =>
-  request.get<any, R<PageResult<Tenant>>>('/system/tenants', { params });
+  request.get<unknown, R<PageResult<Tenant>>>('/system/tenants', { params });
 
 export const fetchTenantDetail = (id: string) =>
-  request.get<any, R<Tenant>>(`/system/tenants/${id}`);
+  request.get<unknown, R<Tenant>>(`/system/tenants/${id}`);
 
 export const createTenant = (data: TenantCreateDTO) =>
-  request.post<any, R<Tenant>>('/system/tenants', data);
+  request.post<unknown, R<Tenant>>('/system/tenants', data);
 
 export const updateTenant = (id: string, data: TenantUpdateDTO) =>
-  request.put<any, R<Tenant>>(`/system/tenants/${id}`, data);
+  request.put<unknown, R<Tenant>>(`/system/tenants/${id}`, data);
 
 export const deleteTenant = (id: string) =>
-  request.delete<any, R<void>>(`/system/tenants/${id}`);
+  request.delete<unknown, R<void>>(`/system/tenants/${id}`);
 
 export const updateTenantStatus = (id: string, status: string) =>
-  request.put<any, R<void>>(`/system/tenants/${id}/status`, { status });
+  request.put<unknown, R<void>>(`/system/tenants/${id}/status`, { status });
 
 // ============ AI 模型管理 ============
 
 /** 获取活跃AI模型列表 */
 export const fetchAiModels = () =>
-  request.get<any, R<AiModel[]>>('/system/models');
+  request.get<unknown, R<AiModel[]>>('/system/models');
 
 /** 获取全部AI模型（含inactive） */
 export const fetchAllAiModels = () =>
-  request.get<any, R<AiModel[]>>('/system/models/all');
+  request.get<unknown, R<AiModel[]>>('/system/models/all');
 
 /** 获取AI模型详情 */
 export const fetchAiModelDetail = (id: string) =>
-  request.get<any, R<AiModel>>(`/system/models/${id}`);
+  request.get<unknown, R<AiModel>>(`/system/models/${id}`);
 
 /** 创建AI模型 */
 export const createAiModel = (data: AiModelCreateDTO) =>
-  request.post<any, R<AiModel>>('/system/models', data);
+  request.post<unknown, R<AiModel>>('/system/models', data);
 
 /** 更新AI模型 */
 export const updateAiModel = (id: string, data: AiModelUpdateDTO) =>
-  request.put<any, R<AiModel>>(`/system/models/${id}`, data);
+  request.put<unknown, R<AiModel>>(`/system/models/${id}`, data);
 
 /** 删除AI模型 */
 export const deleteAiModel = (id: string) =>
-  request.delete<any, R<void>>(`/system/models/${id}`);
+  request.delete<unknown, R<void>>(`/system/models/${id}`);
 
 /** 停用AI模型并清理引用 */
 export const disableAiModel = (id: string) =>
-  request.put<any, R<void>>(`/system/models/${id}/disable`);
+  request.put<unknown, R<void>>(`/system/models/${id}/disable`);
 
 /** 测试AI模型连通性 */
 export const testModelConnectivity = (id: string) =>
-  request.post<any, R<ConnectivityTestResult>>(`/system/models/${id}/test-connectivity`);
+  request.post<unknown, R<ConnectivityTestResult>>(`/system/models/${id}/test-connectivity`);
 
 // ============ AI 模型路由 ============
 
 /** 获取路由规则列表 */
 export const fetchRoutes = () =>
-  request.get<any, R<AiModelRoute[]>>('/system/routes');
+  request.get<unknown, R<AiModelRoute[]>>('/system/routes');
 
 /** 获取路由规则详情 */
 export const fetchRouteDetail = (id: string) =>
-  request.get<any, R<AiModelRoute>>(`/system/routes/${id}`);
+  request.get<unknown, R<AiModelRoute>>(`/system/routes/${id}`);
 
 /** 创建路由规则 */
 export const createRoute = (data: AiModelRouteCreateDTO) =>
-  request.post<any, R<AiModelRoute>>('/system/routes', data);
+  request.post<unknown, R<AiModelRoute>>('/system/routes', data);
 
 /** 更新路由规则 */
 export const updateRoute = (id: string, data: AiModelRouteUpdateDTO) =>
-  request.put<any, R<AiModelRoute>>(`/system/routes/${id}`, data);
+  request.put<unknown, R<AiModelRoute>>(`/system/routes/${id}`, data);
 
 /** 删除路由规则 */
 export const deleteRoute = (id: string) =>
-  request.delete<any, R<void>>(`/system/routes/${id}`);
+  request.delete<unknown, R<void>>(`/system/routes/${id}`);
 
 /** 获取路由分析 */
 export const fetchRouteAnalysis = () =>
-  request.get<any, R<RouteAnalysis>>('/system/routes/analysis');
+  request.get<unknown, R<RouteAnalysis>>('/system/routes/analysis');
 
 // ============ RAG 管理（v2 已迁至 @/api/rag，此处仅保持旧引用可用） ============
 
@@ -180,11 +180,11 @@ export {
 
 /** 获取团队模板列表 */
 export const fetchTeamTemplates = () =>
-  request.get<any, R<TeamTemplate[]>>('/system/team-templates');
+  request.get<unknown, R<TeamTemplate[]>>('/system/team-templates');
 
 /** 获取团队模板详情（按code） */
 export const fetchTeamTemplateByCode = (code: string) =>
-  request.get<any, R<TeamTemplate>>(`/system/team-templates/${code}`);
+  request.get<unknown, R<TeamTemplate>>(`/system/team-templates/${code}`);
 
 // ============ TanStack Query Hooks ============
 
@@ -499,28 +499,28 @@ export function useTeamTemplates() {
 // ============ 字典 ============
 
 export const fetchDicts = (type?: string) =>
-  request.get<any, R<SysDict[]>>('/system/dicts', { params: type ? { type } : undefined });
+  request.get<unknown, R<SysDict[]>>('/system/dicts', { params: type ? { type } : undefined });
 
 export const fetchDictItems = (dictCode: string) =>
-  request.get<any, R<DictItem[]>>(`/system/dicts/${dictCode}/items`);
+  request.get<unknown, R<DictItem[]>>(`/system/dicts/${dictCode}/items`);
 
 export const createDict = (data: Pick<SysDict, 'dictName' | 'dictCode' | 'dictType'> & { remark?: string }) =>
-  request.post<any, R<SysDict>>('/system/dicts', data);
+  request.post<unknown, R<SysDict>>('/system/dicts', data);
 
 export const updateDict = (id: string, data: Partial<Pick<SysDict, 'dictName' | 'dictCode' | 'dictType' | 'remark' | 'status'>>) =>
-  request.put<any, R<SysDict>>(`/system/dicts/${id}`, data);
+  request.put<unknown, R<SysDict>>(`/system/dicts/${id}`, data);
 
 export const deleteDict = (id: string) =>
-  request.delete<any, R<void>>(`/system/dicts/${id}`);
+  request.delete<unknown, R<void>>(`/system/dicts/${id}`);
 
-export const createDictItem = (dictCode: string, data: Pick<DictItem, 'itemLabel' | 'itemValue'> & { description?: string; sortOrder?: number; extra?: Record<string, any> }) =>
-  request.post<any, R<DictItem>>(`/system/dicts/${dictCode}/items`, data);
+export const createDictItem = (dictCode: string, data: Pick<DictItem, 'itemLabel' | 'itemValue'> & { description?: string; sortOrder?: number; extra?: Record<string, unknown> }) =>
+  request.post<unknown, R<DictItem>>(`/system/dicts/${dictCode}/items`, data);
 
-export const updateDictItem = (id: string, data: Partial<Pick<DictItem, 'itemLabel' | 'itemValue' | 'description' | 'sortOrder' | 'status'> & { extra?: Record<string, any> }>) =>
-  request.put<any, R<DictItem>>(`/system/dicts/items/${id}`, data);
+export const updateDictItem = (id: string, data: Partial<Pick<DictItem, 'itemLabel' | 'itemValue' | 'description' | 'sortOrder' | 'status'> & { extra?: Record<string, unknown> }>) =>
+  request.put<unknown, R<DictItem>>(`/system/dicts/items/${id}`, data);
 
 export const deleteDictItem = (id: string) =>
-  request.delete<any, R<void>>(`/system/dicts/items/${id}`);
+  request.delete<unknown, R<void>>(`/system/dicts/items/${id}`);
 
 export function useDicts(type?: string) {
   return useQuery({
@@ -598,30 +598,30 @@ export function useDeleteDictItem() {
 // ============ 国际化管理（i18n admin） ============
 
 export const fetchI18nLocales = () =>
-  request.get<any, R<I18nLocale[]>>('/system/i18n/locales');
+  request.get<unknown, R<I18nLocale[]>>('/system/i18n/locales');
 
 export const createI18nLocale = (data: Omit<I18nLocale, 'id' | 'createdAt' | 'updatedAt'>) =>
-  request.post<any, R<I18nLocale>>('/system/i18n/locales', data);
+  request.post<unknown, R<I18nLocale>>('/system/i18n/locales', data);
 
 export const updateI18nLocale = (id: number, data: Partial<Omit<I18nLocale, 'id' | 'createdAt' | 'updatedAt'>>) =>
-  request.put<any, R<I18nLocale>>(`/system/i18n/locales/${id}`, data);
+  request.put<unknown, R<I18nLocale>>(`/system/i18n/locales/${id}`, data);
 
 export const deleteI18nLocale = (id: number) =>
-  request.delete<any, R<void>>(`/system/i18n/locales/${id}`);
+  request.delete<unknown, R<void>>(`/system/i18n/locales/${id}`);
 
 export const fetchI18nMessages = (locale: string, msgKey?: string, page = 1, size = 20) =>
-  request.get<any, R<MpPage<I18nMessage>>>('/system/i18n/messages', {
+  request.get<unknown, R<MpPage<I18nMessage>>>('/system/i18n/messages', {
     params: { locale, msgKey, page, size },
   });
 
 export const createI18nMessage = (data: Omit<I18nMessage, 'id' | 'createdAt' | 'updatedAt'>) =>
-  request.post<any, R<I18nMessage>>('/system/i18n/messages', data);
+  request.post<unknown, R<I18nMessage>>('/system/i18n/messages', data);
 
 export const updateI18nMessage = (id: number, data: Pick<I18nMessage, 'msgValue' | 'description'>) =>
-  request.put<any, R<I18nMessage>>(`/system/i18n/messages/${id}`, data);
+  request.put<unknown, R<I18nMessage>>(`/system/i18n/messages/${id}`, data);
 
 export const deleteI18nMessage = (id: number) =>
-  request.delete<any, R<void>>(`/system/i18n/messages/${id}`);
+  request.delete<unknown, R<void>>(`/system/i18n/messages/${id}`);
 
 export function useI18nLocales() {
   return useQuery({
@@ -695,7 +695,7 @@ export function useDeleteI18nMessage() {
 
 // -- 权限 --
 export const fetchAllPermissions = () =>
-  request.get<any, R<any[]>>('/system/permissions');
+  request.get<unknown, R<Permission[]>>('/system/permissions');
 
 export function useAllPermissions() {
   return useQuery({
@@ -708,25 +708,25 @@ export function useAllPermissions() {
 // ============ AI 模型组 ============
 
 export const fetchModelGroups = () =>
-  request.get<any, R<AiModelGroup[]>>('/system/model-groups');
+  request.get<unknown, R<AiModelGroup[]>>('/system/model-groups');
 
 export const fetchModelGroupDetail = (id: string) =>
-  request.get<any, R<AiModelGroup>>(`/system/model-groups/${id}`);
+  request.get<unknown, R<AiModelGroup>>(`/system/model-groups/${id}`);
 
 export const createModelGroup = (data: AiModelGroupCreateDTO) =>
-  request.post<any, R<AiModelGroup>>('/system/model-groups', data);
+  request.post<unknown, R<AiModelGroup>>('/system/model-groups', data);
 
 export const updateModelGroup = (id: string, data: AiModelGroupUpdateDTO) =>
-  request.put<any, R<AiModelGroup>>(`/system/model-groups/${id}`, data);
+  request.put<unknown, R<AiModelGroup>>(`/system/model-groups/${id}`, data);
 
 export const deleteModelGroup = (id: string) =>
-  request.delete<any, R<void>>(`/system/model-groups/${id}`);
+  request.delete<unknown, R<void>>(`/system/model-groups/${id}`);
 
 export const saveModelGroupItems = (id: string, data: AiModelGroupItemSaveDTO) =>
-  request.put<any, R<AiModelGroup>>(`/system/model-groups/${id}/items`, data);
+  request.put<unknown, R<AiModelGroup>>(`/system/model-groups/${id}/items`, data);
 
 export const autoGenerateModelGroup = (data: AiModelGroupAutoGenerateDTO) =>
-  request.post<any, R<AiModelGroup>>('/system/model-groups/auto-generate', data);
+  request.post<unknown, R<AiModelGroup>>('/system/model-groups/auto-generate', data);
 
 export function useModelGroups() {
   return useQuery({
@@ -788,13 +788,13 @@ export function useAutoGenerateModelGroup() {
 // ============ 租户行业配置 ============
 
 export const updateTenantProfile = (id: string, data: TenantProfileUpdateDTO) =>
-  request.put<any, R<Tenant>>(`/system/tenants/${id}/profile`, data);
+  request.put<unknown, R<Tenant>>(`/system/tenants/${id}/profile`, data);
 
 export const initTenantTemplate = (id: string) =>
-  request.post<any, R<string>>(`/system/tenants/${id}/init-template`);
+  request.post<unknown, R<string>>(`/system/tenants/${id}/init-template`);
 
 export const fetchTenantInitStatus = (id: string) =>
-  request.get<any, R<string>>(`/system/tenants/${id}/init-status`);
+  request.get<unknown, R<string>>(`/system/tenants/${id}/init-status`);
 
 export function useUpdateTenantProfile() {
   const qc = useQueryClient();

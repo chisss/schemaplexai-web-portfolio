@@ -3,6 +3,7 @@ import { AimOutlined, ZoomInOutlined, ZoomOutOutlined } from '@ant-design/icons'
 import { Graph } from '@antv/g6';
 import { Button, Empty, Space, Spin, Tooltip } from 'antd';
 import { useTranslation } from 'react-i18next';
+import { BRAND_PRIMARY } from '@/theme/tokens';
 import { useAppStore } from '@/store/useAppStore';
 import type { SemanticGraphEdge, SemanticGraphNode } from '@/types/semantic';
 
@@ -40,7 +41,7 @@ export default function SemanticGraphCanvas({
         id: node.id,
         style: {
           size: isConcept ? 46 : 34,
-          fill: selected ? '#1677ff' : isConcept ? '#e8f1ff' : '#ecfdf3',
+          fill: selected ? BRAND_PRIMARY : isConcept ? '#e8f1ff' : '#ecfdf3',
           stroke: selected ? '#0958d9' : isConcept ? '#4b8ff9' : '#22a06b',
           lineWidth: selected ? 3 : 1.5,
           labelText: node.label || node.name,

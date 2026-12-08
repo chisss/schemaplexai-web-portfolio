@@ -23,25 +23,25 @@ import type { Artifact } from '@/types/artifact';
 // ============ 基础请求函数 ============
 
 export const createWorkspace = (data: WorkspaceCreateDTO) =>
-  request.post<any, R<Workspace>>('/workspaces', data);
+  request.post<unknown, R<Workspace>>('/workspaces', data);
 
 export const fetchWorkspaces = (params: WorkspaceQueryDTO) =>
-  request.get<any, R<PageResult<Workspace>>>('/workspaces', { params });
+  request.get<unknown, R<PageResult<Workspace>>>('/workspaces', { params });
 
 export const fetchWorkspaceDetail = (id: string) =>
-  request.get<any, R<Workspace>>(`/workspaces/${id}`);
+  request.get<unknown, R<Workspace>>(`/workspaces/${id}`);
 
 export const updateWorkspace = (id: string, data: WorkspaceUpdateDTO) =>
-  request.put<any, R<Workspace>>(`/workspaces/${id}`, data);
+  request.put<unknown, R<Workspace>>(`/workspaces/${id}`, data);
 
 export const deleteWorkspace = (id: string) =>
-  request.delete<any, R<void>>(`/workspaces/${id}`);
+  request.delete<unknown, R<void>>(`/workspaces/${id}`);
 
 export const syncWorkspace = (id: string) =>
-  request.post<any, R<Workspace>>(`/workspaces/${id}/sync`);
+  request.post<unknown, R<Workspace>>(`/workspaces/${id}/sync`);
 
 export const fetchAllWorkspaces = () =>
-  request.get<any, R<Workspace[]>>('/workspaces/all');
+  request.get<unknown, R<Workspace[]>>('/workspaces/all');
 
 // ============ 分支管理 ============
 
@@ -52,45 +52,45 @@ export interface BranchInfo {
 }
 
 export const fetchBranches = (workspaceId: string) =>
-  request.get<any, R<BranchInfo[]>>(`/workspaces/${workspaceId}/branches`);
+  request.get<unknown, R<BranchInfo[]>>(`/workspaces/${workspaceId}/branches`);
 
 export const fetchCurrentBranch = (workspaceId: string) =>
-  request.get<any, R<string>>(`/workspaces/${workspaceId}/branches/current`);
+  request.get<unknown, R<string>>(`/workspaces/${workspaceId}/branches/current`);
 
 export const createBranch = (workspaceId: string, branchName: string, startPoint?: string) =>
-  request.post<any, R<BranchInfo>>(`/workspaces/${workspaceId}/branches`, null, { params: { branchName, startPoint } });
+  request.post<unknown, R<BranchInfo>>(`/workspaces/${workspaceId}/branches`, null, { params: { branchName, startPoint } });
 
 export const fetchWorkspaceFiles = (workspaceId: string, path?: string) =>
-  request.get<any, R<WorkspaceFile[]>>(`/workspaces/${workspaceId}/files`, { params: { path } });
+  request.get<unknown, R<WorkspaceFile[]>>(`/workspaces/${workspaceId}/files`, { params: { path } });
 
 export const fetchWorkspaceFileContent = (workspaceId: string, path: string) =>
-  request.get<any, R<WorkspaceFileContent>>(`/workspaces/${workspaceId}/files/content`, { params: { path } });
+  request.get<unknown, R<WorkspaceFileContent>>(`/workspaces/${workspaceId}/files/content`, { params: { path } });
 
 export const downloadWorkspaceFile = (workspaceId: string, path: string) =>
   downloadWithAuth(`/workspaces/${workspaceId}/files/download?path=${encodeURIComponent(path)}`, path.split('/').pop() || 'workspace-file');
 
 export const fetchWorkspaceArtifacts = (workspaceId: string) =>
-  request.get<any, R<Artifact[]>>(`/workspaces/${workspaceId}/artifacts`);
+  request.get<unknown, R<Artifact[]>>(`/workspaces/${workspaceId}/artifacts`);
 
 // ============ 项目分支管理（增强） ============
 
 export const fetchWorkspaceBranchPage = (params: WorkspaceBranchQueryDTO) =>
-  request.get<any, R<PageResult<WorkspaceBranch>>>('/workspace-branches', { params });
+  request.get<unknown, R<PageResult<WorkspaceBranch>>>('/workspace-branches', { params });
 
 export const fetchWorkspaceBranchDiff = (params: { workspaceId: string; sourceBranch: string; targetBranch?: string }) =>
-  request.get<any, R<WorkspaceBranchDiff>>('/workspace-branches/diff', { params });
+  request.get<unknown, R<WorkspaceBranchDiff>>('/workspace-branches/diff', { params });
 
 export const fetchBranchRules = (workspaceId?: string) =>
-  request.get<any, R<BranchRule[]>>('/workspace-branches/rules', { params: { workspaceId } });
+  request.get<unknown, R<BranchRule[]>>('/workspace-branches/rules', { params: { workspaceId } });
 
 export const createBranchRule = (data: BranchRuleSaveDTO) =>
-  request.post<any, R<BranchRule>>('/workspace-branches/rules', data);
+  request.post<unknown, R<BranchRule>>('/workspace-branches/rules', data);
 
 export const updateBranchRule = (id: string, data: BranchRuleSaveDTO) =>
-  request.put<any, R<BranchRule>>(`/workspace-branches/rules/${id}`, data);
+  request.put<unknown, R<BranchRule>>(`/workspace-branches/rules/${id}`, data);
 
 export const deleteBranchRule = (id: string) =>
-  request.delete<any, R<void>>(`/workspace-branches/rules/${id}`);
+  request.delete<unknown, R<void>>(`/workspace-branches/rules/${id}`);
 
 // ============ TanStack Query Hooks ============
 

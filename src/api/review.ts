@@ -14,31 +14,31 @@ import type {
 
 /** 创建评审会话 */
 export const createReviewSession = (data: ReviewSessionCreateDTO) =>
-  request.post<any, R<ReviewSession>>('/reviews/sessions', data);
+  request.post<unknown, R<ReviewSession>>('/reviews/sessions', data);
 
 /** 获取评审会话详情 */
 export const fetchReviewSession = (id: string) =>
-  request.get<any, R<ReviewSession>>(`/reviews/sessions/${id}`);
+  request.get<unknown, R<ReviewSession>>(`/reviews/sessions/${id}`);
 
 /** 提交评审意见 */
 export const submitReviewComment = (sessionId: string, data: ReviewCommentCreateDTO) =>
-  request.post<any, R<ReviewComment>>(`/reviews/sessions/${sessionId}/comments`, data);
+  request.post<unknown, R<ReviewComment>>(`/reviews/sessions/${sessionId}/comments`, data);
 
 /** 获取我的待处理评审 */
 export const fetchMyPendingReviews = () =>
-  request.get<any, R<ReviewSession[]>>('/reviews/sessions/my-pending');
+  request.get<unknown, R<ReviewSession[]>>('/reviews/sessions/my-pending');
 
 /** 审批通过 */
 export const approveReviewSession = (sessionId: string, data?: ReviewDecisionDTO) =>
-  request.post<any, R<ReviewSession>>(`/reviews/sessions/${sessionId}/approve`, data || {});
+  request.post<unknown, R<ReviewSession>>(`/reviews/sessions/${sessionId}/approve`, data || {});
 
 /** 驳回 */
 export const rejectReviewSession = (sessionId: string, data?: ReviewDecisionDTO) =>
-  request.post<any, R<ReviewSession>>(`/reviews/sessions/${sessionId}/reject`, data || {});
+  request.post<unknown, R<ReviewSession>>(`/reviews/sessions/${sessionId}/reject`, data || {});
 
 /** 退回修改 */
 export const requestModifyReviewSession = (sessionId: string, data?: ReviewDecisionDTO) =>
-  request.post<any, R<ReviewSession>>(`/reviews/sessions/${sessionId}/request-modify`, data || {});
+  request.post<unknown, R<ReviewSession>>(`/reviews/sessions/${sessionId}/request-modify`, data || {});
 
 // ============ TanStack Query Hooks ============
 

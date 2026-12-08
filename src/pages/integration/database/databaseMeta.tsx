@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import { Avatar } from 'antd';
 
 export interface DatabaseTypeMeta {

@@ -75,6 +75,7 @@ const EXACT_ROUTE_LABEL_KEYS: Record<string, string> = {
   '/integration/skill': 'menu.integrationSkill',
   '/integration/mcp': 'menu.integrationMcp',
   '/integration/cicd': 'menu.integrationCicd',
+  '/integration/tool-governance': 'menu.integrationToolGovernance',
   '/data-management/ai-gateway': 'menu.integrationAiGateway',
   '/data-management/database-connection': 'menu.integrationDatabaseConnection',
   '/data-management/database-text2sql': 'menu.integrationDatabaseText2Sql',
@@ -91,6 +92,7 @@ const EXACT_ROUTE_LABEL_KEYS: Record<string, string> = {
   '/system/rag': 'menu.systemRag',
   '/system/dict': 'menu.systemDict',
   '/system/tenant': 'system.tenant.title',
+  '/settings': 'accountSettings.title',
 };
 
 const SEGMENT_LABEL_KEYS: Record<string, string> = {
@@ -136,6 +138,7 @@ const SEGMENT_LABEL_KEYS: Record<string, string> = {
   inbox: 'notification.inboxTitle',
   channel: 'menu.notificationChannel',
   'message-template': 'menu.notificationMessageTemplate',
+  'tool-governance': 'menu.integrationToolGovernance',
   record: 'notificationRecord.management',
   system: 'menu.system',
   user: 'menu.systemUser',
@@ -151,6 +154,7 @@ const SEGMENT_LABEL_KEYS: Record<string, string> = {
   data: 'menu.securityComplianceData',
   risk: 'menu.securityComplianceRisk',
   industry: 'menu.securityComplianceIndustry',
+  settings: 'accountSettings.title',
   create: 'common.create',
   edit: 'common.edit',
 };

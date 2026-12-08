@@ -102,7 +102,9 @@ export default function IntegrationList() {
               <Title level={4} className="mt-0 mb-1">{item.name}</Title>
               <Text type="secondary" className="text-xs mb-3 block">{item.integrationType ?? item.platform}</Text>
               <Paragraph className="text-sm text-gray-500 line-clamp-3" style={{ height: '60px' }}>
-                {item.config?.description ?? `${item.platform} ${t('integration.integration')}`}
+                {typeof item.config?.description === 'string'
+                  ? item.config.description
+                  : `${item.platform} ${t('integration.integration')}`}
               </Paragraph>
             </Card>
           </Col>

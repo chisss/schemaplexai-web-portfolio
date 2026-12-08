@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Card, Form, InputNumber, Select, Switch, Button, Space, message, Divider } from 'antd';
 import { useApiGatewayPolicy, useUpdateApiGatewayPolicy } from '../../../../api/apiGateway';
+import type { ApiGatewayPolicyDTO } from '@/types/integration';
 
 interface Props {
   gatewayId: string;
@@ -17,7 +18,7 @@ export default function PolicyConfigForm({ gatewayId }: Props) {
     }
   }, [policy, form]);
 
-  const handleSave = async (values: any) => {
+  const handleSave = async (values: ApiGatewayPolicyDTO) => {
     try {
       await updateMutation.mutateAsync({ id: gatewayId, data: values });
       message.success('策略更新成功');

@@ -84,7 +84,7 @@ export default function MyTodoPanel() {
               onClick={() => navigate('/approval-center?view=pending')}
             >
               <List.Item.Meta
-                avatar={<ClockCircleOutlined style={{ color: '#165DFF', fontSize: 18, marginTop: 4 }} />}
+                avatar={<ClockCircleOutlined style={{ color: 'var(--color-primary)', fontSize: 18, marginTop: 4 }} />}
                 title={<span style={{ color: isDark ? '#f8fafc' : '#0f172a' }}>{item.specName || item.documentType || item.id}</span>}
                 description={(
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>

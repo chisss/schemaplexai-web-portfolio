@@ -9,8 +9,9 @@ function LoopNode({ data, selected }: NodeProps & { data: BaseNodeData }) {
   const config = data.config || {};
   const color = '#8b5cf6';
 
+  const loopCount = typeof config.maxIterations === 'number' ? config.maxIterations : 0;
   const loopLabel = config.loopType === 'count'
-    ? t('workflow.designer.loopCountLabel', { count: config.maxIterations || 'N' })
+    ? (loopCount > 0 ? t('workflow.designer.loopCountLabel', { count: loopCount }) : '×N')
     : config.loopType === 'foreach'
       ? t('workflow.designer.loopForeach')
       : t('workflow.designer.loopWhile');

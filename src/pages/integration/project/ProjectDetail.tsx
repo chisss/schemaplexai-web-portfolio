@@ -18,6 +18,7 @@ import {
   List,
   Drawer,
   Empty,
+  type BadgeProps,
 } from 'antd';
 import type { DescriptionsProps } from 'antd';
 import {
@@ -47,12 +48,13 @@ import {
   useSyncWorkspace,
 } from '@/api/workspace';
 import { formatDateTime } from '@/utils/date';
+import type { WorkspaceFile, WorkspaceUpdateDTO } from '@/types/integration';
 
 const { TextArea } = Input;
 const { Text } = Typography;
 type DescriptionItem = NonNullable<DescriptionsProps['items']>[number];
 
-const WORKSPACE_STATUS_COLORS: Record<string, string> = {
+const WORKSPACE_STATUS_COLORS: Record<string, BadgeProps['status']> = {
   cloning: 'processing',
   ready: 'success',
   syncing: 'processing',
@@ -165,7 +167,7 @@ export default function ProjectDetail() {
     {
       key: 'status',
       label: t('common.status'),
-      children: <Badge status={st.color as any} text={st.text} />,
+      children: <Badge status={st.color} text={st.text} />,
     },
     {
       key: 'createdAt',
@@ -279,7 +281,7 @@ export default function ProjectDetail() {
     setEditOpen(true);
   };
 
-  const handleUpdate = async (values: any) => {
+  const handleUpdate = async (values: WorkspaceUpdateDTO) => {
     await updateMutation.mutateAsync({ id: id!, data: values });
     message.success(t('common.updateSuccess'));
     setEditOpen(false);
@@ -304,7 +306,7 @@ export default function ProjectDetail() {
     });
   };
 
-  const handleOpenFile = async (item: any) => {
+  const handleOpenFile = async (item: WorkspaceFile) => {
     if (item.directory) {
       setCurrentPath(item.path);
       return;

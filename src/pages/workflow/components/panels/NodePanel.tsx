@@ -12,21 +12,21 @@ import { NODE_TYPE_REGISTRY, type NodeCategory } from '@/types/workflow';
 
 const { Text } = Typography;
 
-const ICON_MAP: Record<string, React.ComponentType<any>> = {
+const ICON_MAP: Record<string, React.ElementType> = {
   PlayCircleOutlined, ClockCircleOutlined, ThunderboltOutlined,
   RobotOutlined, CodeOutlined, ApiOutlined, SendOutlined, DatabaseOutlined,
   FileTextOutlined,
   AuditOutlined, BranchesOutlined, ForkOutlined, RetweetOutlined, StopOutlined,
 };
 
-const CATEGORY_CONFIG: Record<NodeCategory | 'end', { labelKey: string; color: string; icon: string }> = {
-  trigger: { labelKey: 'workflow.designer.nodeCategoryTrigger', color: '#10b981', icon: '⚡' },
-  execution: { labelKey: 'workflow.designer.nodeCategoryExecution', color: '#165DFF', icon: '🔧' },
-  control: { labelKey: 'workflow.designer.nodeCategoryControl', color: '#8b5cf6', icon: '🔀' },
-  end: { labelKey: 'workflow.designer.nodeCategoryEnd', color: '#F53F3F', icon: '⏹' },
+const CATEGORY_CONFIG: Record<NodeCategory | 'end', { labelKey: string; color: string; icon: React.ReactNode }> = {
+  trigger: { labelKey: 'workflow.designer.nodeCategoryTrigger', color: '#10b981', icon: <ThunderboltOutlined /> },
+  execution: { labelKey: 'workflow.designer.nodeCategoryExecution', color: '#2563EB', icon: <RobotOutlined /> },
+  control: { labelKey: 'workflow.designer.nodeCategoryControl', color: '#8b5cf6', icon: <BranchesOutlined /> },
+  end: { labelKey: 'workflow.designer.nodeCategoryEnd', color: '#DC2626', icon: <StopOutlined /> },
 };
 
-export default function NodePanel() {
+export default function NodePanel({ embedded = false }: { embedded?: boolean }) {
   const { t } = useTranslation();
   const { theme } = useAppStore();
   const isDark = theme === 'dark';
@@ -48,11 +48,11 @@ export default function NodePanel() {
     <div
       className="h-full flex flex-col"
       style={{
-        width: 260,
+        width: embedded ? '100%' : 260,
         background: isDark
           ? 'linear-gradient(180deg, #1a2332 0%, #162130 100%)'
           : 'linear-gradient(180deg, #F7F8FA 0%, #f1f5f9 100%)',
-        borderRight: isDark ? '1px solid #3D3E40' : '1px solid #e2e8f0',
+        borderRight: embedded ? 'none' : isDark ? '1px solid #3D3E40' : '1px solid #e2e8f0',
       }}
     >
       {/* 标题区域 */}

@@ -9,13 +9,14 @@ export function CapabilityPill({ capability }: { capability: EvalCapability }) {
   const { t } = useTranslation();
   const meta = CAPABILITY_META[capability];
   return (
-    <Tag color={meta.tone} bordered={false}>
+    <Tag color={meta.tone} variant="filled">
       {t(meta.labelKey)}
     </Tag>
   );
 }
 
 export function VerdictTag({ verdict }: { verdict?: string }) {
+  const { t } = useTranslation();
   const color =
     verdict === 'PASS'
       ? 'success'
@@ -24,10 +25,12 @@ export function VerdictTag({ verdict }: { verdict?: string }) {
         : verdict === 'WARN'
           ? 'warning'
           : 'default';
-  return <Tag color={color}>{verdict || 'INCOMPLETE'}</Tag>;
+  const labelKey = verdict?.toLowerCase() || 'incomplete';
+  return <Tag color={color}>{t(`evaluation.console.primitives.verdict.${labelKey}`)}</Tag>;
 }
 
 export function StatusTag({ status }: { status?: string }) {
+  const { t } = useTranslation();
   const color =
     status === 'DONE'
       ? 'success'
@@ -38,7 +41,8 @@ export function StatusTag({ status }: { status?: string }) {
           : status === 'FAILED' || status === 'FAIL'
             ? 'error'
             : 'default';
-  return <Tag color={color}>{status || 'UNKNOWN'}</Tag>;
+  const labelKey = status?.toLowerCase() || 'unknown';
+  return <Tag color={color}>{t(`evaluation.console.primitives.status.${labelKey}`)}</Tag>;
 }
 
 export function MetricCards({ metrics }: { metrics: EvaluationMetric[] }) {

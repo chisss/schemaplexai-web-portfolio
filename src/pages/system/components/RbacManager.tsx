@@ -2,10 +2,11 @@
  * RBAC 权限管理展示组件
  * 展示角色权限矩阵，提供跳转角色管理页面的入口
  */
-import { Row, Col, Card, Tag, Skeleton, Empty, Typography, Alert } from 'antd';
+import { Row, Col, Card, Tag, Skeleton, Empty, Typography } from 'antd';
 import { SafetyCertificateOutlined, TeamOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useAllRoles } from '@/api/system';
+import { FieldHelp } from '@/components/ui';
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -33,11 +34,16 @@ export default function RbacManager() {
       <div className="mb-6">
         <div className="flex items-center gap-2 mb-2">
           <SafetyCertificateOutlined
-            style={{ fontSize: 20, color: '#165DFF' }}
+            style={{ fontSize: 20, color: 'var(--color-primary)' }}
           />
           <Title level={5} className="m-0">
             {t('system.rbac.title')}
           </Title>
+          <FieldHelp
+            mode="popover"
+            title={t('system.rbac.tipTitle')}
+            content={t('system.rbac.tipDescription')}
+          />
         </div>
         <Paragraph type="secondary" className="mb-0">
           {t('system.rbac.description')}
@@ -73,7 +79,7 @@ export default function RbacManager() {
                       style={{
                         background: role.isSystem
                           ? 'linear-gradient(135deg, #f6d365 0%, #fda085 100%)'
-                          : 'linear-gradient(135deg, #165DFF 0%, #0E42D2 100%)',
+                          : 'linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%)',
                       }}
                     >
                       <TeamOutlined className="text-white" />
@@ -115,7 +121,7 @@ export default function RbacManager() {
                   </Text>
                   <span
                     className="text-sm font-semibold"
-                    style={{ color: '#165DFF' }}
+                    style={{ color: 'var(--color-primary)' }}
                   >
                     {role.permissions?.length ?? 0} {t('system.rbac.permissionUnit')}
                   </span>
@@ -125,15 +131,6 @@ export default function RbacManager() {
           ))}
         </Row>
       )}
-
-      {/* 底部说明 */}
-      <Alert
-        className="mt-6"
-        type="info"
-        showIcon
-        message={t('system.rbac.tipTitle')}
-        description={t('system.rbac.tipDescription')}
-      />
     </div>
   );
 }

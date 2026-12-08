@@ -44,7 +44,7 @@ export default function CopilotDrawer(props: CopilotDrawerProps) {
       width={440}
       open={open}
       onClose={onClose}
-      destroyOnClose={false}
+      destroyOnHidden={false}
       extra={statusTag(status, t)}
     >
       <Space direction="vertical" style={{ width: '100%' }} size={12}>

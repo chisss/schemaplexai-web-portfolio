@@ -38,7 +38,7 @@ export default function MemberToolConfigModal({
 
   useEffect(() => {
     if (!open) return;
-    setSelectedTools(Object.fromEntries(existingBindings.map((binding) => [
+    const nextTools = Object.fromEntries(existingBindings.map((binding) => [
       bindingKey(binding),
       {
         toolCode: binding.toolCode,
@@ -48,8 +48,9 @@ export default function MemberToolConfigModal({
         priority: binding.priority,
         configOverride: binding.configOverride,
       },
-    ])));
-    setSearch('');
+    ]));
+    queueMicrotask(() => setSelectedTools(nextTools));
+    queueMicrotask(() => setSearch(''));
   }, [existingBindings, open]);
 
   const handleCheck = (tool: BuiltinTool, checked: boolean) => {

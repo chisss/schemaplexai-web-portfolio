@@ -14,7 +14,7 @@ export interface ContextItem {
   title: string;
   content: string;
   sourceUrl?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   tokenCount?: number;
   sortOrder?: number;
   isAgentInstructions?: boolean;
@@ -55,7 +55,7 @@ export interface Context {
   projectId?: string;
   description: string;
   status?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   itemCount?: number;
   totalTokens?: number;
   vectorized?: boolean;
@@ -97,10 +97,10 @@ export interface KnowledgeDocument {
   /** 上传人用户名 */
   createdByName?: string;
   /** 内容安全扫描命中的 warning 规则列表 */
-  contentWarnings?: Array<Record<string, any>>;
+  contentWarnings?: Array<Record<string, unknown>>;
   /** 重试次数 */
   retryCount?: number;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -111,7 +111,7 @@ export interface ContextCreateDTO {
   contextLevel: string;
   projectId?: string;
   description?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   linkedContextIds?: string[];
 }
 
@@ -119,7 +119,7 @@ export interface ContextCreateDTO {
 export interface ContextUpdateDTO {
   name?: string;
   description?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 /** 上下文查询参数（对应后端 ContextQueryRequest） */
@@ -137,7 +137,7 @@ export interface ContextItemCreateDTO {
   title: string;
   content: string;
   sourceUrl?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   sortOrder?: number;
 }
 
@@ -146,6 +146,6 @@ export interface ContextItemUpdateDTO {
   title?: string;
   content?: string;
   sourceUrl?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   sortOrder?: number;
 }

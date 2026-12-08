@@ -328,7 +328,7 @@ export default function QualityRuleConfig({ embedded = false }: QualityRuleConfi
                     borderRadius: 8,
                     padding: '10px 12px',
                     marginBottom: 8,
-                    border: item.id === selectedProfileId ? '1px solid #165DFF' : '1px solid var(--color-border)',
+                    border: item.id === selectedProfileId ? '1px solid var(--color-primary)' : '1px solid var(--color-border)',
                   }}
                   onClick={() => selectProfile(item.id)}
                 >

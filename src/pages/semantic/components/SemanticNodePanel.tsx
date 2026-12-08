@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ApartmentOutlined, FontSizeOutlined, SearchOutlined } from '@ant-design/icons';
 import { Badge, Empty, Input, Segmented, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
+import { BRAND_PRIMARY } from '@/theme/tokens';
 import type { SemanticGraphNode, SemanticNodeKind } from '@/types/semantic';
 
 interface SemanticNodePanelProps {
@@ -34,7 +35,7 @@ export default function SemanticNodePanel({ nodes, selectedNodeId, onSelect }: S
           <strong>{t('semantic.workbench.nodes.title')}</strong>
           <span>{t('semantic.workbench.nodes.count', { count: nodes.length })}</span>
         </div>
-        <Badge count={filtered.length} showZero color="#1677ff" />
+        <Badge count={filtered.length} showZero color={BRAND_PRIMARY} />
       </div>
       <Input
         allowClear

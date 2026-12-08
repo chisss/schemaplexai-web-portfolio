@@ -9,7 +9,7 @@ export interface Integration {
   integrationType: string;
   platform: string;
   name: string;
-  config: Record<string, any>;
+  config: Record<string, unknown>;
   status: string;
   lastSyncAt?: string;
   errorMessage?: string;
@@ -24,7 +24,7 @@ export interface IntegrationProject {
   projectId: string;
   externalProjectId: string;
   externalProjectName: string;
-  syncConfig?: Record<string, any>;
+  syncConfig?: Record<string, unknown>;
   status: string;
   lastSyncAt?: string;
   /** 本地项目路径（供Agent读取上下文） */
@@ -56,7 +56,7 @@ export interface WebhookEvent {
   integrationId: string;
   eventType: string;
   sourcePlatform: string;
-  payload: Record<string, any>;
+  payload: Record<string, unknown>;
   status: string;
   processedAt?: string;
   retryCount: number;
@@ -78,13 +78,13 @@ export interface IntegrationCreateDTO {
   integrationType: string;
   platform: string;
   name: string;
-  config: Record<string, any>;
+  config: Record<string, unknown>;
 }
 
 /** 更新集成请求（对应后端 IntegrationUpdateRequest） */
 export interface IntegrationUpdateDTO {
   name?: string;
-  config?: Record<string, any>;
+  config?: Record<string, unknown>;
   status?: string;
 }
 
@@ -134,7 +134,7 @@ export interface Skill {
   parameters?: SkillParameter[];
   resources?: SkillResource[];
   exposureConfig?: SkillExposureConfig;
-  implementation?: Record<string, any>;
+  implementation?: Record<string, unknown>;
   status: string;
   createdAt: string;
   updatedAt?: string;
@@ -151,7 +151,7 @@ export interface SkillCreateDTO {
   parameters?: SkillParameter[];
   resources?: SkillResource[];
   exposureConfig?: SkillExposureConfig;
-  implementation?: Record<string, any>;
+  implementation?: Record<string, unknown>;
 }
 
 export interface SkillUpdateDTO {
@@ -163,7 +163,7 @@ export interface SkillUpdateDTO {
   parameters?: SkillParameter[];
   resources?: SkillResource[];
   exposureConfig?: SkillExposureConfig;
-  implementation?: Record<string, any>;
+  implementation?: Record<string, unknown>;
   status?: string;
 }
 
@@ -181,6 +181,12 @@ export type McpTransportType = 'streamable_http' | 'sse' | 'stdio';
 export type McpServerType = 'generic' | 'database';
 export type DatabasePresetCode = 'postgresql' | 'mysql' | 'oracle';
 
+export interface McpTool {
+  name: string;
+  description?: string;
+  inputSchema?: Record<string, unknown>;
+}
+
 /** MCP Server（对应后端 McpServerVO） */
 export interface McpServer {
   id: string;
@@ -189,13 +195,13 @@ export interface McpServer {
   url?: string;
   transportType?: McpTransportType;
   authType?: string;
-  authConfig?: Record<string, any>;
-  headers?: Record<string, any>;
+  authConfig?: Record<string, unknown>;
+  headers?: Record<string, unknown>;
   serverType?: McpServerType;
   presetCode?: DatabasePresetCode | string;
-  connectionConfig?: Record<string, any>;
-  transportConfig?: Record<string, any>;
-  tools?: any[];
+  connectionConfig?: Record<string, unknown>;
+  transportConfig?: Record<string, unknown>;
+  tools?: McpTool[];
   status: string;
   lastHealthCheck?: string;
   createdAt: string;
@@ -209,12 +215,12 @@ export interface McpServerCreateDTO {
   url?: string;
   transportType?: McpTransportType;
   authType?: string;
-  authConfig?: Record<string, any>;
-  headers?: Record<string, any>;
+  authConfig?: Record<string, unknown>;
+  headers?: Record<string, unknown>;
   serverType?: McpServerType;
   presetCode?: DatabasePresetCode | string;
-  connectionConfig?: Record<string, any>;
-  transportConfig?: Record<string, any>;
+  connectionConfig?: Record<string, unknown>;
+  transportConfig?: Record<string, unknown>;
 }
 
 export interface McpServerUpdateDTO {
@@ -223,12 +229,12 @@ export interface McpServerUpdateDTO {
   description?: string;
   transportType?: McpTransportType;
   authType?: string;
-  authConfig?: Record<string, any>;
-  headers?: Record<string, any>;
+  authConfig?: Record<string, unknown>;
+  headers?: Record<string, unknown>;
   serverType?: McpServerType;
   presetCode?: DatabasePresetCode | string;
-  connectionConfig?: Record<string, any>;
-  transportConfig?: Record<string, any>;
+  connectionConfig?: Record<string, unknown>;
+  transportConfig?: Record<string, unknown>;
   status?: string;
 }
 
@@ -247,9 +253,9 @@ export interface NotificationChannel {
   id: string;
   name: string;
   channelType: string;
-  config: Record<string, any>;
+  config: Record<string, unknown>;
   status: string;
-  notificationRules?: Record<string, any>;
+  notificationRules?: Record<string, unknown>;
   lastTestAt?: string;
   errorMessage?: string;
   description?: string;
@@ -260,17 +266,17 @@ export interface NotificationChannel {
 export interface NotificationChannelCreateDTO {
   name: string;
   channelType: string;
-  config: Record<string, any>;
+  config: Record<string, unknown>;
   description?: string;
-  notificationRules?: Record<string, any>;
+  notificationRules?: Record<string, unknown>;
 }
 
 export interface NotificationChannelUpdateDTO {
   name?: string;
-  config?: Record<string, any>;
+  config?: Record<string, unknown>;
   status?: string;
   description?: string;
-  notificationRules?: Record<string, any>;
+  notificationRules?: Record<string, unknown>;
 }
 
 export interface NotificationChannelQueryDTO {
@@ -358,8 +364,8 @@ export interface NotificationRecord {
   status: string;
   title?: string;
   content?: string;
-  requestPayload?: Record<string, any>;
-  responsePayload?: Record<string, any>;
+  requestPayload?: Record<string, unknown>;
+  responsePayload?: Record<string, unknown>;
   responseSummary?: string;
   providerMessageId?: string;
   errorMessage?: string;
@@ -414,7 +420,7 @@ export interface WorkspaceCreateDTO {
   sourceType: string;
   gitUrl?: string;
   gitPlatform?: string;
-  gitCredential?: Record<string, any>;
+  gitCredential?: Record<string, unknown>;
   defaultBranch?: string;
   localPath?: string;
   description?: string;
@@ -424,7 +430,7 @@ export interface WorkspaceUpdateDTO {
   name?: string;
   defaultBranch?: string;
   description?: string;
-  gitCredential?: Record<string, any>;
+  gitCredential?: Record<string, unknown>;
 }
 
 export interface WorkspaceQueryDTO {
@@ -468,7 +474,7 @@ export interface WorkspaceBranch {
   isCurrent?: boolean;
   branchStatus?: string;
   lastSyncedAt?: string;
-  diffSummary?: Record<string, any>;
+  diffSummary?: Record<string, unknown>;
 }
 
 export interface WorkspaceBranchQueryDTO {
@@ -507,7 +513,7 @@ export interface BranchRule {
   branchPattern: string;
   branchNameTemplate: string;
   autoCreateForSpec?: boolean;
-  protectionRules?: Record<string, any>;
+  protectionRules?: Record<string, unknown>;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -517,7 +523,7 @@ export interface BranchRuleSaveDTO {
   branchPattern: string;
   branchNameTemplate: string;
   autoCreateForSpec?: boolean;
-  protectionRules?: Record<string, any>;
+  protectionRules?: Record<string, unknown>;
 }
 
 // ====================== CICD Pipeline 管理 ======================
@@ -529,8 +535,8 @@ export interface CicdPipeline {
   workspaceId?: string;
   name: string;
   pipelineType: string;
-  config?: Record<string, any>;
-  triggerRules?: Record<string, any>;
+  config?: Record<string, unknown>;
+  triggerRules?: Record<string, unknown>;
   status: string;
   lastRunAt?: string;
   lastRunStatus?: string;
@@ -544,15 +550,15 @@ export interface CicdPipelineCreateDTO {
   workspaceId?: string;
   name: string;
   pipelineType: string;
-  config?: Record<string, any>;
-  triggerRules?: Record<string, any>;
+  config?: Record<string, unknown>;
+  triggerRules?: Record<string, unknown>;
   description?: string;
 }
 
 export interface CicdPipelineUpdateDTO {
   name?: string;
-  config?: Record<string, any>;
-  triggerRules?: Record<string, any>;
+  config?: Record<string, unknown>;
+  triggerRules?: Record<string, unknown>;
   status?: string;
   description?: string;
 }
@@ -576,11 +582,11 @@ export interface ApiGateway {
   method: string;
   url: string;
   authType?: string;
-  authConfig?: Record<string, any>;
-  headers?: Record<string, any>;
-  queryParams?: Record<string, any>;
-  requestBodySchema?: Record<string, any>;
-  responseBodySchema?: Record<string, any>;
+  authConfig?: Record<string, unknown>;
+  headers?: Record<string, unknown>;
+  queryParams?: Record<string, unknown>;
+  requestBodySchema?: Record<string, unknown>;
+  responseBodySchema?: Record<string, unknown>;
   contentType?: string;
   timeoutMs?: number;
   retryCount?: number;
@@ -598,11 +604,11 @@ export interface ApiGatewayCreateDTO {
   method: string;
   url: string;
   authType?: string;
-  authConfig?: Record<string, any>;
-  headers?: Record<string, any>;
-  queryParams?: Record<string, any>;
-  requestBodySchema?: Record<string, any>;
-  responseBodySchema?: Record<string, any>;
+  authConfig?: Record<string, unknown>;
+  headers?: Record<string, unknown>;
+  queryParams?: Record<string, unknown>;
+  requestBodySchema?: Record<string, unknown>;
+  responseBodySchema?: Record<string, unknown>;
   contentType?: string;
   timeoutMs?: number;
   retryCount?: number;
@@ -617,11 +623,11 @@ export interface ApiGatewayUpdateDTO {
   method?: string;
   url?: string;
   authType?: string;
-  authConfig?: Record<string, any>;
-  headers?: Record<string, any>;
-  queryParams?: Record<string, any>;
-  requestBodySchema?: Record<string, any>;
-  responseBodySchema?: Record<string, any>;
+  authConfig?: Record<string, unknown>;
+  headers?: Record<string, unknown>;
+  queryParams?: Record<string, unknown>;
+  requestBodySchema?: Record<string, unknown>;
+  responseBodySchema?: Record<string, unknown>;
   contentType?: string;
   timeoutMs?: number;
   retryCount?: number;
@@ -649,7 +655,7 @@ export interface ApiGatewayPolicy {
   dailyCostLimit?: number;
   monthlyCostLimit?: number;
   ipWhitelist?: string[];
-  dataMaskingRules?: any[];
+  dataMaskingRules?: unknown[];
   accessLevel?: string;
   requireApproval?: boolean;
   complianceTags?: string[];
@@ -666,7 +672,7 @@ export interface ApiGatewayPolicyDTO {
   dailyCostLimit?: number;
   monthlyCostLimit?: number;
   ipWhitelist?: string[];
-  dataMaskingRules?: any[];
+  dataMaskingRules?: unknown[];
   accessLevel?: string;
   requireApproval?: boolean;
   complianceTags?: string[];
@@ -681,10 +687,10 @@ export interface ApiGatewayLog {
   callerId?: string;
   requestUrl?: string;
   requestMethod?: string;
-  requestHeaders?: Record<string, any>;
+  requestHeaders?: Record<string, unknown>;
   requestBody?: string;
   responseStatus?: number;
-  responseHeaders?: Record<string, any>;
+  responseHeaders?: Record<string, unknown>;
   responseBody?: string;
   durationMs?: number;
   cost?: number;
@@ -701,15 +707,15 @@ export interface ApiGatewayLogQueryDTO {
 }
 
 export interface ApiGatewayTestRequest {
-  headers?: Record<string, any>;
-  queryParams?: Record<string, any>;
+  headers?: Record<string, unknown>;
+  queryParams?: Record<string, unknown>;
   body?: string;
 }
 
 export interface ApiGatewayTestResult {
   success: boolean;
   statusCode?: number;
-  responseHeaders?: Record<string, any>;
+  responseHeaders?: Record<string, unknown>;
   responseBody?: string;
   durationMs?: number;
   errorMessage?: string;

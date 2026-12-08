@@ -9,6 +9,12 @@ import { downloadArtifact, useArtifactDetail } from '@/api/artifact';
 import { formatDateTime } from '@/utils/date';
 
 const { Text } = Typography;
+interface ArtifactBundleItem {
+  variantKey?: string;
+  title?: string;
+  fileName?: string;
+  content?: string;
+}
 
 export default function ArtifactDetail() {
   const { t } = useTranslation();
@@ -18,7 +24,7 @@ export default function ArtifactDetail() {
 
   const bundleItems = useMemo(() => {
     const raw = artifact?.metadataJson?.bundleItems;
-    return Array.isArray(raw) ? raw : [];
+    return Array.isArray(raw) ? raw as ArtifactBundleItem[] : [];
   }, [artifact]);
 
   const handleDownload = async () => {
@@ -109,7 +115,7 @@ export default function ArtifactDetail() {
                 {bundleItems.length > 0 ? (
                   <List
                     dataSource={bundleItems}
-                    renderItem={(item: any) => (
+                    renderItem={(item: ArtifactBundleItem) => (
                       <List.Item>
                         <div style={{ width: '100%' }}>
                           <Space direction="vertical" style={{ width: '100%' }} size="middle">

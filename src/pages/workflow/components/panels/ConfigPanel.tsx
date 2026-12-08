@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Form, Input, Select, InputNumber, Button, Typography, Switch } from 'antd';
 import {
   CloseOutlined,
@@ -10,7 +10,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '@/store/useAppStore';
 import type { Node } from '@xyflow/react';
-import { NODE_TYPE_REGISTRY } from '@/types/workflow';
+import { NODE_TYPE_REGISTRY, type WorkflowDataRecord } from '@/types/workflow';
 import { useAgentList } from '@/api/agent';
 import { useChannels } from '@/api/channel';
 import { useMessageTemplates } from '@/api/messageTemplate';
@@ -21,18 +21,45 @@ import { CHANNEL_TYPE_KEYS, ChannelLogo } from '@/pages/integration/channel/chan
 const { Text } = Typography;
 const { TextArea } = Input;
 
-const ICON_MAP: Record<string, React.ComponentType<any>> = {
+const ICON_MAP: Record<string, React.ElementType> = {
   PlayCircleOutlined, ClockCircleOutlined, ThunderboltOutlined,
   RobotOutlined, CodeOutlined, ApiOutlined, SendOutlined, DatabaseOutlined,
   FileTextOutlined,
   AuditOutlined, BranchesOutlined, ForkOutlined, RetweetOutlined, StopOutlined,
 };
 
+type EditableWorkflowConfig = WorkflowDataRecord & {
+  agentId?: string;
+  agentName?: string;
+  artifactDeliveryChannelId?: string;
+  artifactDeliveryChannelName?: string;
+  artifactDeliveryChannelType?: string;
+  artifactDeliveryFolderToken?: string;
+  artifactDeliveryTitle?: string;
+  artifactDeliveryType?: string;
+  channelId?: string;
+  channelName?: string;
+  channelType?: string;
+  documentKey?: string;
+  documentTitle?: string;
+  instructionSource?: string;
+  messageTemplateId?: string;
+  messageTemplateName?: string;
+  notificationChannelIds?: string[];
+  notificationChannels?: string[];
+  reviewerType?: string;
+  submitButtonText?: string;
+  taskInstruction?: string;
+  timeoutStrategy?: string;
+  triggerInputs?: unknown;
+};
+
 interface ConfigPanelProps {
   selectedNode: Node | null;
   onClose: () => void;
-  onConfigChange: (nodeId: string, config: Record<string, any>) => void;
+  onConfigChange: (nodeId: string, config: WorkflowDataRecord) => void;
   onLabelChange: (nodeId: string, label: string) => void;
+  embedded?: boolean;
 }
 
 /** 配置分组卡片 */
@@ -77,7 +104,13 @@ function ConfigSection({ title, icon, color, children }: {
   );
 }
 
-export default function ConfigPanel({ selectedNode, onClose, onConfigChange, onLabelChange }: ConfigPanelProps) {
+export default function ConfigPanel({
+  selectedNode,
+  onClose,
+  onConfigChange,
+  onLabelChange,
+  embedded = false,
+}: ConfigPanelProps) {
   const { t } = useTranslation();
   const [form] = Form.useForm();
   const { theme } = useAppStore();
@@ -92,12 +125,18 @@ export default function ConfigPanel({ selectedNode, onClose, onConfigChange, onL
   const { data: messageTemplateData } = useMessageTemplates({ page: 1, size: 100, status: 'active' });
   const { data: roleList = [] } = useAllRoles();
   const channelList = channelListData?.records ?? [];
-  const messageTemplateList = messageTemplateData?.records ?? [];
+  const messageTemplateList = useMemo(
+    () => messageTemplateData?.records ?? [],
+    [messageTemplateData?.records],
+  );
 
   const nodeType = selectedNode?.type || '';
   const meta = NODE_TYPE_REGISTRY.find((m) => m.type === nodeType);
-  const color = meta?.color || '#165DFF';
-  const config = (selectedNode?.data as any)?.config || {};
+  const color = meta?.color || 'var(--color-primary)';
+  const config = useMemo(
+    () => (selectedNode?.data as { config?: EditableWorkflowConfig })?.config ?? {},
+    [selectedNode?.data],
+  );
   const IconComp = meta ? ICON_MAP[meta.icon] : RobotOutlined;
 
   const buildDocumentKey = (value: string, fallback: string) => {
@@ -111,14 +150,14 @@ export default function ConfigPanel({ selectedNode, onClose, onConfigChange, onL
   useEffect(() => {
     if (selectedNode) {
       form.resetFields();
-      let normalizedConfig = nodeType === 'agent'
+      let normalizedConfig: EditableWorkflowConfig = nodeType === 'agent'
         ? {
           ...config,
           instructionSource: config.instructionSource || (config.taskInstruction ? 'manual' : 'upstream'),
         }
         : { ...config };
       if (nodeType === 'document') {
-        const nodeLabel = String((selectedNode.data as any)?.label || '文档编写');
+        const nodeLabel = String((selectedNode.data as { label?: unknown }).label || '文档编写');
         normalizedConfig = {
           ...normalizedConfig,
           documentKey: normalizedConfig.documentKey || buildDocumentKey(nodeLabel, selectedNode.id),
@@ -144,7 +183,7 @@ export default function ConfigPanel({ selectedNode, onClose, onConfigChange, onL
         };
       }
       form.setFieldsValue({
-        label: (selectedNode.data as any)?.label || '',
+        label: (selectedNode.data as { label?: unknown }).label || '',
         ...normalizedConfig,
       });
       if (JSON.stringify(normalizedConfig) !== JSON.stringify(config)) {
@@ -155,12 +194,12 @@ export default function ConfigPanel({ selectedNode, onClose, onConfigChange, onL
 
   if (!selectedNode) return null;
 
-  const handleValuesChange = (_: any, allValues: any) => {
-    const { label, ...restConfig } = allValues;
+  const handleValuesChange = (_: unknown, allValues: WorkflowDataRecord & { label?: string }) => {
+    const { label, ...restConfig } = allValues as EditableWorkflowConfig & { label?: string };
     if (label !== undefined) {
       onLabelChange(selectedNode.id, label);
     }
-    const nextConfig = { ...restConfig };
+    const nextConfig: EditableWorkflowConfig = { ...restConfig };
     if (nodeType === 'agent') {
       nextConfig.instructionSource = nextConfig.instructionSource || (nextConfig.taskInstruction ? 'manual' : 'upstream');
       const matchedAgent = agentList.find((item) => item.id === nextConfig.agentId);
@@ -260,11 +299,11 @@ export default function ConfigPanel({ selectedNode, onClose, onConfigChange, onL
     <div
       className="h-full flex flex-col"
       style={{
-        width: 340,
+        width: embedded ? '100%' : 340,
         background: isDark
           ? 'linear-gradient(180deg, #1a2332 0%, #162130 100%)'
           : 'linear-gradient(180deg, #fafbfd 0%, #f5f7fa 100%)',
-        borderLeft: isDark ? '1px solid #3D3E40' : '1px solid #e2e8f0',
+        borderLeft: embedded ? 'none' : isDark ? '1px solid #3D3E40' : '1px solid #e2e8f0',
       }}
     >
       {/* 头部 - 带节点类型图标和渐变 */}
@@ -420,7 +459,7 @@ export default function ConfigPanel({ selectedNode, onClose, onConfigChange, onL
 /** 按节点类型渲染专项配置表单 */
 function renderNodeConfig(
   nodeType: string,
-  t: (key: string, options?: Record<string, any>) => string,
+  t: (key: string, options?: Record<string, unknown>) => string,
   agentList: Agent[] = [],
   agentListLoading = false,
   channelOptions: Array<{ value: string; label: string; channelType: string }> = [],
@@ -561,8 +600,12 @@ function renderNodeConfig(
                 <Select.Option value="fail">直接失败</Select.Option>
               </Select>
             </Form.Item>
-            <Form.Item noStyle shouldUpdate={(prev, cur) => prev.qualityGateMode !== cur.qualityGateMode}>
-              {({ getFieldValue }: any) => {
+            <Form.Item
+              noStyle
+              shouldUpdate={(prev: EditableWorkflowConfig, cur: EditableWorkflowConfig) =>
+                prev.qualityGateMode !== cur.qualityGateMode}
+            >
+              {({ getFieldValue }: { getFieldValue: (name: string) => unknown }) => {
                 const mode = getFieldValue('qualityGateMode');
                 return (mode === 'pause' || mode === 'fail') ? (
                   <div style={{ background: '#fff7e6', border: '1px solid #ffd591', borderRadius: 4, padding: '6px 10px', marginBottom: 8, fontSize: 12, color: '#d46b08' }}>
@@ -574,8 +617,12 @@ function renderNodeConfig(
             <Form.Item label={<span style={labelStyle}>质量配置组</span>} name="qualityProfileId">
               <Input placeholder="可选，指定质量配置组 ID" style={inputStyle} />
             </Form.Item>
-            <Form.Item noStyle shouldUpdate={(prev, cur) => prev.executionStrategy !== cur.executionStrategy}>
-              {({ getFieldValue }: any) =>
+            <Form.Item
+              noStyle
+              shouldUpdate={(prev: EditableWorkflowConfig, cur: EditableWorkflowConfig) =>
+                prev.executionStrategy !== cur.executionStrategy}
+            >
+              {({ getFieldValue }: { getFieldValue: (name: string) => unknown }) =>
                 getFieldValue('executionStrategy') === 'short_wait' ? (
                   <Form.Item label={<span style={labelStyle}>模型评估超时(秒)</span>} name="qualityGateTimeoutSeconds">
                     <InputNumber min={5} max={60} style={{ width: '100%', ...inputStyle }} placeholder="默认 15 秒" />

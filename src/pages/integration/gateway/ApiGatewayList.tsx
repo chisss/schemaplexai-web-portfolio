@@ -346,7 +346,7 @@ export default function ApiGatewayList() {
                           width: 42,
                           height: 42,
                           borderRadius: 14,
-                          background: 'rgba(22, 93, 255, 0.08)',
+                          background: 'rgba(37, 99, 235, 0.08)',
                           color: 'var(--color-primary)',
                           display: 'flex',
                           alignItems: 'center',

@@ -37,7 +37,7 @@ export default function SkillCreate() {
   const createMutation = useCreateSkill();
   const { data: mcpPage } = useMcpServers({ page: 1, size: 100, status: 'active' });
 
-  const mcpServers = mcpPage?.records ?? [];
+  const mcpServers = useMemo(() => mcpPage?.records ?? [], [mcpPage?.records]);
   const selectedServerId = Form.useWatch('implementationServerId', form);
 
   const mcpServerOptions = useMemo(

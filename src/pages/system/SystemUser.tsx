@@ -1,24 +1,26 @@
 import { useState } from 'react';
-import { Card, Table, Button, Input, Space, Tag, Modal, Form, Select, message, Popconfirm } from 'antd';
-import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
+import { Card, Button, Input, Tag, Modal, Form, Select, message } from 'antd';
+import { DeleteOutlined, EditOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import PageContainer from '@/components/PageContainer/PageContainer';
 import { useUsers, useCreateUser, useUpdateUser, useDeleteUser, useAllRoles } from '@/api/system';
 import { useAuthStore } from '@/store/useAuthStore';
+import { ActionButtons, FilterBar, QueryState, ResponsiveTable } from '@/components/ui';
+import { PERMISSIONS } from '@/config/permissions';
+import type { Role, User } from '@/types/system';
 
 export default function SystemUser() {
   const { t } = useTranslation();
   const { hasPermission } = useAuthStore();
-  const canCreate = hasPermission('system:user:create');
-  const canUpdate = hasPermission('system:user:update');
-  const canDelete = hasPermission('system:user:delete');
+  const canCreate = hasPermission(PERMISSIONS.systemUserManage);
   const [isModalVisible, setIsModalVisible] = useState(false);
-  const [editingUser, setEditingUser] = useState<any>(null);
+  const [editingUser, setEditingUser] = useState<User | null>(null);
   const [form] = Form.useForm();
   const [queryParams, setQueryParams] = useState({ page: 1, size: 10 });
   const [searchKeyword, setSearchKeyword] = useState('');
 
-  const { data: userData, isLoading } = useUsers(queryParams);
+  const userQuery = useUsers(queryParams);
+  const { data: userData, isLoading } = userQuery;
   const { data: allRoles } = useAllRoles();
   const createUserMutation = useCreateUser();
   const updateUserMutation = useUpdateUser();
@@ -31,11 +33,11 @@ export default function SystemUser() {
     setIsModalVisible(true);
   };
 
-  const handleEdit = (record: any) => {
+  const handleEdit = (record: User) => {
     setEditingUser(record);
     form.setFieldsValue({
       ...record,
-      roleIds: record.roles?.map((r: any) => r.id) ?? [],
+      roleIds: record.roles?.map((role) => role.id) ?? [],
     });
     setIsModalVisible(true);
   };
@@ -82,7 +84,7 @@ export default function SystemUser() {
       title: t('system.user.role'),
       dataIndex: 'roles',
       key: 'roles',
-      render: (roles: any[]) =>
+      render: (roles: Role[]) =>
         roles?.map((r) => (
           <Tag color="blue" key={r.id}>
             {r.name}
@@ -103,21 +105,28 @@ export default function SystemUser() {
     {
       title: t('common.actions'),
       key: 'action',
-      render: (_: any, record: any) => (
-        <Space>
-          {canUpdate && (
-            <Button type="link" size="small" onClick={() => handleEdit(record)} style={{ paddingInline: 0 }}>
-              {t('common.edit')}
-            </Button>
-          )}
-          {canDelete && (
-            <Popconfirm title={t('common.deleteConfirm')} onConfirm={() => handleDelete(record.id)}>
-              <Button type="link" size="small" danger style={{ paddingInline: 0 }}>
-                {t('common.delete')}
-              </Button>
-            </Popconfirm>
-          )}
-        </Space>
+      render: (_: unknown, record: User) => (
+        <ActionButtons
+          items={[
+            {
+              key: 'edit',
+              label: t('common.edit'),
+              icon: <EditOutlined />,
+              onClick: () => handleEdit(record),
+              permission: PERMISSIONS.systemUserManage,
+            },
+            {
+              key: 'delete',
+              label: t('common.delete'),
+              icon: <DeleteOutlined />,
+              onClick: () => handleDelete(record.id),
+              permission: PERMISSIONS.systemUserManage,
+              danger: true,
+              confirmTitle: t('common.deleteConfirm'),
+              confirmDescription: t('common.confirmDeleteContent'),
+            },
+          ]}
+        />
       ),
     },
   ];
@@ -125,21 +134,31 @@ export default function SystemUser() {
   return (
     <PageContainer title={t('system.user.title')}>
       <Card variant="borderless" className="shadow-sm">
-        <div className="mb-4 flex justify-between flex-wrap gap-2">
-          <Space wrap>
+        <FilterBar
+          className="mb-4"
+          actions={canCreate ? (
+            <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+              {t('system.user.addUser')}
+            </Button>
+          ) : undefined}
+        >
             <Input
               placeholder={t('common.search') + '...'}
               prefix={<SearchOutlined />}
-              className="w-56"
               value={searchKeyword}
               onChange={(e) => setSearchKeyword(e.target.value)}
               onPressEnter={handleSearch}
             />
             <Button onClick={handleSearch}>{t('common.search')}</Button>
-          </Space>
-          <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd} disabled={!canCreate}>{t('system.user.addUser')}</Button>
-        </div>
-        <Table
+        </FilterBar>
+        <QueryState
+          status={isLoading ? 'loading' : userQuery.isError ? 'error' : (userData?.records?.length ?? 0) ? 'ready' : 'empty'}
+          title={t('system.user.emptyTitle')}
+          description={userQuery.isError ? t('system.user.loadFailed') : t('system.user.emptyDescription')}
+          error={userQuery.error}
+          onRetry={() => void userQuery.refetch()}
+        >
+        <ResponsiveTable
           columns={columns}
           dataSource={userData?.records ?? []}
           rowKey="id"
@@ -153,6 +172,7 @@ export default function SystemUser() {
             showTotal: (total) => t('common.total', { total }),
           }}
         />
+        </QueryState>
       </Card>
 
       <Modal
@@ -186,7 +206,7 @@ export default function SystemUser() {
               mode="multiple"
               allowClear
               placeholder={t('system.user.selectRole')}
-              options={allRoles?.map((r: any) => ({ label: r.name, value: r.id })) ?? []}
+              options={allRoles?.map((role) => ({ label: role.name, value: role.id })) ?? []}
             />
           </Form.Item>
           <Form.Item name="status" label={t('system.user.enabled')}>

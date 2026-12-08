@@ -17,47 +17,47 @@ import type {
 // ---- Raw request functions ----
 
 export function fetchApiGateways(params: ApiGatewayQueryDTO) {
-  return request.get<any, R<PageResult<ApiGateway>>>('/api-gateways', { params });
+  return request.get<unknown, R<PageResult<ApiGateway>>>('/api-gateways', { params });
 }
 
 export function fetchApiGatewayDetail(id: string) {
-  return request.get<any, R<ApiGateway>>(`/api-gateways/${id}`);
+  return request.get<unknown, R<ApiGateway>>(`/api-gateways/${id}`);
 }
 
 export function createApiGateway(data: ApiGatewayCreateDTO) {
-  return request.post<any, R<ApiGateway>>('/api-gateways', data);
+  return request.post<unknown, R<ApiGateway>>('/api-gateways', data);
 }
 
 export function updateApiGateway(id: string, data: ApiGatewayUpdateDTO) {
-  return request.put<any, R<ApiGateway>>(`/api-gateways/${id}`, data);
+  return request.put<unknown, R<ApiGateway>>(`/api-gateways/${id}`, data);
 }
 
 export function deleteApiGateway(id: string) {
-  return request.delete<any, R<void>>(`/api-gateways/${id}`);
+  return request.delete<unknown, R<void>>(`/api-gateways/${id}`);
 }
 
 export function testApiGateway(id: string, data?: ApiGatewayTestRequest) {
-  return request.post<any, R<ApiGatewayTestResult>>(`/api-gateways/${id}/test`, data || {});
+  return request.post<unknown, R<ApiGatewayTestResult>>(`/api-gateways/${id}/test`, data || {});
 }
 
 export function executeApiGateway(id: string, data?: ApiGatewayTestRequest) {
-  return request.post<any, R<ApiGatewayTestResult>>(`/api-gateways/${id}/execute`, data || {});
+  return request.post<unknown, R<ApiGatewayTestResult>>(`/api-gateways/${id}/execute`, data || {});
 }
 
 export function fetchApiGatewayPolicy(id: string) {
-  return request.get<any, R<ApiGatewayPolicy>>(`/api-gateways/${id}/policy`);
+  return request.get<unknown, R<ApiGatewayPolicy>>(`/api-gateways/${id}/policy`);
 }
 
 export function updateApiGatewayPolicy(id: string, data: ApiGatewayPolicyDTO) {
-  return request.put<any, R<ApiGatewayPolicy>>(`/api-gateways/${id}/policy`, data);
+  return request.put<unknown, R<ApiGatewayPolicy>>(`/api-gateways/${id}/policy`, data);
 }
 
 export function fetchApiGatewayLogs(id: string, params: ApiGatewayLogQueryDTO) {
-  return request.get<any, R<PageResult<ApiGatewayLog>>>(`/api-gateways/${id}/logs`, { params });
+  return request.get<unknown, R<PageResult<ApiGatewayLog>>>(`/api-gateways/${id}/logs`, { params });
 }
 
 export function fetchAvailableApiGateways() {
-  return request.get<any, R<ApiGateway[]>>('/api-gateways/available');
+  return request.get<unknown, R<ApiGateway[]>>('/api-gateways/available');
 }
 
 // ---- TanStack Query Hooks ----

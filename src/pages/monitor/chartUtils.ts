@@ -1,10 +1,11 @@
 import dayjs from 'dayjs';
+import { BRAND_PRIMARY_LIGHT } from '@/theme/tokens';
 
 /** 图表统一调色盘 - 与设计系统协调 */
 export const CHART_COLORS = {
-  primary: '#165DFF',
-  primaryLight: '#4080FF',
-  primaryArea: 'rgba(22, 93, 255, 0.12)',
+  primary: '#2563EB',
+  primaryLight: BRAND_PRIMARY_LIGHT,
+  primaryArea: 'rgba(37, 99, 235, 0.12)',
   success: '#00B42A',
   successArea: 'rgba(0, 180, 42, 0.12)',
   warning: '#FF7D00',
@@ -14,7 +15,7 @@ export const CHART_COLORS = {
   purple: '#722ED1',
   purpleArea: 'rgba(114, 46, 209, 0.08)',
   cyan: '#14C9C9',
-  palette: ['#165DFF', '#00B42A', '#FF7D00', '#F53F3F', '#722ED1', '#14C9C9', '#F7BA1E', '#9FDB1D'],
+  palette: ['#2563EB', '#00B42A', '#FF7D00', '#F53F3F', '#722ED1', '#14C9C9', '#F7BA1E', '#9FDB1D'],
   splitLineDark: '#3D3E40',
   splitLineLight: '#E5E6EB',
 } as const;

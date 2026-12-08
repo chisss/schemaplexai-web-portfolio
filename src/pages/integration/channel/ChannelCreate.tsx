@@ -9,6 +9,12 @@ import { buildChannelConfig, ChannelConfigFields } from './channelConfigFields';
 import { getChannelTypeOptions } from './channelMeta';
 
 const { TextArea } = Input;
+type ChannelFormValues = Record<string, unknown> & {
+  name: string;
+  channelType: string;
+  description?: string;
+  notificationRules?: string;
+};
 
 export default function ChannelCreate() {
   const { t } = useTranslation();
@@ -21,7 +27,7 @@ export default function ChannelCreate() {
     form.setFieldsValue({ configReceiveIdType: 'chat_id' });
   }, [form]);
 
-  const handleSubmit = async (values: any) => {
+  const handleSubmit = async (values: ChannelFormValues) => {
     try {
       const dto: NotificationChannelCreateDTO = {
         name: values.name,
@@ -33,8 +39,8 @@ export default function ChannelCreate() {
       await createMutation.mutateAsync(dto);
       message.success(t('common.createSuccess'));
       navigate('/notification/channel');
-    } catch (e: any) {
-      if (e instanceof SyntaxError) {
+    } catch (error) {
+      if (error instanceof SyntaxError) {
         message.error(t('common.jsonParseError'));
       }
     }

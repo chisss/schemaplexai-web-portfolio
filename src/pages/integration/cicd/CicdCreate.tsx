@@ -13,7 +13,13 @@ export default function CicdCreate() {
   const [form] = Form.useForm();
   const createMutation = useCreatePipeline();
 
-  const handleSubmit = async (values: any) => {
+  const handleSubmit = async (values: Record<string, unknown> & {
+    name: string;
+    pipelineType: string;
+    description?: string;
+    config?: string;
+    triggerRules?: string;
+  }) => {
     try {
       const dto: CicdPipelineCreateDTO = {
         ...values,
@@ -23,8 +29,8 @@ export default function CicdCreate() {
       await createMutation.mutateAsync(dto);
       message.success(t('common.createSuccess'));
       navigate('/integration/cicd');
-    } catch (e: any) {
-      if (e instanceof SyntaxError) {
+    } catch (error) {
+      if (error instanceof SyntaxError) {
         message.error(t('common.jsonParseError'));
       }
     }

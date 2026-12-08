@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   Alert,
   App as AntApp,
@@ -8,10 +8,9 @@ import {
   Descriptions,
   Empty,
   Modal,
-  Popconfirm,
-  Progress,
   Row,
   Space,
+  Steps,
   Statistic,
   Table,
   Tabs,
@@ -20,7 +19,6 @@ import {
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
-  ApartmentOutlined,
   ArrowLeftOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
@@ -36,6 +34,7 @@ import { useTranslation } from 'react-i18next';
 import PageContainer from '@/components/PageContainer/PageContainer';
 import MarkdownPreview from '@/components/MarkdownPreview/MarkdownPreview';
 import StatusTag from '@/components/StatusTag/StatusTag';
+import { ActionButtons, MetricStrip, PersonDisplay } from '@/components/ui';
 import {
   diffSopVersions,
   useArchiveSop,
@@ -59,7 +58,6 @@ const LIFECYCLE = [
   { key: 'draft', titleKey: 'sop.statusDraft' },
   { key: 'review', titleKey: 'sop.statusReview' },
   { key: 'published', titleKey: 'sop.statusPublished' },
-  { key: 'executing', titleKey: 'sop.statusExecuting' },
   { key: 'archived', titleKey: 'sop.statusArchived' },
 ];
 
@@ -71,7 +69,7 @@ export default function SopDetail() {
   const { hasPermission } = useAuthStore();
   const { data: sop, isLoading, isError } = useSopDetail(id);
   const { data: categories = [] } = useSopCategories(sop?.industry);
-  const { data: departments = [] } = useDepartments();
+  const { data: departments = [], isError: departmentsError } = useDepartments();
   const { data: positions = [] } = usePositions();
   const { data: members = [] } = useOrganizationMembers();
   const { data: versionData = [] } = useSopVersions(id);
@@ -94,32 +92,42 @@ export default function SopDetail() {
   });
 
   const canUpdate = hasPermission('sop:update');
-  const canSubmit = hasPermission('sop:submit');
-  const canApprove = hasPermission('sop:approve');
-  const canArchive = hasPermission('sop:archive');
-  const canExecute = hasPermission('sop:execute');
   const executions = executionPage?.records || [];
   const versions = (versionData as SopVersion[]) || [];
 
-  const categoryLabel = useMemo(() => {
-    if (!sop?.category) return '-';
-    return categories.find((item) => item.code === sop.category)?.name || sop.category;
-  }, [categories, sop?.category]);
+  const categoryLabel = sop?.category
+    ? categories.find((item) => item.code === sop.category)?.name || sop.category
+    : '-';
   const departmentNames = (sop?.departmentIds || [])
-    .map((id) => departments.find((item) => item.id === id)?.name || id)
-    .join(', ');
+    .map((id) => departments.find((item) => item.id === id)?.name)
+    .filter((name): name is string => Boolean(name));
+  const departmentDisplay = !sop?.departmentIds?.length
+    ? t('common.notSet')
+    : departmentsError || departmentNames.length === 0
+      ? t('common.departmentUnavailable')
+      : departmentNames.length < sop.departmentIds.length
+        ? `${departmentNames.join('、')} · ${t('common.departmentUnavailable')}`
+        : departmentNames.join('、');
   const positionNames = (sop?.positionIds || [])
-    .map((id) => positions.find((item) => item.id === id)?.name || id)
-    .join(', ');
-  const ownerName = members.find((item) => item.id === sop?.owner)?.realName
-    || sop?.ownerName
-    || sop?.owner
-    || '-';
+    .map((id) => positions.find((item) => item.id === id)?.name)
+    .filter((name): name is string => Boolean(name));
+  const ownerMember = members.find((item) => item.id === sop?.owner);
 
   const lifecycleIndex = Math.max(0, LIFECYCLE.findIndex((item) => item.key === sop?.status));
   const completionPercent = sop?.totalExecutions
     ? Math.round(((sop.completedExecutions || 0) / sop.totalExecutions) * 100)
     : 0;
+  const rdExtension = sop?.profileData?.rd_extension as {
+    jiraTicket?: string;
+    targetBranch?: string;
+    workspaceIds?: string[];
+  } | undefined;
+  const industryLabel = sop?.industry
+    ? t(`sop.industry${sop.industry.split('_').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join('')}`)
+    : '-';
+  const priorityLabel = sop?.priority
+    ? t(`sop.ui.priority${sop.priority.charAt(0).toUpperCase()}${sop.priority.slice(1)}`)
+    : '-';
 
   const handleSubmit = async () => {
     await submitSop.mutateAsync(id);
@@ -163,7 +171,14 @@ export default function SopDetail() {
 
   if (isError || !sop) {
     return (
-      <PageContainer title={t('sop.detail')} extra={<Button icon={<ArrowLeftOutlined />} onClick={() => navigate(-1)}>{t('sop.ui.back')}</Button>}>
+      <PageContainer
+        title={t('sop.detail')}
+        extra={(
+          <ActionButtons
+            items={[{ key: 'back', label: t('sop.ui.back'), icon: <ArrowLeftOutlined />, onClick: () => navigate(-1) }]}
+          />
+        )}
+      >
         <Alert type="error" showIcon message={t('sop.ui.loadFail')} />
       </PageContainer>
     );
@@ -193,7 +208,15 @@ export default function SopDetail() {
         return <Tag color={config.color}>{config.label}</Tag>;
       },
     },
-    { title: t('sop.ui.executor'), dataIndex: 'executorId', width: 150 },
+    {
+      title: t('sop.ui.executor'),
+      dataIndex: 'executorId',
+      width: 180,
+      render: (value?: string) => {
+        const member = members.find((item) => item.id === value);
+        return <PersonDisplay compact person={{ id: value, name: member?.realName, username: member?.username }} />;
+      },
+    },
     {
       title: t('sop.ui.startTime'),
       dataIndex: 'actualStartAt',
@@ -212,9 +235,14 @@ export default function SopDetail() {
       key: 'actions',
       width: 110,
       render: (_: unknown, record) => (
-        <Button type="link" className="!px-0" onClick={() => navigate(`/sop/${sop.id}/execute?executionId=${record.id}`)}>
-          {t('sop.ui.continueExecution')}
-        </Button>
+        <ActionButtons
+          items={[{
+            key: 'continue',
+            label: t('sop.ui.continueExecution'),
+            type: 'link',
+            onClick: () => navigate(`/sop/${sop.id}/execute?executionId=${record.id}`),
+          }]}
+        />
       ),
     },
   ];
@@ -253,16 +281,19 @@ export default function SopDetail() {
       key: 'rollback',
       width: 110,
       render: (_: unknown, record) => canUpdate && ['draft', 'review'].includes(sop.status) ? (
-        <Popconfirm
-          title={t('sop.ui.rollbackConfirm', { section: record.sectionTitle, version: record.versionNumber })}
-          description={t('sop.ui.rollbackHint')}
-          onConfirm={async () => {
-            await rollbackVersion.mutateAsync({ sopId: id, versionId: record.id });
-            message.success(t('sop.ui.rollbackSuccess'));
-          }}
-        >
-          <Button type="link" className="!px-0">{t('sop.ui.rollback')}</Button>
-        </Popconfirm>
+        <ActionButtons
+          items={[{
+            key: 'rollback',
+            label: t('sop.ui.rollback'),
+            type: 'link',
+            confirmTitle: t('sop.ui.rollbackConfirm', { section: record.sectionTitle, version: record.versionNumber }),
+            confirmDescription: t('sop.ui.rollbackHint'),
+            onClick: async () => {
+              await rollbackVersion.mutateAsync({ sopId: id, versionId: record.id });
+              message.success(t('sop.ui.rollbackSuccess'));
+            },
+          }]}
+        />
       ) : '-',
     },
   ];
@@ -272,25 +303,44 @@ export default function SopDetail() {
       key: 'overview',
       label: t('sop.ui.overview'),
       children: (
-        <Space direction="vertical" size="large" className="w-full">
-          <Row gutter={[16, 16]}>
-            <Col xs={12} lg={6}><Card><Statistic title={t('sop.ui.totalExecutions')} value={sop.totalExecutions || 0} prefix={<PlayCircleOutlined />} /></Card></Col>
-            <Col xs={12} lg={6}><Card><Statistic title={t('sop.ui.completedExecutions')} value={sop.completedExecutions || 0} prefix={<CheckCircleOutlined />} /></Card></Col>
-            <Col xs={12} lg={6}><Card><Statistic title={t('sop.ui.inProgressExecutions')} value={sop.openExecutions || 0} prefix={<ApartmentOutlined />} /></Card></Col>
-            <Col xs={12} lg={6}><Card><Statistic title={t('sop.ui.completionRate')} value={completionPercent} suffix="%" /></Card></Col>
-          </Row>
+        <Space orientation="vertical" size="large" className="w-full">
+          {(sop.totalExecutions || 0) > 0 ? (
+            <MetricStrip
+              items={[
+                { key: 'total', label: t('sop.ui.totalExecutions'), value: sop.totalExecutions || 0, tone: 'primary' },
+                { key: 'completed', label: t('sop.ui.completedExecutions'), value: sop.completedExecutions || 0, tone: 'success' },
+                { key: 'open', label: t('sop.ui.inProgressExecutions'), value: sop.openExecutions || 0, tone: 'warning' },
+                { key: 'rate', label: t('sop.ui.completionRate'), value: completionPercent, unit: '%' },
+              ]}
+            />
+          ) : (
+            <Alert
+              type="info"
+              showIcon
+              title={t('sop.ui.noExecutionsYet')}
+              description={t('sop.ui.noExecutionsYetDescription')}
+            />
+          )}
           <Card title={t('sop.ui.basicInfo')} className="rounded-2xl">
             <Descriptions column={{ xs: 1, md: 2 }} bordered>
               <Descriptions.Item label={t('sop.code')}>{sop.code}</Descriptions.Item>
-              <Descriptions.Item label={t('sop.status')}><StatusTag status={sop.status} type="sop" /></Descriptions.Item>
-              <Descriptions.Item label={t('sop.industry')}><Tag color="blue">{sop.industry}</Tag></Descriptions.Item>
+              <Descriptions.Item label={t('sop.industry')}><Tag color="blue">{industryLabel}</Tag></Descriptions.Item>
               <Descriptions.Item label={t('sop.category')}><Tag>{categoryLabel}</Tag></Descriptions.Item>
               <Descriptions.Item label={t('sop.version')}>{sop.version}</Descriptions.Item>
-              <Descriptions.Item label={t('sop.ui.priorityLabel')}><Tag color={sop.priority === 'critical' ? 'red' : 'blue'}>{sop.priority}</Tag></Descriptions.Item>
-              <Descriptions.Item label={t('sop.owner')}>{ownerName}</Descriptions.Item>
+              <Descriptions.Item label={t('sop.ui.priorityLabel')}><Tag color={sop.priority === 'critical' ? 'red' : 'blue'}>{priorityLabel}</Tag></Descriptions.Item>
+              <Descriptions.Item label={t('sop.owner')}>
+                <PersonDisplay
+                  compact
+                  person={{ id: sop.owner, name: sop.ownerName || ownerMember?.realName, username: ownerMember?.username }}
+                />
+              </Descriptions.Item>
               <Descriptions.Item label={t('sop.effectiveDate')}>{sop.effectiveDate ? formatDateTime(sop.effectiveDate) : '-'}</Descriptions.Item>
-              <Descriptions.Item label={t('sop.ui.applicableDepartment')}>{departmentNames || '-'}</Descriptions.Item>
-              <Descriptions.Item label={t('sop.ui.applicablePosition')}>{positionNames || '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('sop.ui.applicableDepartment')}>
+                {departmentDisplay}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('sop.ui.applicablePosition')}>
+                {positionNames.length ? positionNames.join('、') : '-'}
+              </Descriptions.Item>
               <Descriptions.Item label={t('sop.ui.workflowInstance')}>
                 {sop.workflowInstanceId ? (
                   <Button type="link" className="!h-auto !px-0 font-mono" onClick={() => navigate(`/workflow/${sop.workflowInstanceId}`)}>
@@ -299,7 +349,7 @@ export default function SopDetail() {
                 ) : '-'}
               </Descriptions.Item>
               <Descriptions.Item label={t('sop.ui.currentNode')}>{sop.currentNodeLabel || sop.currentNodeId || '-'}</Descriptions.Item>
-              <Descriptions.Item label={t('sop.tags')} span={2}>
+              <Descriptions.Item label={t('sop.tags')}>
                 <Space wrap>{(sop.tags || []).map((tag) => <Tag key={tag}>{tag}</Tag>)}</Space>
               </Descriptions.Item>
             </Descriptions>
@@ -309,34 +359,32 @@ export default function SopDetail() {
                 <MarkdownPreview content={sop.description} />
               </div>
             )}
-            {sop.profileData?.rd_extension && (
+            {rdExtension && (
               <div className="mt-5 rounded-2xl border border-blue-100 bg-blue-50/60 p-5">
                 <Title level={5}>{t('sop.ui.rdFields')}</Title>
                 <Descriptions column={3} size="small">
-                  <Descriptions.Item label="Jira">{sop.profileData.rd_extension.jiraTicket || '-'}</Descriptions.Item>
-                  <Descriptions.Item label={t('sop.ui.branch')}>{sop.profileData.rd_extension.targetBranch || '-'}</Descriptions.Item>
-                  <Descriptions.Item label={t('sop.ui.workspace')}>{sop.profileData.rd_extension.workspaceIds?.join(', ') || '-'}</Descriptions.Item>
+                  <Descriptions.Item label="Jira">{rdExtension.jiraTicket || '-'}</Descriptions.Item>
+                  <Descriptions.Item label={t('sop.ui.branch')}>{rdExtension.targetBranch || '-'}</Descriptions.Item>
+                  <Descriptions.Item label={t('sop.ui.workspace')}>{rdExtension.workspaceIds?.join(', ') || '-'}</Descriptions.Item>
                 </Descriptions>
               </div>
             )}
           </Card>
           <Card title={t('sop.ui.lifecycle')} className="rounded-2xl">
-            <Progress percent={((lifecycleIndex + 1) / LIFECYCLE.length) * 100} showInfo={false} />
-            <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-5">
-              {LIFECYCLE.map((item, index) => (
-                <div
-                  key={item.key}
-                  className={`rounded-xl border p-4 ${index <= lifecycleIndex ? 'border-blue-200 bg-blue-50' : 'border-slate-200 bg-slate-50'}`}
-                >
-                  <div className="flex items-center gap-2">
-                    <span className={`flex h-7 w-7 items-center justify-center rounded-full ${index <= lifecycleIndex ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-500'}`}>
-                      {index + 1}
-                    </span>
-                    <span className="font-medium">{t(item.titleKey)}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <Steps
+              current={lifecycleIndex}
+              responsive
+              items={LIFECYCLE.map((item) => ({ title: t(item.titleKey) }))}
+            />
+            <Alert
+              className="mt-4"
+              type={sop.status === 'review' ? 'warning' : 'info'}
+              showIcon
+              title={t('sop.ui.documentLifecycleOnly')}
+              description={sop.status === 'review'
+                ? t('sop.ui.reviewRejectBranch')
+                : t('sop.ui.executionLifecycleSeparate')}
+            />
           </Card>
         </Space>
       ),
@@ -347,7 +395,7 @@ export default function SopDetail() {
       children: (
         <div className="grid gap-5 xl:grid-cols-[220px_minmax(0,1fr)]">
           <Card title={t('sop.ui.sectionDirectory')} size="small" className="h-fit rounded-2xl xl:sticky xl:top-4">
-            <Space direction="vertical" className="w-full">
+            <Space orientation="vertical" className="w-full">
               {(sop.documents || []).map((section, index) => (
                 <Button
                   key={section.sectionKey}
@@ -364,7 +412,7 @@ export default function SopDetail() {
             {(sop.documents || []).length === 0 ? (
               <Empty description={t('sop.ui.noSections')} />
             ) : (
-              <Space direction="vertical" size={28} className="w-full">
+              <Space orientation="vertical" size={28} className="w-full">
                 {(sop.documents || []).map((document) => (
                   <section key={document.sectionKey} id={`sop-section-${document.sectionKey}`}>
                     <Title level={3}>{document.sectionTitle}</Title>
@@ -417,7 +465,14 @@ export default function SopDetail() {
     {
       key: 'improvement',
       label: t('sop.ui.improvement'),
-      children: (
+      children: (sop.totalExecutions || 0) === 0 ? (
+        <Alert
+          type="info"
+          showIcon
+          title={t('sop.ui.noExecutionsYet')}
+          description={t('sop.ui.improvementPendingExecution')}
+        />
+      ) : (
         <Row gutter={[16, 16]}>
           <Col xs={24} md={8}><Card><Statistic title={t('sop.ui.completionRate')} value={completionPercent} suffix="%" /></Card></Col>
           <Col xs={24} md={8}><Card><Statistic title={t('sop.ui.checklistCount')} value={sop.checklistItems?.length || 0} /></Card></Col>
@@ -442,49 +497,93 @@ export default function SopDetail() {
   return (
     <PageContainer
       title={sop.name}
-      description={`${sop.code} · ${sop.industry} · v${sop.version}`}
+      description={`${sop.code} · ${industryLabel} · v${sop.version}`}
       extra={
-        <Space wrap>
-          <Button icon={<ArrowLeftOutlined />} onClick={() => navigate(-1)}>{t('sop.ui.back')}</Button>
-          {canUpdate && ['draft', 'review'].includes(sop.status) && (
-            <Button type="primary" icon={<EditOutlined />} onClick={() => navigate(`/sop/${sop.id}/edit`)}>{t('sop.edit')}</Button>
-          )}
-          {canExecute && ['published', 'executing'].includes(sop.status) && (
-            <Button icon={<PlayCircleOutlined />} onClick={() => navigate(`/sop/${sop.id}/execute`)}>{t('sop.ui.executeSop')}</Button>
-          )}
-          {canSubmit && sop.status === 'draft' && (
-            <Popconfirm title={t('sop.ui.submitConfirm')} onConfirm={handleSubmit}>
-              <Button icon={<SendOutlined />} loading={submitSop.isPending}>{t('sop.submit')}</Button>
-            </Popconfirm>
-          )}
-          {canApprove && sop.status === 'review' && (
-            <>
-              <Popconfirm title={t('sop.ui.approveConfirm')} onConfirm={handleApprove}>
-                <Button type="primary" icon={<CheckCircleOutlined />} loading={approveSopMutation.isPending}>
-                  {sop.workflowInstanceId ? t('sop.ui.approveWorkflow') : t('sop.ui.approveDirect')}
-                </Button>
-              </Popconfirm>
-              <Popconfirm title={t('sop.ui.rejectConfirm')} onConfirm={handleReject}>
-                <Button danger icon={<CloseCircleOutlined />} loading={rejectSopMutation.isPending}>{t('sop.reject')}</Button>
-              </Popconfirm>
-            </>
-          )}
-          {canArchive && ['published', 'executing'].includes(sop.status) && (
-            <Popconfirm title={t('sop.ui.archiveConfirm')} onConfirm={handleArchive}>
-              <Button loading={archiveSopMutation.isPending}>{t('sop.archive')}</Button>
-            </Popconfirm>
-          )}
-        </Space>
+        <ActionButtons
+          items={[
+            {
+              key: 'back',
+              label: t('sop.ui.back'),
+              icon: <ArrowLeftOutlined />,
+              size: 'middle',
+              onClick: () => navigate(-1),
+            },
+            {
+              key: 'edit',
+              label: t('sop.edit'),
+              icon: <EditOutlined />,
+              type: 'primary',
+              size: 'middle',
+              permission: 'sop:update',
+              disabled: !['draft', 'review'].includes(sop.status),
+              onClick: () => navigate(`/sop/${sop.id}/edit`),
+            },
+            {
+              key: 'execute',
+              label: t('sop.ui.executeSop'),
+              icon: <PlayCircleOutlined />,
+              size: 'middle',
+              permission: 'sop:execute',
+              disabled: !['published', 'executing'].includes(sop.status),
+              onClick: () => navigate(`/sop/${sop.id}/execute`),
+            },
+            {
+              key: 'submit',
+              label: t('sop.submit'),
+              icon: <SendOutlined />,
+              size: 'middle',
+              permission: 'sop:submit',
+              disabled: sop.status !== 'draft',
+              loading: submitSop.isPending,
+              confirmTitle: t('sop.ui.submitConfirm'),
+              onClick: handleSubmit,
+            },
+            {
+              key: 'approve',
+              label: sop.workflowInstanceId ? t('sop.ui.approveWorkflow') : t('sop.ui.approveDirect'),
+              icon: <CheckCircleOutlined />,
+              type: 'primary',
+              size: 'middle',
+              permission: 'sop:approve',
+              disabled: sop.status !== 'review',
+              loading: approveSopMutation.isPending,
+              confirmTitle: t('sop.ui.approveConfirm'),
+              onClick: handleApprove,
+            },
+            {
+              key: 'reject',
+              label: t('sop.reject'),
+              icon: <CloseCircleOutlined />,
+              danger: true,
+              size: 'middle',
+              permission: 'sop:approve',
+              disabled: sop.status !== 'review',
+              loading: rejectSopMutation.isPending,
+              confirmTitle: t('sop.ui.rejectConfirm'),
+              onClick: handleReject,
+            },
+            {
+              key: 'archive',
+              label: t('sop.archive'),
+              size: 'middle',
+              permission: 'sop:archive',
+              disabled: !['published', 'executing'].includes(sop.status),
+              loading: archiveSopMutation.isPending,
+              confirmTitle: t('sop.ui.archiveConfirm'),
+              onClick: handleArchive,
+            },
+          ]}
+        />
       }
     >
       <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <StatusTag status={sop.status} type="sop" />
-        <Tag color="blue">{sop.industry}</Tag>
+        <Tag color="blue">{industryLabel}</Tag>
         <Tag>{categoryLabel}</Tag>
         <Text type="secondary">{t('sop.ui.lastUpdated', { time: formatDateTime(sop.updatedAt) })}</Text>
         {sop.sourceSpecId && <Tag color="purple">{t('sop.ui.migratedSpec')}</Tag>}
       </div>
-      <Tabs items={tabItems} />
+      <Tabs className="sop-detail-tabs" items={tabItems} />
 
       <Modal
         title={t('sop.ui.versionDiff')}

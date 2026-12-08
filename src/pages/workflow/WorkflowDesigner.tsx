@@ -1,5 +1,5 @@
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { App as AntApp, Spin, Drawer, Form, Input, Button, Space, Alert, Card } from 'antd';
+import { useState, useCallback, useEffect, useRef } from 'react';
+import { App as AntApp, Spin, Drawer, Form, Input, Button, Space, Card, Grid } from 'antd';
 import { RobotOutlined } from '@ant-design/icons';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAppStore } from '@/store/useAppStore';
@@ -31,7 +31,8 @@ import ConfigPanel from './components/panels/ConfigPanel';
 import DesignerToolbar from './components/DesignerToolbar';
 import WorkflowIssuePanel from './components/WorkflowIssuePanel';
 import WorkflowNodeLogModal from './components/WorkflowNodeLogModal';
-import type { WorkflowNode, WorkflowEdge, NodeType } from '@/types/workflow';
+import { FieldHelp } from '@/components/ui';
+import type { WorkflowNode, WorkflowEdge, NodeType, WorkflowDataRecord } from '@/types/workflow';
 import { NODE_TYPE_REGISTRY } from '@/types/workflow';
 import { validateWorkflow, type WorkflowValidationIssue } from './utils/workflowValidator';
 
@@ -63,13 +64,16 @@ function toFlowEdges(edges: WorkflowEdge[]): Edge[] {
 
 /** ReactFlow 节点 → 业务节点 */
 function toBizNodes(nodes: Node[]): WorkflowNode[] {
-  return nodes.map((n) => ({
-    id: n.id,
-    type: (n.type || 'agent') as NodeType,
-    label: (n.data as any)?.label || '',
-    position: n.position,
-    config: (n.data as any)?.config || {},
-  }));
+  return nodes.map((n) => {
+    const data = n.data as { label?: unknown; config?: WorkflowDataRecord };
+    return {
+      id: n.id,
+      type: (n.type || 'agent') as NodeType,
+      label: typeof data.label === 'string' ? data.label : '',
+      position: n.position,
+      config: data.config || {},
+    };
+  });
 }
 
 /** ReactFlow 边 → 业务边 */
@@ -79,7 +83,7 @@ function toBizEdges(edges: Edge[]): WorkflowEdge[] {
     source: e.source,
     target: e.target,
     label: e.label as string | undefined,
-    condition: (e.data as any)?.condition,
+    condition: (e.data as { condition?: string } | undefined)?.condition,
     sourceHandle: e.sourceHandle ?? undefined,
     targetHandle: e.targetHandle ?? undefined,
   }));
@@ -142,6 +146,8 @@ interface DesignerCanvasProps {
 
 function DesignerCanvas({ initialNodes, initialEdges, onSave, saving, templateId }: DesignerCanvasProps) {
   const { t } = useTranslation();
+  const screens = Grid.useBreakpoint();
+  const isCompact = screens.lg === false;
   const { message } = AntApp.useApp();
   const navigate = useNavigate();
   const { theme } = useAppStore();
@@ -152,6 +158,7 @@ function DesignerCanvas({ initialNodes, initialEdges, onSave, saving, templateId
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initialEdges);
   const [selectedNode, setSelectedNode] = useState<Node | null>(null);
   const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
+  const [nodePanelOpen, setNodePanelOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; nodeId: string } | null>(null);
   const [logNode, setLogNode] = useState<{ id: string; label?: string } | null>(null);
   const [validationIssues, setValidationIssues] = useState<WorkflowValidationIssue[]>([]);
@@ -189,13 +196,15 @@ function DesignerCanvas({ initialNodes, initialEdges, onSave, saving, templateId
   }, [setNodes]);
 
   useEffect(() => {
-    setNodes(initialNodes);
-    setEdges(initialEdges);
-    setSelectedNode(null);
-    setContextMenu(null);
-    setLogNode(null);
-    setValidationIssues([]);
-    clearHistory();
+    queueMicrotask(() => {
+      setNodes(initialNodes);
+      setEdges(initialEdges);
+      setSelectedNode(null);
+      setContextMenu(null);
+      setLogNode(null);
+      setValidationIssues([]);
+      clearHistory();
+    });
   }, [clearHistory, initialEdges, initialNodes, setEdges, setNodes]);
 
   const onConnect = useCallback(
@@ -204,13 +213,17 @@ function DesignerCanvas({ initialNodes, initialEdges, onSave, saving, templateId
       pushState({ nodes, edges });
       setValidationIssues([]);
       const sourceNode = nodes.find((n) => n.id === params.source);
-      const newEdge: any = { ...params, type: 'custom' };
+      const newEdge: Edge = {
+        ...params,
+        id: `edge_${params.source}_${params.target}_${Date.now()}`,
+        type: 'custom',
+      };
       if (sourceNode?.type === 'condition') {
         const outCount = edges.filter((e) => e.source === params.source).length;
-        const condConfig = (sourceNode.data as any)?.config || {};
+        const condConfig = (sourceNode.data as { config?: WorkflowDataRecord }).config || {};
         newEdge.label = outCount === 0
-          ? (condConfig.trueLabel || 'True')
-          : (condConfig.falseLabel || 'False');
+          ? String(condConfig.trueLabel || 'True')
+          : String(condConfig.falseLabel || 'False');
         newEdge.sourceHandle = outCount === 0 ? 'true' : 'false';
         newEdge.data = { condition: outCount === 0 ? 'true' : 'false' };
       }
@@ -284,7 +297,7 @@ function DesignerCanvas({ initialNodes, initialEdges, onSave, saving, templateId
   }, [edges, nodes, onEdgesChange, pushState]);
 
   const handleConfigChange = useCallback(
-    (nodeId: string, config: Record<string, any>) => {
+    (nodeId: string, config: Record<string, unknown>) => {
       pushState({ nodes, edges });
       setValidationIssues([]);
       setNodes((nds) =>
@@ -423,7 +436,7 @@ function DesignerCanvas({ initialNodes, initialEdges, onSave, saving, templateId
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleRedo, handleUndo]);
 
-  const handleAiArrange = useCallback(async () => {
+  const handleAiArrange = async () => {
     try {
       const values = await aiForm.validateFields();
       const response = await aiArrange.mutateAsync({ templateId, data: { prompt: values.prompt, specId: values.specId } });
@@ -438,11 +451,11 @@ function DesignerCanvas({ initialNodes, initialEdges, onSave, saving, templateId
       }
       setAiDrawerOpen(false);
       aiForm.resetFields();
-    } catch (err: any) {
-      if (err?.errorFields) return;
+    } catch (err: unknown) {
+      if (typeof err === 'object' && err !== null && 'errorFields' in err) return;
       message.error(t('workflow.designer.aiArrangeFailed'));
     }
-  }, [aiForm, aiArrange, edges, nodes, pushState, setEdges, setNodes, t, templateId]);
+  };
 
   const handleNodeContextMenu = useCallback((event: React.MouseEvent, node: Node) => {
     event.preventDefault();
@@ -518,13 +531,13 @@ function DesignerCanvas({ initialNodes, initialEdges, onSave, saving, templateId
 
   const miniMapNodeColor = useCallback((node: Node) => {
     const meta = NODE_TYPE_REGISTRY.find((m) => m.type === node.type);
-    return meta?.color || '#165DFF';
+    return meta?.color || 'var(--color-primary)';
   }, []);
 
   return (
     <div className="flex h-full w-full" style={{ background: isDark ? '#1D1E20' : '#F7F8FA' }}>
       {/* 左侧节点面板 */}
-      <NodePanel />
+      {!isCompact ? <NodePanel /> : null}
 
       {/* 中间画布 */}
       <div className="flex-1 flex flex-col min-w-0">
@@ -539,6 +552,8 @@ function DesignerCanvas({ initialNodes, initialEdges, onSave, saving, templateId
           onZoomOut={() => reactFlow.zoomOut()}
           onFitView={() => reactFlow.fitView()}
           onAiArrange={() => setAiDrawerOpen(true)}
+          onOpenNodePanel={isCompact ? () => setNodePanelOpen(true) : undefined}
+          compact={isCompact}
           canUndo={canUndo}
           canRedo={canRedo}
         />
@@ -606,7 +621,7 @@ function DesignerCanvas({ initialNodes, initialEdges, onSave, saving, templateId
       </div>
 
       {/* 右侧配置面板 */}
-      {selectedNode && (
+      {!isCompact && selectedNode && (
         <ConfigPanel
           selectedNode={selectedNode}
           onClose={() => setSelectedNode(null)}
@@ -614,6 +629,37 @@ function DesignerCanvas({ initialNodes, initialEdges, onSave, saving, templateId
           onLabelChange={handleLabelChange}
         />
       )}
+
+      <Drawer
+        title={t('workflow.designer.nodePanelTitle')}
+        placement="left"
+        open={isCompact && nodePanelOpen}
+        onClose={() => setNodePanelOpen(false)}
+        size={Math.min(360, globalThis.innerWidth * 0.9)}
+        styles={{ body: { padding: 0 } }}
+      >
+        <NodePanel embedded />
+      </Drawer>
+
+      <Drawer
+        title={t('workflow.designer.nodeConfigTitle')}
+        placement="right"
+        open={isCompact && Boolean(selectedNode)}
+        onClose={() => setSelectedNode(null)}
+        size={Math.min(420, globalThis.innerWidth * 0.94)}
+        closable={false}
+        styles={{ body: { padding: 0 } }}
+      >
+        {selectedNode ? (
+          <ConfigPanel
+            embedded
+            selectedNode={selectedNode}
+            onClose={() => setSelectedNode(null)}
+            onConfigChange={handleConfigChange}
+            onLabelChange={handleLabelChange}
+          />
+        ) : null}
+      </Drawer>
 
       <WorkflowNodeLogModal
         open={!!logNode}
@@ -625,7 +671,7 @@ function DesignerCanvas({ initialNodes, initialEdges, onSave, saving, templateId
 
       {/* AI 智能编排 Drawer */}
       <Drawer
-        title={<Space><RobotOutlined style={{ color: '#165DFF' }} />{t('workflow.designer.aiArrangeTitle')}</Space>}
+        title={<Space><RobotOutlined style={{ color: 'var(--color-primary)' }} />{t('workflow.designer.aiArrangeTitle')}</Space>}
         open={aiDrawerOpen}
         onClose={() => setAiDrawerOpen(false)}
         size={480}
@@ -637,7 +683,7 @@ function DesignerCanvas({ initialNodes, initialEdges, onSave, saving, templateId
                 type="primary"
                 loading={aiArrange.isPending}
                 onClick={handleAiArrange}
-                style={{ background: 'linear-gradient(135deg, #165DFF 0%, #0E42D2 100%)', border: 'none' }}
+                style={{ background: 'linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%)', border: 'none' }}
               >
                 {t('workflow.designer.aiArrangeStart')}
               </Button>
@@ -645,16 +691,15 @@ function DesignerCanvas({ initialNodes, initialEdges, onSave, saving, templateId
           </div>
         }
       >
-        <Alert
-          type="info"
-          showIcon
-          title={t('workflow.designer.aiArrangeHint')}
-          style={{ marginBottom: 16 }}
-        />
         <Form form={aiForm} layout="vertical">
           <Form.Item
             name="prompt"
-            label={t('workflow.designer.aiArrangePrompt')}
+            label={(
+              <Space size={4}>
+                {t('workflow.designer.aiArrangePrompt')}
+                <FieldHelp title={t('workflow.designer.aiArrangePrompt')} content={t('workflow.designer.aiArrangeHint')} />
+              </Space>
+            )}
             rules={[{ required: true, message: t('workflow.designer.aiArrangePromptRequired') }]}
           >
             <Input.TextArea
@@ -679,28 +724,19 @@ export default function WorkflowDesigner() {
   const { data: templateData, isLoading } = useWorkflowTemplate(templateId);
   const updateTemplate = useUpdateWorkflowTemplate();
 
-  const flowNodes = useMemo(
-    () => toFlowNodes((templateData?.definition?.nodes as WorkflowNode[]) ?? []),
-    [templateData],
-  );
-  const flowEdges = useMemo(
-    () => toFlowEdges((templateData?.definition?.edges as WorkflowEdge[]) ?? []),
-    [templateData],
-  );
+  const flowNodes = toFlowNodes((templateData?.definition?.nodes as WorkflowNode[]) ?? []);
+  const flowEdges = toFlowEdges((templateData?.definition?.edges as WorkflowEdge[]) ?? []);
 
-  const handleSave = useCallback(
-    (bizNodes: WorkflowNode[], bizEdges: WorkflowEdge[]) => {
-      if (!templateId) return;
-      updateTemplate.mutate(
-        { id: templateId, data: { definition: { nodes: bizNodes, edges: bizEdges } } },
-        {
-          onSuccess: () => message.success(t('workflow.designer.saveSuccess')),
-          onError: () => message.error(t('workflow.designer.saveFail')),
-        },
-      );
-    },
-    [templateId, updateTemplate, t],
-  );
+  const handleSave = (bizNodes: WorkflowNode[], bizEdges: WorkflowEdge[]) => {
+    if (!templateId) return;
+    updateTemplate.mutate(
+      { id: templateId, data: { definition: { nodes: bizNodes, edges: bizEdges } } },
+      {
+        onSuccess: () => message.success(t('workflow.designer.saveSuccess')),
+        onError: () => message.error(t('workflow.designer.saveFail')),
+      },
+    );
+  };
 
   if (isLoading) {
     return (

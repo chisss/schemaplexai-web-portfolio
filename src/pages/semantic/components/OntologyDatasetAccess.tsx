@@ -3,6 +3,7 @@ import { TeamOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Drawer, Form, Input, Pagination, Popconfirm, Select, Space, Switch } from 'antd';
 import { useTranslation } from 'react-i18next';
+import { FieldHelp } from '@/components/ui';
 import request from '@/api/request';
 import { useOntologySchemaSnapshot, useOntologySchemaSources, useSchemaSnapshots } from '@/api/semantic';
 import { fetchUsers } from '@/api/system';
@@ -176,9 +177,18 @@ export default function OntologyDatasetAccess({ published }: { published?: Publi
   return (
     <>
       <Button icon={<TeamOutlined />} onClick={() => setOpen(true)}>{drawerTitle}</Button>
-      <Drawer title={drawerTitle} open={open} size={460} onClose={() => setOpen(false)}>
+      <Drawer
+        title={(
+          <Space size={4}>
+            {drawerTitle}
+            <FieldHelp title={drawerTitle} content={t('datasetSourcePolicy')} />
+          </Space>
+        )}
+        open={open}
+        size={460}
+        onClose={() => setOpen(false)}
+      >
         <Space vertical size="large" style={{ width: '100%' }}>
-          <Alert showIcon type="info" title={t('datasetSourcePolicy')} />
           <Form form={form} layout="vertical" initialValues={{ allowedFields: releaseFields.map((item) => item.value) }}
             onFinish={(values) => create.mutate(values)}>
             {!published && (

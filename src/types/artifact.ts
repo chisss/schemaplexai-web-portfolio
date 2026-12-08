@@ -2,7 +2,7 @@ export interface ArtifactVersion {
   id: string;
   versionNumber: number;
   contentText?: string;
-  metadataJson?: Record<string, any>;
+  metadataJson?: Record<string, unknown>;
   createdAt?: string;
   createdBy?: string;
 }
@@ -16,7 +16,7 @@ export interface ArtifactDelivery {
   deliveryStatus?: string;
   message?: string;
   deliveredAt?: string;
-  metadataJson?: Record<string, any>;
+  metadataJson?: Record<string, unknown>;
   createdAt?: string;
 }
 
@@ -33,7 +33,7 @@ export interface Artifact {
   latestVersion?: number;
   sourceNodeId?: string;
   contentText?: string;
-  metadataJson?: Record<string, any>;
+  metadataJson?: Record<string, unknown>;
   versions?: ArtifactVersion[];
   deliveries?: ArtifactDelivery[];
   createdAt?: string;

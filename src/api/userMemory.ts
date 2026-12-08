@@ -123,28 +123,28 @@ export interface UserMemoryForgetRequest {
 }
 
 export const fetchUserMemories = (params?: UserMemoryQueryRequest) =>
-  request.get<any, R<PageResult<UserMemory>>>('/user-memories', { params });
+  request.get<unknown, R<PageResult<UserMemory>>>('/user-memories', { params });
 
 export const createUserMemory = (data: UserMemoryCreateRequest) =>
-  request.post<any, R<UserMemory>>('/user-memories', data);
+  request.post<unknown, R<UserMemory>>('/user-memories', data);
 
 export const updateUserMemory = (id: string, data: UserMemoryUpdateRequest) =>
-  request.put<any, R<UserMemory>>(`/user-memories/${id}`, data);
+  request.put<unknown, R<UserMemory>>(`/user-memories/${id}`, data);
 
 export const deleteUserMemory = (id: string) =>
-  request.delete<any, R<void>>(`/user-memories/${id}`);
+  request.delete<unknown, R<void>>(`/user-memories/${id}`);
 
 export const fetchUserMemorySetting = () =>
-  request.get<any, R<UserMemorySetting>>('/user-memory-settings/me');
+  request.get<unknown, R<UserMemorySetting>>('/user-memory-settings/me');
 
 export const updateUserMemorySetting = (data: UserMemorySettingUpdateRequest) =>
-  request.put<any, R<UserMemorySetting>>('/user-memory-settings/me', data);
+  request.put<unknown, R<UserMemorySetting>>('/user-memory-settings/me', data);
 
 export const fetchUserMemoryStats = () =>
-  request.get<any, R<UserMemoryStats>>('/user-memories/stats');
+  request.get<unknown, R<UserMemoryStats>>('/user-memories/stats');
 
 export const forgetUserMemories = (params?: UserMemoryForgetRequest) =>
-  request.post<any, R<number>>('/user-memories/forget', undefined, { params });
+  request.post<unknown, R<number>>('/user-memories/forget', undefined, { params });
 
 export function useUserMemories(params?: UserMemoryQueryRequest) {
   return useQuery({

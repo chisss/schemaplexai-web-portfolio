@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { UploadFile, UploadProps } from 'antd';
 import {
@@ -377,24 +377,15 @@ export default function AIChatAssistant() {
   const visibleSkills = (skillPage?.records || []).slice(0, 6);
   const resolvedAgentId = selectedAgentId ?? systemAgent?.id ?? activeAgents[0]?.id;
   const resolvedModelId = selectedModelId ?? activeModels[0]?.id;
-  const resolvedAgent = useMemo(
-    () => activeAgents.find((item) => item.id === resolvedAgentId),
-    [activeAgents, resolvedAgentId],
-  );
-  const resolvedModel = useMemo(
-    () => activeModels.find((item) => item.id === resolvedModelId),
-    [activeModels, resolvedModelId],
-  );
-  const resolvedAgentModel = useMemo(() => {
-    if (!resolvedAgent?.aiModel) {
-      return undefined;
-    }
-    return activeModels.find((item) => (
+  const resolvedAgent = activeAgents.find((item) => item.id === resolvedAgentId);
+  const resolvedModel = activeModels.find((item) => item.id === resolvedModelId);
+  const resolvedAgentModel = resolvedAgent?.aiModel
+    ? activeModels.find((item) => (
       item.id === resolvedAgent.aiModel
       || item.name === resolvedAgent.aiModel
       || item.modelId === resolvedAgent.aiModel
-    ));
-  }, [activeModels, resolvedAgent]);
+    ))
+    : undefined;
   const resolvedChatModel = selectedModelId ? resolvedModel : resolvedAgentModel;
   const preferredImageModel = imageModels.find((item) => item.modelId?.toLowerCase().includes('seedream'))
     ?? imageModels.find((item) => item.name?.toLowerCase().includes('seedream'))
@@ -410,11 +401,11 @@ export default function AIChatAssistant() {
     : null;
   const currentTargetId = resolvedAgentId;
 
-  const currentModelReasoningEfforts = useMemo(() => {
+  const currentModelReasoningEfforts = (() => {
     const model = selectedModelId ? resolvedModel : resolvedAgentModel;
     if (!model?.supportedReasoningEfforts) return [];
     return model.supportedReasoningEfforts.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-  }, [selectedModelId, resolvedAgentModel, resolvedModel]);
+  })();
   const immersiveEnabled = Boolean(screens.lg);
   const immersiveVisible = immersiveEnabled && (isImmersive || isClosingImmersive);
   const dockedHeight = immersiveEnabled ? 'min(76vh, 820px)' : screens.md ? '520px' : '440px';
@@ -654,13 +645,15 @@ export default function AIChatAssistant() {
     if (!imageMode) {
       return;
     }
-    setInputValue((current) => {
-      const zhTemplate = t('chat.imagePromptTemplate', { lng: 'zh-CN' });
-      const enTemplate = t('chat.imagePromptTemplate', { lng: 'en-US' });
-      if (!current.trim() || current === zhTemplate || current === enTemplate) {
-        return t('chat.imagePromptTemplate');
-      }
-      return current;
+    queueMicrotask(() => {
+      setInputValue((current) => {
+        const zhTemplate = t('chat.imagePromptTemplate', { lng: 'zh-CN' });
+        const enTemplate = t('chat.imagePromptTemplate', { lng: 'en-US' });
+        if (!current.trim() || current === zhTemplate || current === enTemplate) {
+          return t('chat.imagePromptTemplate');
+        }
+        return current;
+      });
     });
   }, [i18n.language, imageMode, t]);
 

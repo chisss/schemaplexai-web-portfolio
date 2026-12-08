@@ -220,7 +220,7 @@ export default function ExperimentDetailPage() {
             style={{ width: 170 }}
             options={['PENDING', 'SUCCESS', 'FAILED', 'SKIPPED', 'UNKNOWN'].map((value) => ({
               value,
-              label: value,
+              label: t(`evaluation.console.primitives.status.${value.toLowerCase()}`),
             }))}
           />
         }

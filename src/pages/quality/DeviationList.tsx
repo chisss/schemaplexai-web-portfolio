@@ -67,7 +67,8 @@ export default function DeviationList({ embedded = false }: DeviationListProps) 
 
   const specOptions = (specPage?.records || []).filter((item) => Boolean(item.sourceSpecId)).filter((item) => {
     if (!filters.workspaceId) return true;
-    const workspaceIds = item.profileData?.rd_extension?.workspaceIds;
+    const extension = item.profileData?.rd_extension as { workspaceIds?: unknown } | undefined;
+    const workspaceIds = extension?.workspaceIds;
     return Array.isArray(workspaceIds) && workspaceIds.includes(filters.workspaceId);
   }).map((item) => ({
     label: item.name,

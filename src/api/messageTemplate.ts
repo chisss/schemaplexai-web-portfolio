@@ -10,22 +10,22 @@ import type {
 } from '@/types/integration';
 
 export const fetchMessageTemplates = (params: MessageTemplateQueryDTO) =>
-  request.get<any, R<PageResult<MessageTemplate>>>('/message-templates', { params });
+  request.get<unknown, R<PageResult<MessageTemplate>>>('/message-templates', { params });
 
 export const fetchMessageTemplateDetail = (id: string) =>
-  request.get<any, R<MessageTemplate>>(`/message-templates/${id}`);
+  request.get<unknown, R<MessageTemplate>>(`/message-templates/${id}`);
 
 export const createMessageTemplate = (data: MessageTemplateCreateDTO) =>
-  request.post<any, R<MessageTemplate>>('/message-templates', data);
+  request.post<unknown, R<MessageTemplate>>('/message-templates', data);
 
 export const updateMessageTemplate = (id: string, data: MessageTemplateUpdateDTO) =>
-  request.put<any, R<MessageTemplate>>(`/message-templates/${id}`, data);
+  request.put<unknown, R<MessageTemplate>>(`/message-templates/${id}`, data);
 
 export const deleteMessageTemplate = (id: string) =>
-  request.delete<any, R<void>>(`/message-templates/${id}`);
+  request.delete<unknown, R<void>>(`/message-templates/${id}`);
 
 export const fetchMessageTemplateDefinitions = () =>
-  request.get<any, R<MessageTemplateDefinition[]>>('/message-templates/definitions');
+  request.get<unknown, R<MessageTemplateDefinition[]>>('/message-templates/definitions');
 
 export function useMessageTemplates(params: MessageTemplateQueryDTO) {
   return useQuery({

@@ -4,10 +4,11 @@
  * 使用 @antv/g6 v5 dagre 层级布局 + 交互
  */
 import { useEffect, useRef, useMemo } from 'react';
-import { Graph } from '@antv/g6';
+import { Graph, type EdgeData, type GraphData, type GraphOptions } from '@antv/g6';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '@/store/useAppStore';
 import { Empty, Spin, Space, Typography } from 'antd';
+import { BRAND_PRIMARY, BRAND_PRIMARY_LIGHT } from '@/theme/tokens';
 
 const { Text } = Typography;
 
@@ -49,7 +50,7 @@ const LEVEL_THEME: Record<string, {
     labelKey: 'context.levelGlobal', size: 56, order: 0,
   },
   project: {
-    fill: '#dbeafe', stroke: '#165DFF', labelColor: '#1e40af',
+    fill: '#dbeafe', stroke: BRAND_PRIMARY, labelColor: '#1e40af',
     labelKey: 'context.levelProject', size: 48, order: 1,
   },
   task: {
@@ -64,7 +65,7 @@ const LEVEL_THEME: Record<string, {
 
 const EDGE_LABELS: Record<string, { key: string; color: string }> = {
   'global-project': { key: 'context.graphEdgeInherit', color: '#a78bfa' },
-  'project-task': { key: 'context.graphEdgeDepend', color: '#4080FF' },
+  'project-task': { key: 'context.graphEdgeDepend', color: BRAND_PRIMARY_LIGHT },
   'task-agent': { key: 'context.graphEdgeApply', color: '#34d399' },
   'global-task': { key: 'context.graphEdgeConstrain', color: '#c084fc' },
   'global-agent': { key: 'context.graphEdgeConstrain', color: '#c084fc' },
@@ -74,7 +75,7 @@ const EDGE_LABELS: Record<string, { key: string; color: string }> = {
 export default function KnowledgeGraph({ data, relations, loading, height = 420 }: KnowledgeGraphProps) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
-  const graphRef = useRef<any>(null);
+  const graphRef = useRef<Graph | null>(null);
   const renderPromiseRef = useRef<Promise<void> | null>(null);
   const { theme } = useAppStore();
   const isDark = theme === 'dark';
@@ -111,7 +112,7 @@ export default function KnowledgeGraph({ data, relations, loading, height = 420 
       };
     });
 
-    const edges: any[] = [];
+    const edges: EdgeData[] = [];
 
     // 真实关联关系（实线）
     if (relations?.length) {
@@ -265,9 +266,9 @@ export default function KnowledgeGraph({ data, relations, loading, height = 420 
           endArrow: true,
         },
       },
-    } as any);
+    } as GraphOptions);
 
-    graph.setData(graphData as any);
+    graph.setData(graphData as GraphData);
 
     const rp = graph.render().then(() => {
       graphRef.current = graph;

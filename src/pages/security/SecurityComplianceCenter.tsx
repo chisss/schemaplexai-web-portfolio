@@ -17,7 +17,6 @@ import {
   Select,
   Space,
   Spin,
-  Statistic,
   Switch,
   Table,
   Tabs,
@@ -29,10 +28,8 @@ import {
 import type { TableColumnsType, TabsProps } from 'antd';
 import {
   AlertOutlined,
-  CheckCircleOutlined,
   DatabaseOutlined,
   GlobalOutlined,
-  PauseCircleOutlined,
   PlusOutlined,
   SafetyCertificateOutlined,
   ThunderboltOutlined,
@@ -42,6 +39,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTenantRuntimePolicy } from '@/api/runtimePolicy';
 import PageContainer from '@/components/PageContainer/PageContainer';
+import { ConfigSection, MetricStrip, QueryState } from '@/components/ui';
+import { BRAND_PRIMARY } from '@/theme/tokens';
 import SecurityEvidencePanel from './components/SecurityEvidencePanel';
 import SecurityPolicySummary from './components/SecurityPolicySummary';
 import SecurityRiskQueue from './components/SecurityRiskQueue';
@@ -220,13 +219,13 @@ function getTabMeta(t: TFunction): Record<SecurityTabKey, { title: string; descr
     overview: {
       title: t('security.hero.overviewTitle'),
       description: t('security.hero.overviewDesc'),
-      color: '#1677ff',
+      color: BRAND_PRIMARY,
       icon: <SafetyCertificateOutlined />,
     },
     runtime: {
       title: t('security.hero.runtimeTitle'),
       description: t('security.hero.runtimeDesc'),
-      color: '#1677ff',
+      color: BRAND_PRIMARY,
       icon: <ThunderboltOutlined />,
     },
     data: {
@@ -1679,28 +1678,12 @@ export default function SecurityComplianceCenter() {
           </Space>
         </Col>
         <Col xs={24} xl={8}>
-          <Row gutter={[12, 12]}>
-            <Col span={12}>
-              <Card size="small" styles={{ body: { padding: 16 } }}>
-                <Statistic title={t('security.stat.activePolicies')} value={overview?.activePolicies ?? 0} prefix={<CheckCircleOutlined />} />
-              </Card>
-            </Col>
-            <Col span={12}>
-              <Card size="small" styles={{ body: { padding: 16 } }}>
-                <Statistic title={t('security.stat.openIncidents')} value={overview?.openIncidents ?? 0} prefix={<AlertOutlined />} />
-              </Card>
-            </Col>
-            <Col span={12}>
-              <Card size="small" styles={{ body: { padding: 16 } }}>
-                <Statistic title={t('security.stat.rulePacks')} value={overview?.activeRulePacks ?? 0} prefix={<GlobalOutlined />} />
-              </Card>
-            </Col>
-            <Col span={12}>
-              <Card size="small" styles={{ body: { padding: 16 } }}>
-                <Statistic title={t('security.stat.blocked24h')} value={overview?.blockedEvents24h ?? 0} prefix={<PauseCircleOutlined />} />
-              </Card>
-            </Col>
-          </Row>
+          <MetricStrip items={[
+            { key: 'policies', label: t('security.stat.activePolicies'), value: overview?.activePolicies ?? 0, tone: 'success' },
+            { key: 'incidents', label: t('security.stat.openIncidents'), value: overview?.openIncidents ?? 0, tone: 'warning' },
+            { key: 'rule-packs', label: t('security.stat.rulePacks'), value: overview?.activeRulePacks ?? 0 },
+            { key: 'blocked', label: t('security.stat.blocked24h'), value: overview?.blockedEvents24h ?? 0, tone: 'danger' },
+          ]} />
         </Col>
       </Row>
     </Card>
@@ -1713,21 +1696,26 @@ export default function SecurityComplianceCenter() {
     const policyGapCount = overview?.coverageGapDomains ?? 0;
 
     return (
+      <QueryState
+        status={securityDataFailed ? 'error' : securityDataLoading ? 'loading' : 'ready'}
+        title={t('security.overview.loadFailed')}
+        description={t('security.overview.loadFailedDescription')}
+        error={overviewQuery.error || policiesQuery.error || incidentsQuery.error || auditsQuery.error || rulePacksQuery.error}
+        onRetry={() => {
+          void overviewQuery.refetch();
+          void policiesQuery.refetch();
+          void incidentsQuery.refetch();
+          void auditsQuery.refetch();
+          void rulePacksQuery.refetch();
+        }}
+      >
       <Space orientation="vertical" style={{ width: '100%' }} size="large">
-        <Row gutter={[16, 16]}>
-          <Col xs={12} xl={6}>
-            <Card><Statistic title={t('security.stat.criticalOpen')} value={overview?.criticalOpenIncidents ?? 0} /></Card>
-          </Col>
-          <Col xs={12} xl={6}>
-            <Card><Statistic title={t('security.stat.blockedExecutions')} value={blockedExecutions} /></Card>
-          </Col>
-          <Col xs={12} xl={6}>
-            <Card><Statistic title={t('security.stat.pendingRecovery')} value={manualRecoveryCount} /></Card>
-          </Col>
-          <Col xs={12} xl={6}>
-            <Card><Statistic title={t('security.stat.coverageGap')} value={policyGapCount} /></Card>
-          </Col>
-        </Row>
+        <MetricStrip items={[
+          { key: 'critical', label: t('security.stat.criticalOpen'), value: overview?.criticalOpenIncidents ?? 0, tone: 'danger' },
+          { key: 'blocked', label: t('security.stat.blockedExecutions'), value: blockedExecutions, tone: 'warning' },
+          { key: 'recovery', label: t('security.stat.pendingRecovery'), value: manualRecoveryCount },
+          { key: 'coverage', label: t('security.stat.coverageGap'), value: policyGapCount, tone: 'warning' },
+        ]} />
 
         <Row gutter={[16, 16]}>
           <Col xs={24} xl={12}>
@@ -1753,6 +1741,7 @@ export default function SecurityComplianceCenter() {
           <SecurityPolicySummary overview={overview} onConfigureRuntime={() => navigate('/security-compliance/runtime')} />
         </Card>
       </Space>
+      </QueryState>
     );
   };
 
@@ -2579,7 +2568,7 @@ export default function SecurityComplianceCenter() {
           setPolicyEditorOpen(false);
           setEditingPolicyId(undefined);
         }}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form
           form={policyForm}
@@ -2865,7 +2854,7 @@ export default function SecurityComplianceCenter() {
           setRulePackEditorOpen(false);
           setEditingRulePackId(undefined);
         }}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form
           form={rulePackForm}
@@ -2981,7 +2970,17 @@ export default function SecurityComplianceCenter() {
               {(fields, { add, remove }) => (
                 <Space orientation="vertical" style={{ width: '100%' }} size={16}>
                   {fields.map((field) => (
-                    <Card key={field.key} size="small" type="inner" title={t('security.editor.itemIndex', { index: field.name + 1 })}>
+                    <ConfigSection
+                      key={field.key}
+                      advanced
+                      defaultOpen={false}
+                      title={t('security.editor.itemIndex', { index: field.name + 1 })}
+                      actions={(
+                        <Button type="link" danger onClick={() => remove(field.name)}>
+                          {t('security.editor.deleteItem')}
+                        </Button>
+                      )}
+                    >
                       <Row gutter={12}>
                         <Col span={8}>
                           <Form.Item {...field} label={t('security.label.itemCode')} name={[field.name, 'itemCode']} rules={[{ required: true, message: t('security.rule.codeRequired') }]}>
@@ -3030,8 +3029,7 @@ export default function SecurityComplianceCenter() {
                       <Form.Item {...field} label={t('security.label.extJson')} name={[field.name, 'itemConfigText']}>
                         <TextArea rows={3} spellCheck={false} />
                       </Form.Item>
-                      <Button type="link" danger onClick={() => remove(field.name)}>{t('security.editor.deleteItem')}</Button>
-                    </Card>
+                    </ConfigSection>
                   ))}
                   <Button
                     onClick={() => add({

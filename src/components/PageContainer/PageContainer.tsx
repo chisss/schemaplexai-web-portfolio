@@ -14,6 +14,7 @@ interface PageContainerProps {
   children: ReactNode;
   className?: string;
   contentClassName?: string;
+  showModuleLabel?: boolean;
 }
 
 export default function PageContainer({
@@ -23,22 +24,24 @@ export default function PageContainer({
   children,
   className,
   contentClassName,
+  showModuleLabel = false,
 }: PageContainerProps) {
   const location = useLocation();
   const { t } = useTranslation();
   const routeContext = resolveRouteContext(location.pathname, t);
   const displayTitle = title ?? routeContext.pageLabel;
-  const displayDescription = description ?? routeContext.trailLabel;
 
   return (
     <div className={['page-shell', className].filter(Boolean).join(' ')}>
       {(displayTitle || extra) && (
-        <section className="page-shell__hero animate-fadeInUp">
+        <section className="page-shell__hero animate-fadeInUp" aria-labelledby="page-title">
           <div className="page-shell__header">
             <div className="page-shell__headline">
-              <span className="page-shell__kicker">{routeContext.moduleLabel}</span>
-              <h1 className="page-shell__title">{displayTitle}</h1>
-              <p className="page-shell__description">{displayDescription}</p>
+              {showModuleLabel ? (
+                <span className="page-shell__kicker">{routeContext.moduleLabel}</span>
+              ) : null}
+              <h1 id="page-title" className="page-shell__title">{displayTitle}</h1>
+              {description ? <p className="page-shell__description">{description}</p> : null}
             </div>
             {extra && <div className="page-shell__actions">{extra}</div>}
           </div>

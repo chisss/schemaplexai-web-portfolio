@@ -13,7 +13,7 @@ import { NODE_TYPE_REGISTRY } from '@/types/workflow';
 import { ChannelLogo } from '@/pages/integration/channel/channelMeta';
 
 /** 图标映射 */
-const ICON_MAP: Record<string, React.ComponentType<any>> = {
+const ICON_MAP: Record<string, React.ElementType> = {
   PlayCircleOutlined, ClockCircleOutlined, ThunderboltOutlined,
   RobotOutlined, CodeOutlined, ApiOutlined, SendOutlined, DatabaseOutlined,
   FileTextOutlined,
@@ -22,10 +22,14 @@ const ICON_MAP: Record<string, React.ComponentType<any>> = {
 
 export interface BaseNodeData {
   label: string;
-  config?: Record<string, any>;
+  config?: Record<string, unknown>;
   nodeType?: NodeType;
-  [key: string]: any;
+  [key: string]: unknown;
 }
+
+const asText = (value: unknown): string => typeof value === 'string' ? value : '';
+const asTextList = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 
 interface BaseNodeProps extends NodeProps {
   data: BaseNodeData;
@@ -34,40 +38,43 @@ interface BaseNodeProps extends NodeProps {
 /** 获取节点配置摘要文本 */
 function getConfigSummary(
   nodeType: string,
-  config: Record<string, any> | undefined,
-  t: (key: string, options?: Record<string, any>) => string,
+  config: Record<string, unknown> | undefined,
+  t: (key: string, options?: Record<string, unknown>) => string,
 ): string {
   if (!config) return '';
   switch (nodeType) {
-    case 'agent':
-      return config.agentName
-        || config.agentRole
-        || (config.instructionSource === 'manual' || (!config.instructionSource && config.taskInstruction)
-          ? config.taskInstruction?.slice(0, 30)
-          : t('workflow.designer.instructionSourceUpstream'))
-        || '';
+    case 'agent': {
+      const taskInstruction = asText(config.taskInstruction);
+      return asText(config.agentName)
+        || asText(config.agentRole)
+        || (config.instructionSource === 'manual' || (!config.instructionSource && taskInstruction)
+          ? taskInstruction.slice(0, 30)
+          : t('workflow.designer.instructionSourceUpstream'));
+    }
     case 'document':
-      return config.documentTitle || config.documentKey || '';
+      return asText(config.documentTitle) || asText(config.documentKey);
     case 'script':
-      return config.language ? `${config.language}` : '';
+      return asText(config.language);
     case 'api_call':
-      return config.url ? `${config.method || 'GET'} ${config.url}`.slice(0, 32) : '';
+      return asText(config.url) ? `${asText(config.method) || 'GET'} ${asText(config.url)}`.slice(0, 32) : '';
     case 'notification':
-      return config.channelName || config.channelType || config.channel || '';
+      return asText(config.channelName) || asText(config.channelType) || asText(config.channel);
     case 'database':
-      return config.operationType || '';
+      return asText(config.operationType);
     case 'human_review':
-      return config.reviewerRoles?.join(', ') || '';
+      return asTextList(config.reviewerRoles).join(', ');
     case 'condition':
-      return config.expression?.slice(0, 28) || '';
+      return asText(config.expression).slice(0, 28);
     case 'parallel':
       return config.gatewayType === 'fork' ? t('workflow.designer.split') : t('workflow.designer.merge');
     case 'loop':
-      return config.loopType === 'count' ? `×${config.maxIterations || 'N'}` : config.loopType || '';
+      return config.loopType === 'count'
+        ? `×${asText(config.maxIterations) || config.maxIterations || 'N'}`
+        : asText(config.loopType);
     case 'trigger_cron':
-      return config.cronExpression || '';
+      return asText(config.cronExpression);
     case 'trigger_event':
-      return config.eventType || '';
+      return asText(config.eventType);
     default:
       return '';
   }
@@ -79,12 +86,12 @@ function BaseNode({ data, selected, type }: BaseNodeProps) {
   const { theme } = useAppStore();
   const isDark = theme === 'dark';
   const meta = NODE_TYPE_REGISTRY.find((m) => m.type === nodeType);
-  const color = meta?.color || '#165DFF';
+  const color = meta?.color || 'var(--color-primary)';
   const IconComp = meta ? ICON_MAP[meta.icon] : RobotOutlined;
   const summary = getConfigSummary(nodeType, data.config, t);
   const isTrigger = meta?.category === 'trigger';
   const isEnd = nodeType === 'end';
-  const useChannelAvatar = nodeType === 'notification' && !!data.config?.channelType;
+  const useChannelAvatar = nodeType === 'notification' && typeof data.config?.channelType === 'string';
 
   return (
     <div className="relative" style={{ width: 240 }}>
@@ -127,7 +134,7 @@ function BaseNode({ data, selected, type }: BaseNodeProps) {
         <div className="flex items-center gap-3 px-3.5 py-3">
           {/* 圆形图标 */}
           {useChannelAvatar ? (
-            <ChannelLogo type={data.config?.channelType} size={36} />
+            <ChannelLogo type={String(data.config?.channelType)} size={36} />
           ) : (
             <div
               style={{

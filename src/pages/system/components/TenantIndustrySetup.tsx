@@ -313,7 +313,7 @@ export default function TenantIndustrySetup({ tenant, open, onClose, onSuccess }
       }}
       footer={null}
       width={600}
-      destroyOnClose
+      destroyOnHidden
     >
       <Steps
         current={stepIndexMap[displayStep]}

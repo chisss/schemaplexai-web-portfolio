@@ -38,7 +38,7 @@ export default function ContextEdit() {
         projectId: contextData.projectId,
         description: contextData.description,
       });
-      setSelectedLevel(contextData.contextLevel || 'project');
+      queueMicrotask(() => setSelectedLevel(contextData.contextLevel || 'project'));
     }
   }, [contextData, form]);
 
@@ -46,15 +46,17 @@ export default function ContextEdit() {
   useEffect(() => {
     if (items?.length) {
       // 优先找 document 类型条目，否则取第一个
-      const mainItem = items.find((item: any) => item.itemType === 'document') || items[0];
+      const mainItem = items.find((item) => item.itemType === 'document') || items[0];
       if (mainItem) {
-        setContentValue(mainItem.content || '');
-        setMainItemId(mainItem.id);
+        queueMicrotask(() => {
+          setContentValue(mainItem.content || '');
+          setMainItemId(mainItem.id);
+        });
       }
     }
   }, [items]);
 
-  const onFinish = async (values: any) => {
+  const onFinish = async (values: { name: string; contextLevel: string; projectId?: string; description?: string }) => {
     try {
       // 保存基本信息
       await updateContextMutation.mutateAsync({ id: contextId, data: values });

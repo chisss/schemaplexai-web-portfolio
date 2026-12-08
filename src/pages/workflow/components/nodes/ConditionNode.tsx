@@ -98,7 +98,7 @@ function ConditionNode({ data, selected }: NodeProps & { data: BaseNodeData }) {
           fontSize: 10, fontWeight: 600, color: '#10b981',
           background: '#ecfdf5', padding: '1px 6px', borderRadius: 8,
         }}>
-          {config.trueLabel || 'Yes'}
+          {typeof config.trueLabel === 'string' ? config.trueLabel : 'Yes'}
         </span>
       </div>
 
@@ -127,7 +127,7 @@ function ConditionNode({ data, selected }: NodeProps & { data: BaseNodeData }) {
           fontSize: 10, fontWeight: 600, color: '#F53F3F',
           background: '#fef2f2', padding: '1px 6px', borderRadius: 8,
         }}>
-          {config.falseLabel || 'No'}
+          {typeof config.falseLabel === 'string' ? config.falseLabel : 'No'}
         </span>
       </div>
     </div>

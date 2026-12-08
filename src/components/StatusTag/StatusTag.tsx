@@ -81,8 +81,8 @@ export default function StatusTag({ status, type = 'agent' }: StatusTagProps) {
       icon: <PauseCircleFilled />,
     },
     running: {
-      light: { bg: 'rgba(22,93,255,0.10)', text: '#165DFF', border: 'rgba(22,93,255,0.28)' },
-      dark:  { bg: 'rgba(22,93,255,0.18)', text: '#4080FF', border: 'rgba(22,93,255,0.35)' },
+      light: { bg: 'rgba(37,99,235,0.10)', text: '#2563EB', border: 'rgba(37,99,235,0.28)' },
+      dark:  { bg: 'rgba(37,99,235,0.18)', text: '#93B4FF', border: 'rgba(37,99,235,0.35)' },
       label: t('agent.statusRunning'),
       icon: <SyncOutlined spin />,
     },
@@ -127,20 +127,20 @@ export default function StatusTag({ status, type = 'agent' }: StatusTagProps) {
       icon: <LikeOutlined />,
     },
     tasks_review: {
-      light: { bg: 'rgba(22,93,255,0.10)', text: '#0E42D2', border: 'rgba(22,93,255,0.28)' },
-      dark:  { bg: 'rgba(22,93,255,0.18)', text: '#4080FF', border: 'rgba(22,93,255,0.35)' },
+      light: { bg: 'rgba(37,99,235,0.10)', text: '#1D4ED8', border: 'rgba(37,99,235,0.28)' },
+      dark:  { bg: 'rgba(37,99,235,0.18)', text: '#93B4FF', border: 'rgba(37,99,235,0.35)' },
       label: t('spec.statusTaskReview'),
       icon: <ScheduleOutlined />,
     },
     ready: {
-      light: { bg: 'rgba(22,93,255,0.10)', text: '#0E42D2', border: 'rgba(22,93,255,0.28)' },
-      dark:  { bg: 'rgba(22,93,255,0.18)', text: '#4080FF', border: 'rgba(22,93,255,0.35)' },
+      light: { bg: 'rgba(37,99,235,0.10)', text: '#1D4ED8', border: 'rgba(37,99,235,0.28)' },
+      dark:  { bg: 'rgba(37,99,235,0.18)', text: '#93B4FF', border: 'rgba(37,99,235,0.35)' },
       label: t('spec.statusPending'),
       icon: <ThunderboltFilled />,
     },
     in_progress: {
-      light: { bg: 'rgba(22,93,255,0.12)', text: '#0E42D2', border: 'rgba(22,93,255,0.30)' },
-      dark:  { bg: 'rgba(22,93,255,0.20)', text: '#6AA1FF', border: 'rgba(22,93,255,0.38)' },
+      light: { bg: 'rgba(37,99,235,0.12)', text: '#1D4ED8', border: 'rgba(37,99,235,0.30)' },
+      dark:  { bg: 'rgba(37,99,235,0.20)', text: '#AFC8FF', border: 'rgba(37,99,235,0.38)' },
       label: t('spec.statusExecuting'),
       icon: <SyncOutlined spin />,
     },
@@ -186,8 +186,8 @@ export default function StatusTag({ status, type = 'agent' }: StatusTagProps) {
       icon: <CheckCircleFilled />,
     },
     executing: {
-      light: { bg: 'rgba(22,93,255,0.12)', text: '#0E42D2', border: 'rgba(22,93,255,0.30)' },
-      dark: { bg: 'rgba(22,93,255,0.20)', text: '#6AA1FF', border: 'rgba(22,93,255,0.38)' },
+      light: { bg: 'rgba(37,99,235,0.12)', text: '#1D4ED8', border: 'rgba(37,99,235,0.30)' },
+      dark: { bg: 'rgba(37,99,235,0.20)', text: '#AFC8FF', border: 'rgba(37,99,235,0.38)' },
       label: t('sop.statusExecuting'),
       icon: <SyncOutlined spin />,
     },
@@ -203,8 +203,8 @@ export default function StatusTag({ status, type = 'agent' }: StatusTagProps) {
       icon: <ClockCircleFilled />,
     },
     running: {
-      light: { bg: 'rgba(22,93,255,0.10)', text: '#165DFF', border: 'rgba(22,93,255,0.28)' },
-      dark:  { bg: 'rgba(22,93,255,0.18)', text: '#4080FF', border: 'rgba(22,93,255,0.35)' },
+      light: { bg: 'rgba(37,99,235,0.10)', text: '#2563EB', border: 'rgba(37,99,235,0.28)' },
+      dark:  { bg: 'rgba(37,99,235,0.18)', text: '#93B4FF', border: 'rgba(37,99,235,0.35)' },
       label: t('workflow.statusRunning'),
       icon: <SyncOutlined spin />,
     },
@@ -244,7 +244,7 @@ export default function StatusTag({ status, type = 'agent' }: StatusTagProps) {
   if (!config) {
     return (
       <Tag style={{ borderRadius: 6, padding: '2px 10px', fontSize: 12, fontWeight: 500 }}>
-        {status}
+        {t('common.unknownStatus')}
       </Tag>
     );
   }

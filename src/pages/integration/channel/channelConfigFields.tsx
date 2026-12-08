@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import { Alert, Form, Input, Select } from 'antd';
 import { useTranslation } from 'react-i18next';
 
@@ -7,7 +8,7 @@ const FEISHU_RECEIVE_TYPE_OPTIONS = [
   { value: 'open_id', labelKey: 'channel.feishuReceiveTypeOpen' },
 ];
 
-export function buildChannelConfig(channelType: string, values: Record<string, any>) {
+export function buildChannelConfig(channelType: string, values: Record<string, unknown>) {
   switch (channelType) {
     case 'feishu':
       return {
@@ -36,7 +37,7 @@ export function buildChannelConfig(channelType: string, values: Record<string, a
   }
 }
 
-export function extractChannelConfigValues(channelType: string, config?: Record<string, any>) {
+export function extractChannelConfigValues(channelType: string, config?: Record<string, unknown>) {
   const next = config ?? {};
   switch (channelType) {
     case 'feishu':

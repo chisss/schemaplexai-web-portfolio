@@ -2,35 +2,39 @@ import { useMemo, useState } from 'react';
 import {
   Button,
   Card,
-  Col,
   DatePicker,
   Descriptions,
   Drawer,
   Empty,
   Input,
-  Row,
   Select,
   Space,
-  Statistic,
-  Table,
   Tag,
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
-  CheckCircleOutlined,
-  ClockCircleOutlined,
   DownloadOutlined,
-  ExclamationCircleOutlined,
   EyeOutlined,
   PlayCircleOutlined,
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageContainer from '@/components/PageContainer/PageContainer';
+import {
+  ActionButtons,
+  DepartmentDisplay,
+  FilterBar,
+  MetricStrip,
+  PersonDisplay,
+  QueryState,
+  ResponsiveTable,
+} from '@/components/ui';
 import { useExecutionDetail, useExecutionList } from '@/api/sop';
+import { useDepartments, useOrganizationMembers } from '@/api/organization';
 import type { SopExecution, SopExecutionChecklistResult } from '@/types/sop';
 import { formatDateTime } from '@/utils/date';
+import type { Dayjs } from 'dayjs';
 
 const { Text, Title } = Typography;
 const { RangePicker } = DatePicker;
@@ -41,20 +45,30 @@ export default function SopExecutionList() {
   const [sopId, setSopId] = useState<string>();
   const [executorId, setExecutorId] = useState<string>();
   const [status, setStatus] = useState<string>();
-  const [range, setRange] = useState<[any, any] | null>(null);
+  const [range, setRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
   const [selectedId, setSelectedId] = useState<string>();
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(20);
   const params = useMemo(() => ({
-    page: 1,
-    size: 200,
+    page,
+    size,
     sopId,
     executorId,
     status,
     startedFrom: range?.[0]?.toISOString(),
     startedTo: range?.[1]?.toISOString(),
-  }), [executorId, range, sopId, status]);
-  const { data, isLoading } = useExecutionList(params);
+  }), [executorId, page, range, size, sopId, status]);
+  const executionListQuery = useExecutionList(params);
+  const { data, isLoading } = executionListQuery;
   const { data: selected } = useExecutionDetail(selectedId || '');
-  const records = data?.records || [];
+  const { data: members = [] } = useOrganizationMembers();
+  const { data: departments = [] } = useDepartments();
+  const records = useMemo(() => data?.records ?? [], [data?.records]);
+  const memberById = useMemo(() => new Map(members.map((member) => [member.id, member])), [members]);
+  const departmentById = useMemo(
+    () => new Map(departments.map((department) => [department.id, department])),
+    [departments],
+  );
   const statusMap: Record<string, { color: string; label: string }> = {
     pending: { color: 'default', label: t('sop.executionPending') },
     in_progress: { color: 'processing', label: t('sop.statusExecuting') },
@@ -72,14 +86,15 @@ export default function SopExecutionList() {
 
   const exportCsv = () => {
     const rows = [
-      [t('sop.ui.executionId'), t('sop.code'), t('sop.name'), t('sop.version'), t('sop.status'), t('sop.ui.executor'), t('sop.ui.startTime'), t('sop.ui.endTime'), t('sop.ui.score'), t('sop.ui.exceptionRecords')],
+      [t('sop.ui.executionId'), t('sop.code'), t('sop.name'), t('sop.version'), t('sop.status'), t('sop.ui.executor'), t('sop.ui.department'), t('sop.ui.startTime'), t('sop.ui.endTime'), t('sop.ui.score'), t('sop.ui.exceptionRecords')],
       ...records.map((item) => [
         item.id,
         item.sopCode || '',
         item.sopName || '',
         item.sopVersion,
         item.status,
-        item.executorId || '',
+        memberById.get(item.executorId || '')?.realName || item.executorId || '',
+        departmentById.get(item.departmentId || '')?.name || item.departmentId || '',
         item.actualStartAt || '',
         item.actualEndAt || '',
         item.score ?? '',
@@ -120,8 +135,24 @@ export default function SopExecutionList() {
         return <Tag color={config.color}>{config.label}</Tag>;
       },
     },
-    { title: t('sop.ui.executor'), dataIndex: 'executorId', width: 150 },
-    { title: t('sop.ui.department'), dataIndex: 'departmentId', width: 150 },
+    {
+      title: t('sop.ui.executor'),
+      dataIndex: 'executorId',
+      width: 180,
+      render: (value?: string) => {
+        const member = value ? memberById.get(value) : undefined;
+        return <PersonDisplay compact person={{ id: value, name: member?.realName, username: member?.username }} />;
+      },
+    },
+    {
+      title: t('sop.ui.department'),
+      dataIndex: 'departmentId',
+      width: 160,
+      render: (value?: string) => {
+        const department = value ? departmentById.get(value) : undefined;
+        return <DepartmentDisplay department={{ id: value, name: department?.name, unavailable: !!value && !department }} />;
+      },
+    },
     {
       title: t('sop.ui.startTime'),
       dataIndex: 'actualStartAt',
@@ -144,16 +175,27 @@ export default function SopExecutionList() {
       title: t('sop.ui.actions'),
       key: 'actions',
       fixed: 'right',
-      width: 150,
+      width: 250,
       render: (_: unknown, record) => (
-        <Space>
-          <Button type="link" className="!px-0" icon={<EyeOutlined />} onClick={() => setSelectedId(record.id)}>{t('sop.ui.detail')}</Button>
-          {['pending', 'in_progress', 'overdue'].includes(record.status) && (
-            <Button type="link" className="!px-0" icon={<PlayCircleOutlined />} onClick={() => navigate(`/sop/${record.sopId}/execute?executionId=${record.id}`)}>
-              {t('sop.ui.continueExecution')}
-            </Button>
-          )}
-        </Space>
+        <ActionButtons
+          items={[
+            {
+              key: 'detail',
+              label: t('sop.ui.detail'),
+              icon: <EyeOutlined />,
+              type: 'link',
+              onClick: () => setSelectedId(record.id),
+            },
+            {
+              key: 'continue',
+              label: t('sop.ui.continueExecution'),
+              icon: <PlayCircleOutlined />,
+              type: 'link',
+              disabled: !['pending', 'in_progress', 'overdue'].includes(record.status),
+              onClick: () => navigate(`/sop/${record.sopId}/execute?executionId=${record.id}`),
+            },
+          ]}
+        />
       ),
     },
   ];
@@ -162,50 +204,112 @@ export default function SopExecutionList() {
     <PageContainer
       title={t('sop.executions')}
       description={t('sop.ui.executionDescription')}
-      extra={<Button icon={<DownloadOutlined />} onClick={exportCsv} disabled={!records.length}>{t('sop.ui.exportCsv')}</Button>}
+      extra={(
+        <ActionButtons
+          items={[
+            {
+              key: 'export',
+              label: t('sop.ui.exportCsv'),
+              icon: <DownloadOutlined />,
+              size: 'middle',
+              disabled: !records.length,
+              onClick: exportCsv,
+            },
+          ]}
+        />
+      )}
     >
-      <Row gutter={[16, 16]} className="mb-5">
-        <Col xs={12} lg={6}><Card><Statistic title={t('sop.ui.executionTotal')} value={stats.total} prefix={<PlayCircleOutlined />} /></Card></Col>
-        <Col xs={12} lg={6}><Card><Statistic title={t('sop.ui.completedExecutions')} value={stats.completed} prefix={<CheckCircleOutlined />} /></Card></Col>
-        <Col xs={12} lg={6}><Card><Statistic title={t('sop.ui.openExecutions')} value={stats.open} prefix={<ClockCircleOutlined />} /></Card></Col>
-        <Col xs={12} lg={6}><Card><Statistic title={t('sop.ui.exceptionRecords')} value={stats.exceptions} prefix={<ExclamationCircleOutlined />} /></Card></Col>
-      </Row>
+      <MetricStrip
+        className="mb-5"
+        items={[
+          { key: 'total', label: t('sop.ui.executionTotal'), value: stats.total, tone: 'primary' },
+          { key: 'completed', label: t('sop.ui.completedExecutions'), value: stats.completed, tone: 'success' },
+          { key: 'open', label: t('sop.ui.openExecutions'), value: stats.open, tone: 'warning' },
+          { key: 'exceptions', label: t('sop.ui.exceptionRecords'), value: stats.exceptions, tone: 'danger' },
+        ]}
+      />
 
-      <Card variant="borderless" className="mb-5 rounded-2xl shadow-sm">
-        <Space wrap>
-          <Input.Search allowClear placeholder="SOP ID" value={sopId} onChange={(event) => setSopId(event.target.value || undefined)} style={{ width: 260 }} />
-          <Input.Search allowClear placeholder={t('sop.ui.executor')} value={executorId} onChange={(event) => setExecutorId(event.target.value || undefined)} style={{ width: 200 }} />
-          <Select
-            allowClear
-            placeholder={t('sop.status')}
-            value={status}
-            onChange={setStatus}
-            style={{ width: 150 }}
-            options={Object.entries(statusMap).map(([value, config]) => ({ value, label: config.label }))}
-          />
-          <RangePicker showTime onChange={(value) => setRange(value as [any, any] | null)} />
-        </Space>
-      </Card>
+      <FilterBar className="mb-5">
+        <Input.Search
+          allowClear
+          placeholder={t('sop.code')}
+          value={sopId}
+          onChange={(event) => { setSopId(event.target.value || undefined); setPage(1); }}
+        />
+        <Select
+          allowClear
+          showSearch={{ optionFilterProp: 'label' }}
+          placeholder={t('sop.ui.executor')}
+          value={executorId}
+          onChange={(value) => { setExecutorId(value); setPage(1); }}
+          options={members.map((member) => ({
+            value: member.id,
+            label: member.realName || member.username,
+          }))}
+        />
+        <Select
+          allowClear
+          placeholder={t('sop.status')}
+          value={status}
+          onChange={(value) => { setStatus(value); setPage(1); }}
+          options={Object.entries(statusMap).map(([value, config]) => ({ value, label: config.label }))}
+        />
+        <RangePicker showTime onChange={(value) => { setRange(value); setPage(1); }} />
+      </FilterBar>
 
       <Card variant="borderless" className="rounded-2xl shadow-sm">
-        <Table<SopExecution>
+        <QueryState
+          status={isLoading ? 'loading' : executionListQuery.isError ? 'error' : records.length ? 'ready' : 'empty'}
+          title={t('sop.ui.noExecutions')}
+          description={executionListQuery.isError ? t('sop.ui.executionLoadFailed') : t('sop.ui.emptyDescription')}
+          error={executionListQuery.error}
+          onRetry={() => void executionListQuery.refetch()}
+        >
+        <ResponsiveTable<SopExecution>
           rowKey="id"
           loading={isLoading}
           columns={columns}
           dataSource={records}
-          scroll={{ x: 1450 }}
-          pagination={{ pageSize: 20 }}
+          pagination={{
+            current: page,
+            pageSize: size,
+            total: data?.total || 0,
+            showSizeChanger: true,
+            showQuickJumper: true,
+            showTotal: (total) => t('common.total', { total }),
+            onChange: (nextPage, nextSize) => {
+              setPage(nextPage);
+              setSize(nextSize);
+            },
+          }}
         />
+        </QueryState>
       </Card>
 
-      <Drawer title={t('sop.ui.executionDetail')} open={Boolean(selectedId)} width={760} onClose={() => setSelectedId(undefined)}>
+      <Drawer title={t('sop.ui.executionDetail')} open={Boolean(selectedId)} size={760} onClose={() => setSelectedId(undefined)}>
         {!selected ? <Empty /> : (
-          <Space direction="vertical" size="large" className="w-full">
+          <Space orientation="vertical" size="large" className="w-full">
             <Descriptions column={2} bordered size="small">
               <Descriptions.Item label={t('sop.ui.sopLabel')}>{selected.sopName || selected.sopId}</Descriptions.Item>
               <Descriptions.Item label={t('sop.version')}>{selected.sopVersion}</Descriptions.Item>
               <Descriptions.Item label={t('sop.status')}>{statusMap[selected.status]?.label || selected.status}</Descriptions.Item>
-              <Descriptions.Item label={t('sop.ui.executor')}>{selected.executorId || '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('sop.ui.executor')}>
+                <PersonDisplay
+                  compact
+                  person={{
+                    id: selected.executorId,
+                    name: selected.executorId ? memberById.get(selected.executorId)?.realName : undefined,
+                    username: selected.executorId ? memberById.get(selected.executorId)?.username : undefined,
+                  }}
+                />
+              </Descriptions.Item>
+              <Descriptions.Item label={t('sop.ui.department')}>
+                <DepartmentDisplay department={{
+                  id: selected.departmentId,
+                  name: selected.departmentId ? departmentById.get(selected.departmentId)?.name : undefined,
+                  unavailable: !!selected.departmentId && !departmentById.get(selected.departmentId),
+                }} />
+              </Descriptions.Item>
               <Descriptions.Item label={t('sop.ui.startTime')}>{selected.actualStartAt ? formatDateTime(selected.actualStartAt) : '-'}</Descriptions.Item>
               <Descriptions.Item label={t('sop.ui.endTime')}>{selected.actualEndAt ? formatDateTime(selected.actualEndAt) : '-'}</Descriptions.Item>
               <Descriptions.Item label={t('sop.ui.score')}>{selected.score ?? '-'}</Descriptions.Item>
@@ -214,7 +318,7 @@ export default function SopExecutionList() {
 
             <div>
               <Title level={5}>{t('sop.ui.checklistResult')}</Title>
-              <Space direction="vertical" className="w-full">
+              <Space orientation="vertical" className="w-full">
                 {(selected.checklistResult || []).map((item, index) => (
                   <ChecklistResultCard key={String(item.itemId || index)} item={item} />
                 ))}
@@ -224,7 +328,7 @@ export default function SopExecutionList() {
             <div>
               <Title level={5}>{t('sop.ui.exceptionRecords')}</Title>
               {selected.exceptionRecords?.length ? (
-                <Space direction="vertical" className="w-full">
+                <Space orientation="vertical" className="w-full">
                   {selected.exceptionRecords.map((item, index) => (
                     <Card key={index} size="small" className="border-red-100 bg-red-50/60">
                       <Text strong>{String(item.type || t('sop.ui.exceptionDefault'))}</Text>
@@ -238,7 +342,7 @@ export default function SopExecutionList() {
             <div>
               <Title level={5}>{t('sop.ui.signatures')}</Title>
               {selected.signatures?.length ? (
-                <Space direction="vertical" className="w-full">
+                <Space orientation="vertical" className="w-full">
                   {selected.signatures.map((item, index) => (
                     <Card key={index} size="small">
                       <Space wrap>

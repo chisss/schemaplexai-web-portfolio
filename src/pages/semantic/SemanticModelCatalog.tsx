@@ -6,11 +6,9 @@ import {
   DeleteOutlined,
   EditOutlined,
   PlusOutlined,
-  ReloadOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
 import {
-  Alert,
   App as AntApp,
   Button,
   Drawer,
@@ -26,8 +24,9 @@ import {
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useTranslation } from 'react-i18next';
+import { BRAND_PRIMARY } from '@/theme/tokens';
 import PageContainer from '@/components/PageContainer/PageContainer';
-import EmptyState from '@/components/EmptyState/EmptyState';
+import { QueryState } from '@/components/ui';
 import {
   useCreateSemanticModel,
   useUpdateSemanticModel,
@@ -178,7 +177,7 @@ export default function SemanticModelCatalog() {
         <Progress
           percent={coverage ?? 0}
           size="small"
-          strokeColor={(coverage ?? 0) >= 80 ? '#16a34a' : '#1677ff'}
+          strokeColor={(coverage ?? 0) >= 80 ? '#16a34a' : BRAND_PRIMARY}
         />
       ),
     },
@@ -248,10 +247,10 @@ export default function SemanticModelCatalog() {
       )}
     >
       <section className="semantic-metrics" aria-label={t('semantic.catalog.overview')}>
-        <div><span>{t('semantic.catalog.metrics.total')}</span><strong>{statistics.total}</strong></div>
-        <div><span>{t('semantic.catalog.metrics.published')}</span><strong>{statistics.published}</strong></div>
-        <div><span>{t('semantic.catalog.metrics.draft')}</span><strong>{statistics.draft}</strong></div>
-        <div><span>{t('semantic.catalog.metrics.coverage')}</span><strong>{statistics.averageCoverage}%</strong></div>
+        <div><span>{t('semantic.catalog.metrics.total')}</span><strong>{modelsQuery.isError ? '—' : statistics.total}</strong></div>
+        <div><span>{t('semantic.catalog.metrics.published')}</span><strong>{modelsQuery.isError ? '—' : statistics.published}</strong></div>
+        <div><span>{t('semantic.catalog.metrics.draft')}</span><strong>{modelsQuery.isError ? '—' : statistics.draft}</strong></div>
+        <div><span>{t('semantic.catalog.metrics.coverage')}</span><strong>{modelsQuery.isError ? '—' : `${statistics.averageCoverage}%`}</strong></div>
       </section>
 
       <section className="semantic-surface">
@@ -289,24 +288,39 @@ export default function SemanticModelCatalog() {
           </Button>
         </div>
 
-        {modelsQuery.isError && (
-          <Alert
-            showIcon
-            type="error"
-            message={t('semantic.catalog.loadFailed')}
-            description={t('semantic.catalog.loadFailedDescription')}
-            action={<Button icon={<ReloadOutlined />} onClick={() => void modelsQuery.refetch()}>{t('common.retry')}</Button>}
-          />
-        )}
-
-        {!modelsQuery.isError && !modelsQuery.isLoading && records.length === 0 ? (
-          <EmptyState
-            icon={<ApartmentOutlined />}
-            title={t('semantic.catalog.emptyTitle')}
-            description={t('semantic.catalog.emptyDescription')}
-            actions={canManage ? [{ label: t('semantic.catalog.create'), onClick: () => setCreateOpen(true), icon: <PlusOutlined /> }] : []}
-          />
-        ) : (
+        <QueryState
+          status={modelsQuery.isLoading
+            ? 'loading'
+            : modelsQuery.isError
+              ? 'error'
+              : records.length === 0
+                ? 'empty'
+                : scopesQuery.isError
+                  ? 'partial'
+                  : 'ready'}
+          title={scopesQuery.isError && !modelsQuery.isError
+            ? t('semantic.catalog.scopeUnavailable')
+            : t('semantic.catalog.emptyTitle')}
+          description={modelsQuery.isError
+            ? t('semantic.catalog.loadFailedDescription')
+            : scopesQuery.isError
+              ? t('semantic.catalog.scopeUnavailableDescription')
+              : t('semantic.catalog.emptyDescription')}
+          error={modelsQuery.error}
+          onRetry={() => {
+            void modelsQuery.refetch();
+            if (scopesQuery.isError) void scopesQuery.refetch();
+          }}
+          lastUpdated={modelsQuery.dataUpdatedAt
+            ? formatDateTime(new Date(modelsQuery.dataUpdatedAt).toISOString())
+            : undefined}
+          emptyIcon={<ApartmentOutlined />}
+          emptyAction={canManage ? (
+            <Button icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
+              {t('semantic.catalog.create')}
+            </Button>
+          ) : undefined}
+        >
           <Table
             rowKey="id"
             loading={modelsQuery.isLoading}
@@ -322,7 +336,7 @@ export default function SemanticModelCatalog() {
               onChange: (page, size) => setQuery((current) => ({ ...current, page, size })),
             }}
           />
-        )}
+        </QueryState>
       </section>
 
       <Drawer

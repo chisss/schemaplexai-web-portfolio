@@ -14,49 +14,49 @@ import type {
 
 /** 创建集成配置 */
 export const createIntegration = (data: IntegrationCreateDTO) =>
-  request.post<any, R<Integration>>('/integrations', data);
+  request.post<unknown, R<Integration>>('/integrations', data);
 
 /** 分页查询集成配置 */
 export const fetchIntegrations = (params: IntegrationQueryDTO) =>
-  request.get<any, R<PageResult<Integration>>>('/integrations', { params });
+  request.get<unknown, R<PageResult<Integration>>>('/integrations', { params });
 
 /** 获取集成配置详情 */
 export const fetchIntegrationDetail = (id: string) =>
-  request.get<any, R<Integration>>(`/integrations/${id}`);
+  request.get<unknown, R<Integration>>(`/integrations/${id}`);
 
 /** 更新集成配置 */
 export const updateIntegration = (id: string, data: IntegrationUpdateDTO) =>
-  request.put<any, R<Integration>>(`/integrations/${id}`, data);
+  request.put<unknown, R<Integration>>(`/integrations/${id}`, data);
 
 /** 删除集成配置 */
 export const deleteIntegration = (id: string) =>
-  request.delete<any, R<void>>(`/integrations/${id}`);
+  request.delete<unknown, R<void>>(`/integrations/${id}`);
 
 /** 测试集成连接 */
 export const testIntegrationConnection = (id: string) =>
-  request.post<any, R<ConnectionTest>>(`/integrations/${id}/test`);
+  request.post<unknown, R<ConnectionTest>>(`/integrations/${id}/test`);
 
 /** 触发集成同步 */
 export const syncIntegration = (id: string) =>
-  request.post<any, R<Record<string, any>>>(`/integrations/${id}/sync`);
+  request.post<unknown, R<Record<string, unknown>>>(`/integrations/${id}/sync`);
 
 /** 分页查询 Webhook 事件 */
 export const fetchWebhookEvents = (params: {
   integrationId?: string; eventType?: string; status?: string; page?: number; size?: number;
 }) =>
-  request.get<any, R<PageResult<WebhookEvent>>>('/integrations/webhook-events', { params });
+  request.get<unknown, R<PageResult<WebhookEvent>>>('/integrations/webhook-events', { params });
 
 /** 获取当前租户下所有已导入的集成项目（跨所有集成） */
 export const fetchAllImportedProjects = () =>
-  request.get<any, R<IntegrationProject[]>>('/integrations/projects/all');
+  request.get<unknown, R<IntegrationProject[]>>('/integrations/projects/all');
 
 /** 获取远端仓库列表 */
 export const fetchIntegrationRepositories = (id: string) =>
-  request.get<any, R<IntegrationRepository[]>>(`/integrations/${id}/repos`);
+  request.get<unknown, R<IntegrationRepository[]>>(`/integrations/${id}/repos`);
 
 /** 获取远端仓库文件树 */
 export const fetchIntegrationRepositoryTree = (id: string, repoId: string, params: { ref?: string; path?: string }) =>
-  request.get<any, R<IntegrationRepositoryTreeNode[]>>(`/integrations/${id}/repos/${repoId}/tree`, { params });
+  request.get<unknown, R<IntegrationRepositoryTreeNode[]>>(`/integrations/${id}/repos/${repoId}/tree`, { params });
 
 // ============ TanStack Query Hooks ============
 

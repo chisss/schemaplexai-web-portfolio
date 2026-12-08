@@ -35,7 +35,7 @@ export default function PendingApprovalsCard() {
   const getTypeIcon = (type: string) => {
     switch (type) {
       case 'spec':
-        return <FileTextOutlined style={{ color: '#1677ff' }} />;
+        return <FileTextOutlined style={{ color: 'var(--color-primary)' }} />;
       case 'agent':
         return <RobotOutlined style={{ color: '#52c41a' }} />;
       case 'workflow':

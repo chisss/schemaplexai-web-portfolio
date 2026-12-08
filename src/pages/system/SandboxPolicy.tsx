@@ -23,7 +23,6 @@ import type { TableColumnsType } from 'antd';
 import {
   CheckCircleOutlined,
   CloudServerOutlined,
-  SafetyCertificateOutlined,
 } from '@ant-design/icons';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -52,7 +51,7 @@ import type {
 } from '@/types/sandboxPolicy';
 import { formatDateTime } from '@/utils/date';
 
-const { Paragraph, Text, Title } = Typography;
+const { Text, Title } = Typography;
 const { TextArea } = Input;
 
 const commandOptions = [
@@ -679,17 +678,12 @@ export default function SandboxPolicy() {
   );
 
   return (
-    <PageContainer>
+    <PageContainer
+      title={t('system.sandboxPolicy.title')}
+      description={t('system.sandboxPolicy.description')}
+    >
       <Space orientation="vertical" size="large" style={{ width: '100%' }}>
-        <Row justify="space-between" align="middle" gutter={[16, 16]}>
-          <Col>
-            <Title level={2} style={{ margin: 0 }}>
-              <SafetyCertificateOutlined /> {t('system.sandboxPolicy.title')}
-            </Title>
-            <Paragraph type="secondary" style={{ marginBottom: 0 }}>
-              {t('system.sandboxPolicy.description')}
-            </Paragraph>
-          </Col>
+        <Row justify="end" align="middle" gutter={[16, 16]}>
           <Col>
             <Space>
               <Select

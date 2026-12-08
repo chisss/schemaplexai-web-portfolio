@@ -16,75 +16,75 @@ import type {
 
 /** 获取监控仪表盘 */
 export const fetchDashboard = () =>
-  request.get<any, R<Dashboard>>('/monitor/dashboard');
+  request.get<unknown, R<Dashboard>>('/monitor/dashboard');
 
 /** 获取活跃 Agent 列表 */
 export const fetchActiveAgents = () =>
-  request.get<any, R<ActiveAgent[]>>('/monitor/agents/active');
+  request.get<unknown, R<ActiveAgent[]>>('/monitor/agents/active');
 
 /** 获取任务队列状态 */
 export const fetchTaskQueue = () =>
-  request.get<any, R<TaskQueue>>('/monitor/tasks/queue');
+  request.get<unknown, R<TaskQueue>>('/monitor/tasks/queue');
 
 /** 获取系统健康状态 */
 export const fetchSystemHealth = () =>
-  request.get<any, R<SystemHealth>>('/monitor/system/health');
+  request.get<unknown, R<SystemHealth>>('/monitor/system/health');
 
 // ============ 报表 ============
 
 /** 效率报表 */
 export const fetchEfficiencyReport = (params: ReportQueryDTO) =>
-  request.get<any, R<ReportData>>('/monitor/reports/efficiency', { params });
+  request.get<unknown, R<ReportData>>('/monitor/reports/efficiency', { params });
 
 /** 质量报表 */
 export const fetchQualityReport = (params: ReportQueryDTO) =>
-  request.get<any, R<ReportData>>('/monitor/reports/quality', { params });
+  request.get<unknown, R<ReportData>>('/monitor/reports/quality', { params });
 
 /** Agent 性能报表 */
 export const fetchAgentPerformanceReport = (params: ReportQueryDTO & { agentIds?: string }) =>
-  request.get<any, R<ReportData>>('/monitor/reports/agent-performance', { params });
+  request.get<unknown, R<ReportData>>('/monitor/reports/agent-performance', { params });
 
 /** 项目进度报表 */
 export const fetchProjectProgressReport = (params: ReportQueryDTO) =>
-  request.get<any, R<ReportData>>('/monitor/reports/project-progress', { params });
+  request.get<unknown, R<ReportData>>('/monitor/reports/project-progress', { params });
 
 /** 团队协作报表 */
 export const fetchTeamCollaborationReport = (params: ReportQueryDTO) =>
-  request.get<any, R<ReportData>>('/monitor/reports/team-collaboration', { params });
+  request.get<unknown, R<ReportData>>('/monitor/reports/team-collaboration', { params });
 
 /** 自定义报表查询 */
-export const fetchCustomReport = (queryConfig: Record<string, any>) =>
-  request.post<any, R<ReportData>>('/monitor/reports/custom', queryConfig);
+export const fetchCustomReport = (queryConfig: Record<string, unknown>) =>
+  request.post<unknown, R<ReportData>>('/monitor/reports/custom', queryConfig);
 
 /** 分页查询报表模板 */
 export const fetchReportTemplates = (params: { reportType?: string; page?: number; size?: number }) =>
-  request.get<any, R<PageResult<ReportTemplate>>>('/monitor/reports/templates', { params });
+  request.get<unknown, R<PageResult<ReportTemplate>>>('/monitor/reports/templates', { params });
 
 /** 创建报表模板 */
 export const createReportTemplate = (data: ReportTemplateCreateDTO) =>
-  request.post<any, R<ReportTemplate>>('/monitor/reports/templates', data);
+  request.post<unknown, R<ReportTemplate>>('/monitor/reports/templates', data);
 
 // ============ 审计日志 ============
 
 /** 分页查询审计日志 */
 export const fetchAuditLogs = (params: AuditLogQueryDTO) =>
-  request.get<any, R<PageResult<AuditLog>>>('/monitor/audit-logs', { params });
+  request.get<unknown, R<PageResult<AuditLog>>>('/monitor/audit-logs', { params });
 
 /** 获取审计日志详情 */
 export const fetchAuditLogDetail = (id: string) =>
-  request.get<any, R<AuditLog>>(`/monitor/audit-logs/${id}`);
+  request.get<unknown, R<AuditLog>>(`/monitor/audit-logs/${id}`);
 
 /** 获取 Agent Trace 列表 */
 export const fetchAgentTraces = (agentId: string) =>
-  request.get<any, R<AgentTrace[]>>(`/monitor/traces/agent/${agentId}`);
+  request.get<unknown, R<AgentTrace[]>>(`/monitor/traces/agent/${agentId}`);
 
 /** 获取最近 Agent Trace 列表 */
 export const fetchRecentAgentTraces = () =>
-  request.get<any, R<AgentTrace[]>>('/monitor/traces/recent');
+  request.get<unknown, R<AgentTrace[]>>('/monitor/traces/recent');
 
 /** 获取 Trace Span 列表 */
 export const fetchTraceSpans = (traceId: string) =>
-  request.get<any, R<AgentTraceSpan[]>>(`/monitor/traces/${traceId}/spans`);
+  request.get<unknown, R<AgentTraceSpan[]>>(`/monitor/traces/${traceId}/spans`);
 
 // ============ TanStack Query Hooks ============
 

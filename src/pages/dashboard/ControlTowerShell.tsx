@@ -1,4 +1,5 @@
 import { Drawer, Grid } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { useHomepageAggregate } from '@/api/homepage';
 import { useHomepageStore } from '@/store/useHomepageStore';
 import ControlBar from './components/ControlBar';
@@ -11,6 +12,7 @@ import './ControlTowerShell.css';
 const { useBreakpoint } = Grid;
 
 export default function ControlTowerShell() {
+  const { t } = useTranslation();
   const screens = useBreakpoint();
   const { data, isLoading } = useHomepageAggregate();
   const rightPanelCollapsed = useHomepageStore((s) => s.rightPanelCollapsed);
@@ -20,7 +22,8 @@ export default function ControlTowerShell() {
   const isMobile = !screens.md;
 
   return (
-    <section className="control-tower" aria-label="控制塔首页">
+    <section className="control-tower" aria-labelledby="control-tower-title">
+      <h1 id="control-tower-title" className="sr-only">{t('controlTower.title')}</h1>
       <ControlBar />
 
       <div className="control-tower__grid">

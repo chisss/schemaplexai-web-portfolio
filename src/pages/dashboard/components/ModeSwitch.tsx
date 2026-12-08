@@ -59,7 +59,7 @@ export default function ModeSwitch() {
                 ? isDark ? 'rgba(59,130,246,0.2)' : '#fff'
                 : 'transparent',
               color: active
-                ? isDark ? '#93c5fd' : 'var(--color-primary, #165dff)'
+                ? isDark ? '#93c5fd' : 'var(--color-primary)'
                 : isDark ? '#94a3b8' : '#64748b',
               boxShadow: active && !isDark ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
             }}

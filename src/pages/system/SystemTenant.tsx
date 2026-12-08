@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
-import { Card, Table, Button, Space, Modal, Form, Input, Switch, Select, message, Popconfirm, Tag, Alert } from 'antd';
+import { Card, Table, Button, Space, Modal, Form, Input, Switch, Select, message, Popconfirm, Tag } from 'antd';
 import { PlusOutlined, SettingOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import PageContainer from '@/components/PageContainer/PageContainer';
+import { FieldHelp } from '@/components/ui';
+import type { Tenant } from '@/types/system';
 import { useTenants, useCreateTenant, useUpdateTenant, useDeleteTenant, useUpdateTenantStatus } from '@/api/system';
 import { useAuthStore } from '@/store/useAuthStore';
 import TenantIndustrySetup from './components/TenantIndustrySetup';
 import dayjs from 'dayjs';
-import type { Tenant } from '@/types/system';
 
 export default function SystemTenant() {
   const { t } = useTranslation();
@@ -17,7 +18,7 @@ export default function SystemTenant() {
   const canDelete = hasPermission('system:tenant:delete');
   const canStatus = hasPermission('system:tenant:status');
   const [isModalVisible, setIsModalVisible] = useState(false);
-  const [editingTenant, setEditingTenant] = useState<any>(null);
+  const [editingTenant, setEditingTenant] = useState<Tenant | null>(null);
   const [industrySetupTenant, setIndustrySetupTenant] = useState<Tenant | null>(null);
   const [form] = Form.useForm();
   const [queryParams, setQueryParams] = useState({ page: 1, size: 10 });
@@ -42,7 +43,7 @@ export default function SystemTenant() {
     setIsModalVisible(true);
   };
 
-  const handleEdit = (record: any) => {
+  const handleEdit = (record: Tenant) => {
     setEditingTenant(record);
     form.setFieldsValue({
       ...record,
@@ -107,7 +108,7 @@ export default function SystemTenant() {
       const cfg = initStatusConfig[status ?? 'pending'] ?? initStatusConfig.pending;
       return <Tag color={cfg.color}>{cfg.label}</Tag>;
     }},
-    { title: t('common.status'), dataIndex: 'status', key: 'status', width: 120, render: (status: string, record: any) => (
+    { title: t('common.status'), dataIndex: 'status', key: 'status', width: 120, render: (status: string, record: Tenant) => (
       <Switch
         size="small"
         checked={status === 'active'}
@@ -121,7 +122,7 @@ export default function SystemTenant() {
       />
     )},
     { title: t('common.createTime'), dataIndex: 'createdAt', key: 'createdAt', width: 220 },
-    { title: t('common.actions'), key: 'action', width: 220, render: (_: any, record: any) => (
+    { title: t('common.actions'), key: 'action', width: 220, render: (_: unknown, record: Tenant) => (
       <Space className="whitespace-nowrap">
         {canUpdate && (
           <Button type="link" size="small" onClick={() => handleEdit(record)} style={{ paddingInline: 0 }}>
@@ -147,14 +148,13 @@ export default function SystemTenant() {
   return (
     <PageContainer title={t('system.tenant.title')}>
       <Card variant="borderless" className="shadow-sm">
-        <Alert
-          type="info"
-          showIcon
-          className="mb-4"
-          message={t('system.tenant.securityTipTitle')}
-          description={t('system.tenant.securityTipDesc')}
-        />
-        <div className="mb-4 flex justify-end">
+        <div className="mb-4 flex items-center justify-end gap-2">
+          <span className="text-sm text-slate-500">{t('system.tenant.securityTipTitle')}</span>
+          <FieldHelp
+            mode="popover"
+            title={t('system.tenant.securityTipTitle')}
+            content={t('system.tenant.securityTipDesc')}
+          />
           <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd} disabled={!canCreate}>{t('system.tenant.createTenant')}</Button>
         </div>
         <Table

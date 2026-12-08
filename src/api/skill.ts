@@ -9,19 +9,19 @@ import type { Skill, SkillCreateDTO, SkillUpdateDTO, SkillQueryDTO } from '@/typ
 // ============ 基础请求函数 ============
 
 export const createSkill = (data: SkillCreateDTO) =>
-  request.post<any, R<Skill>>('/skills', data);
+  request.post<unknown, R<Skill>>('/skills', data);
 
 export const fetchSkills = (params: SkillQueryDTO) =>
-  request.get<any, R<PageResult<Skill>>>('/skills', { params });
+  request.get<unknown, R<PageResult<Skill>>>('/skills', { params });
 
 export const fetchSkillDetail = (id: string) =>
-  request.get<any, R<Skill>>(`/skills/${id}`);
+  request.get<unknown, R<Skill>>(`/skills/${id}`);
 
 export const updateSkill = (id: string, data: SkillUpdateDTO) =>
-  request.put<any, R<Skill>>(`/skills/${id}`, data);
+  request.put<unknown, R<Skill>>(`/skills/${id}`, data);
 
 export const deleteSkill = (id: string) =>
-  request.delete<any, R<void>>(`/skills/${id}`);
+  request.delete<unknown, R<void>>(`/skills/${id}`);
 
 // ============ TanStack Query Hooks ============
 

@@ -5,7 +5,7 @@ import type { R } from '@/types/common';
 import type { Artifact } from '@/types/artifact';
 
 export const fetchArtifactDetail = (id: string) =>
-  request.get<any, R<Artifact>>(`/artifacts/${id}`);
+  request.get<unknown, R<Artifact>>(`/artifacts/${id}`);
 
 export const downloadArtifact = (id: string) =>
   downloadWithAuth(`/artifacts/${id}/download`, `artifact-${id}.bin`);

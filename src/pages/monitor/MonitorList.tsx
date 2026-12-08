@@ -9,6 +9,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import LightweightECharts from '@/components/ECharts/LightweightECharts';
 import PageContainer from '@/components/PageContainer/PageContainer';
+import { QueryState } from '@/components/ui';
 import { MetricCard, ReportSectionCard } from '@/components/analytics/AnalyticsCards';
 import {
   useActiveAgents,
@@ -32,6 +33,7 @@ import {
   mergeTrendByLabels,
   resolveAxisLabelInterval,
 } from './chartUtils';
+import { evaluateMonitorHealth, type MonitorPressureReason } from './monitorHealth';
 
 const { Paragraph, Text, Title } = Typography;
 
@@ -48,26 +50,73 @@ function MonitorContent({ mode }: MonitorContentProps) {
   const { theme: appTheme } = useAppStore();
   const isDark = appTheme === 'dark';
 
-  const { data: dashboard, isLoading: dashboardLoading } = useDashboard();
-  const { data: activeAgents, isLoading: agentsLoading } = useActiveAgents();
-  const { data: taskQueue, isLoading: taskQueueLoading } = useTaskQueue();
-  const { data: systemHealth } = useSystemHealth();
-  const { data: efficiencyReport, isLoading: efficiencyLoading } = useEfficiencyReport(REPORT_PARAMS);
-  const { data: qualityReport, isLoading: qualityLoading } = useQualityReport(REPORT_PARAMS);
-  const { data: agentPerformanceReport, isLoading: performanceLoading } = useAgentPerformanceReport(REPORT_PARAMS);
-  const { data: projectReport, isLoading: projectLoading } = useProjectProgressReport(REPORT_PARAMS);
-  const { data: collaborationReport, isLoading: collaborationLoading } = useTeamCollaborationReport(REPORT_PARAMS);
+  const dashboardQuery = useDashboard();
+  const agentsQuery = useActiveAgents();
+  const taskQueueQuery = useTaskQueue();
+  const systemHealthQuery = useSystemHealth();
+  const efficiencyQuery = useEfficiencyReport(REPORT_PARAMS);
+  const qualityQuery = useQualityReport(REPORT_PARAMS);
+  const performanceQuery = useAgentPerformanceReport(REPORT_PARAMS);
+  const projectQuery = useProjectProgressReport(REPORT_PARAMS);
+  const collaborationQuery = useTeamCollaborationReport(REPORT_PARAMS);
+  const { data: dashboard, isLoading: dashboardLoading } = dashboardQuery;
+  const { data: activeAgents, isLoading: agentsLoading } = agentsQuery;
+  const { data: taskQueue, isLoading: taskQueueLoading } = taskQueueQuery;
+  const { data: systemHealth } = systemHealthQuery;
+  const { data: efficiencyReport, isLoading: efficiencyLoading } = efficiencyQuery;
+  const { data: qualityReport, isLoading: qualityLoading } = qualityQuery;
+  const { data: agentPerformanceReport, isLoading: performanceLoading } = performanceQuery;
+  const { data: projectReport, isLoading: projectLoading } = projectQuery;
+  const { data: collaborationReport, isLoading: collaborationLoading } = collaborationQuery;
 
   const isReports = mode === 'reports';
   const loading = isReports
     ? efficiencyLoading || qualityLoading || performanceLoading || projectLoading || collaborationLoading
     : dashboardLoading || agentsLoading || taskQueueLoading;
+  const failedQueries = isReports
+    ? [efficiencyQuery, qualityQuery, performanceQuery, projectQuery, collaborationQuery]
+      .filter((query) => query.isError)
+    : [dashboardQuery, agentsQuery, taskQueueQuery, systemHealthQuery]
+      .filter((query) => query.isError);
+  const lastSuccessfulUpdate = Math.max(
+    0,
+    ...(isReports
+      ? [efficiencyQuery, qualityQuery, performanceQuery, projectQuery, collaborationQuery]
+      : [dashboardQuery, agentsQuery, taskQueueQuery, systemHealthQuery])
+      .map((query) => query.dataUpdatedAt ?? 0),
+  );
+  const refetchFailedQueries = () => {
+    const queries = isReports
+      ? [efficiencyQuery, qualityQuery, performanceQuery, projectQuery, collaborationQuery]
+      : [dashboardQuery, agentsQuery, taskQueueQuery, systemHealthQuery];
+    queries.filter((query) => query.isError).forEach((query) => void query.refetch());
+  };
   const queuePendingCount = taskQueue?.totalPending ?? 0;
   const queueExecutingCount = taskQueue?.totalExecuting ?? 0;
   const oldestWaitSeconds = Math.round((taskQueue?.oldestTaskWaitMs ?? 0) / 1000);
   const serviceItems = Object.entries(systemHealth?.serviceStatus || {});
-  const unavailableServiceCount = serviceItems.filter(([, status]) => status !== 'up').length;
-  const needsAttention = (dashboard?.deviationAlertCount ?? 0) > 0 || queuePendingCount > 0 || unavailableServiceCount > 0;
+  const monitorHealth = evaluateMonitorHealth({
+    deviationAlertCount: dashboard?.deviationAlertCount,
+    queuePendingCount,
+    oldestWaitMs: taskQueue?.oldestTaskWaitMs,
+    cpuUsage: systemHealth?.cpuUsage,
+    memoryUsage: systemHealth?.memoryUsage,
+    diskUsage: systemHealth?.diskUsage,
+    systemStatus: systemHealth?.status,
+    serviceStatus: systemHealth?.serviceStatus,
+  });
+  const unavailableServiceCount = monitorHealth.unavailableServices.length;
+  const healthHeadline = monitorHealth.isStable
+    ? t('monitor.systemStable')
+    : t('monitor.systemNeedsAttention');
+  const pressureReasonLabels = monitorHealth.reasons.map((reason) => t(
+    `monitor.pressureReason.${reason as MonitorPressureReason}`,
+  ));
+  const resourceDescription = t('monitor.systemResourceDesc', {
+    cpu: systemHealth?.cpuUsage ?? 0,
+    memory: systemHealth?.memoryUsage ?? 0,
+    disk: systemHealth?.diskUsage ?? 0,
+  });
   const metricCards = [
     {
       title: t('monitor.activeAgent'),
@@ -119,9 +168,9 @@ function MonitorContent({ mode }: MonitorContentProps) {
     ),
     [qualityReport?.trend],
   );
-  const agentRows = agentPerformanceReport?.rows || [];
-  const projectRows = projectReport?.rows || [];
-  const collaborationRows = collaborationReport?.rows || [];
+  const agentRows = (agentPerformanceReport?.rows || []) as ReportRow[];
+  const projectRows = (projectReport?.rows || []) as ReportRow[];
+  const collaborationRows = (collaborationReport?.rows || []) as ReportRow[];
   const hasEfficiencyTrend = hasTrendData(efficiencyTrend, ['taskCount', 'successRate']);
   const hasQualityTrend = hasTrendData(qualityTrend, ['deviationCount', 'intentDefectCount', 'criticalCount']);
   const commandCenterStats = [
@@ -264,18 +313,33 @@ function MonitorContent({ mode }: MonitorContentProps) {
 
   return (
     <PageContainer title={isReports ? t('monitor.reportsCenter') : t('monitor.overviewCenter')}>
-      <Spin spinning={loading}>
+      <QueryState
+        status={failedQueries.length ? 'error' : 'ready'}
+        title={isReports ? t('monitor.reportsUnavailable') : t('monitor.overviewUnavailable')}
+        description={t('monitor.queryFailureRange', { count: failedQueries.length })}
+        error={failedQueries[0]?.error}
+        onRetry={refetchFailedQueries}
+        lastUpdated={lastSuccessfulUpdate
+          ? formatDateTime(new Date(lastSuccessfulUpdate).toISOString())
+          : undefined}
+      >
+        <Spin spinning={loading}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {!isReports ? (
             <>
               <Alert
-                type={(dashboard?.deviationAlertCount || 0) > 0 ? 'warning' : 'success'}
+                type={monitorHealth.isStable ? 'success' : 'warning'}
                 showIcon
-                title={(dashboard?.deviationAlertCount || 0) > 0 ? t('monitor.hasQualityAlerts') : t('monitor.systemStable')}
-                description={t('monitor.systemResourceDesc', { cpu: systemHealth?.cpuUsage ?? 0, memory: systemHealth?.memoryUsage ?? 0, disk: systemHealth?.diskUsage ?? 0 })}
+                title={healthHeadline}
+                description={(
+                  <span>
+                    {resourceDescription}
+                    {!monitorHealth.isStable ? ` · ${t('monitor.pressureReasons', { reasons: pressureReasonLabels.join('、') })}` : ''}
+                  </span>
+                )}
                 action={(
-                  <Tag color={needsAttention ? 'warning' : 'success'} style={{ marginInlineStart: 12 }}>
-                    {needsAttention ? t('monitor.queueInsightRisk') : t('monitor.queueInsightHealthy')}
+                  <Tag color={monitorHealth.isStable ? 'success' : 'warning'} style={{ marginInlineStart: 12 }}>
+                    {monitorHealth.isStable ? t('monitor.queueInsightHealthy') : t('monitor.queueInsightRisk')}
                   </Tag>
                 )}
               />
@@ -299,10 +363,10 @@ function MonitorContent({ mode }: MonitorContentProps) {
                       </Text>
                       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
                         <Title level={3} style={{ margin: 0 }}>
-                          {(dashboard?.deviationAlertCount || 0) > 0 ? t('monitor.hasQualityAlerts') : t('monitor.systemStable')}
+                          {healthHeadline}
                         </Title>
-                        <Tag color={needsAttention ? 'warning' : 'success'}>
-                          {needsAttention ? t('monitor.queueInsightRisk') : t('monitor.queueInsightHealthy')}
+                        <Tag color={monitorHealth.isStable ? 'success' : 'warning'}>
+                          {monitorHealth.isStable ? t('monitor.queueInsightHealthy') : t('monitor.queueInsightRisk')}
                         </Tag>
                       </div>
                       <Paragraph style={{ margin: 0, maxWidth: 720, color: token.colorTextSecondary }}>
@@ -454,24 +518,24 @@ function MonitorContent({ mode }: MonitorContentProps) {
                   <div style={{ padding: 16, borderRadius: 14, background: isDark ? 'rgba(37,99,235,0.12)' : '#eff6ff' }}>
                     <Text type="secondary">{t('monitor.efficiencyOverview')}</Text>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <Tag color="blue">{t('monitor.totalTasks', { count: efficiencyReport?.summary?.totalTasks ?? 0 })}</Tag>
-                      <Tag color="green">{t('monitor.completedTasks', { count: efficiencyReport?.summary?.completedTasks ?? 0 })}</Tag>
-                      <Tag color="orange">{t('monitor.activeWorkflows', { count: efficiencyReport?.summary?.activeWorkflowCount ?? 0 })}</Tag>
+                      <Tag color="blue">{t('monitor.totalTasks', { count: Number(efficiencyReport?.summary?.totalTasks ?? 0) })}</Tag>
+                      <Tag color="green">{t('monitor.completedTasks', { count: Number(efficiencyReport?.summary?.completedTasks ?? 0) })}</Tag>
+                      <Tag color="orange">{t('monitor.activeWorkflows', { count: Number(efficiencyReport?.summary?.activeWorkflowCount ?? 0) })}</Tag>
                     </div>
                   </div>
                   <div style={{ padding: 16, borderRadius: 14, background: isDark ? 'rgba(249,115,22,0.12)' : '#fff7ed' }}>
                     <Text type="secondary">{t('monitor.qualityOverview')}</Text>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <Tag color="red">{t('monitor.deviations', { count: qualityReport?.summary?.totalDeviations ?? 0 })}</Tag>
-                      <Tag color="purple">{t('monitor.intentDefects', { count: qualityReport?.summary?.totalIntentDefects ?? 0 })}</Tag>
-                      <Tag color="gold">{t('monitor.crossReviews', { count: qualityReport?.summary?.crossReviewCount ?? 0 })}</Tag>
+                      <Tag color="red">{t('monitor.deviations', { count: Number(qualityReport?.summary?.totalDeviations ?? 0) })}</Tag>
+                      <Tag color="purple">{t('monitor.intentDefects', { count: Number(qualityReport?.summary?.totalIntentDefects ?? 0) })}</Tag>
+                      <Tag color="gold">{t('monitor.crossReviews', { count: Number(qualityReport?.summary?.crossReviewCount ?? 0) })}</Tag>
                     </div>
                   </div>
                   <div style={{ padding: 16, borderRadius: 14, background: isDark ? 'rgba(16,185,129,0.12)' : '#ecfdf5' }}>
                     <Text type="secondary">{t('monitor.agentOverview')}</Text>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <Tag color="cyan">{t('monitor.agentCount', { count: agentPerformanceReport?.summary?.agentCount ?? 0 })}</Tag>
-                      <Tag color="processing">{t('monitor.avgSuccessRateValue', { rate: agentPerformanceReport?.summary?.avgSuccessRate ?? 0 })}</Tag>
+                      <Tag color="cyan">{t('monitor.agentCount', { count: Number(agentPerformanceReport?.summary?.agentCount ?? 0) })}</Tag>
+                      <Tag color="processing">{t('monitor.avgSuccessRateValue', { rate: Number(agentPerformanceReport?.summary?.avgSuccessRate ?? 0) })}</Tag>
                     </div>
                   </div>
                 </div>
@@ -581,7 +645,8 @@ function MonitorContent({ mode }: MonitorContentProps) {
             </Row>
           ) : null}
         </div>
-      </Spin>
+        </Spin>
+      </QueryState>
     </PageContainer>
   );
 }

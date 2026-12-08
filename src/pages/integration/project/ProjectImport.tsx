@@ -8,6 +8,16 @@ import { useCreateWorkspace } from '@/api/workspace';
 import type { WorkspaceCreateDTO } from '@/types/integration';
 
 const { Title, Paragraph, Text } = Typography;
+type WorkspaceImportForm = {
+  name?: string;
+  gitUrl?: string;
+  gitPlatform?: string;
+  defaultBranch?: string;
+  credentialType?: string;
+  token?: string;
+  localPath?: string;
+  description?: string;
+};
 
 /** 从 Git URL 提取仓库名作为工作空间名称 */
 function extractRepoName(url: string): string {
@@ -68,7 +78,7 @@ export default function ProjectImport() {
   ];
   const navigate = useNavigate();
   const [current, setCurrent] = useState(0);
-  const [form] = Form.useForm();
+  const [form] = Form.useForm<WorkspaceImportForm>();
   const createMutation = useCreateWorkspace();
 
   const [selectedSource, setSelectedSource] = useState<string>('github');
@@ -144,8 +154,8 @@ export default function ProjectImport() {
       await createMutation.mutateAsync(dto);
       message.success(t('common.createSuccess'));
       navigate('/project/workspaces');
-    } catch (e: any) {
-      if (e?.errorFields) return;
+    } catch (error) {
+      if (typeof error === 'object' && error !== null && 'errorFields' in error) return;
     }
   };
 
@@ -408,15 +418,17 @@ export default function ProjectImport() {
                         style={{ padding: '0 4px', color: '#FF7D00' }}
                         title={t('workspace.localPathPickerTip')}
                         onClick={() => {
-                          const input = document.createElement('input');
+                          const input = document.createElement('input') as HTMLInputElement & {
+                            webkitdirectory: boolean;
+                          };
                           input.type = 'file';
-                          // @ts-ignore: webkitdirectory 用于选择目录
                           input.webkitdirectory = true;
-                          input.onchange = (e: any) => {
-                            const files = e.target?.files;
+                          input.onchange = (event: Event) => {
+                            const files = (event.target as HTMLInputElement).files;
                             if (!files?.length) return;
                             // 浏览器只能获取相对目录名，无法获取服务器绝对路径
-                            const dirName = (files[0].webkitRelativePath || files[0].name).split('/')[0];
+                            const file = files[0] as File & { webkitRelativePath?: string };
+                            const dirName = (file.webkitRelativePath || file.name).split('/')[0];
                             // 保留已有前缀，仅替换末段目录名，避免丢失用户已输入的路径前缀
                             const current = form.getFieldValue('localPath') as string | undefined;
                             let newPath: string;

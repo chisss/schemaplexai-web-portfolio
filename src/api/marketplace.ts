@@ -4,13 +4,13 @@ import type { R, PageResult } from '@/types/common';
 import type { MarketplacePlugin, MarketplacePluginQuery } from '@/types/marketplace';
 
 export const fetchMarketplacePlugins = (params: MarketplacePluginQuery) =>
-  request.get<any, R<PageResult<MarketplacePlugin>>>('/marketplace/plugins', { params });
+  request.get<unknown, R<PageResult<MarketplacePlugin>>>('/marketplace/plugins', { params });
 
 export const installMarketplacePlugin = (id: string) =>
-  request.post<any, R<void>>(`/marketplace/plugins/${id}/install`);
+  request.post<unknown, R<void>>(`/marketplace/plugins/${id}/install`);
 
 export const uninstallMarketplacePlugin = (id: string) =>
-  request.delete<any, R<void>>(`/marketplace/plugins/${id}/install`);
+  request.delete<unknown, R<void>>(`/marketplace/plugins/${id}/install`);
 
 export function useMarketplacePlugins(params: MarketplacePluginQuery) {
   return useQuery({

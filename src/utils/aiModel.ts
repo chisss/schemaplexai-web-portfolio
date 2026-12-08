@@ -6,6 +6,7 @@ import {
 } from '@ant-design/icons';
 import type { ComponentType } from 'react';
 import i18n from '@/i18n';
+import { BRAND_PRIMARY } from '@/theme/tokens';
 
 type UseCaseMeta = {
   key: string;
@@ -19,8 +20,8 @@ const DEFAULT_META: UseCaseMeta = {
   key: 'general_llm',
   label: '通用大语言模型',
   icon: RobotOutlined,
-  gradient: 'linear-gradient(135deg, #165DFF 0%, #0f766e 100%)',
-  accent: '#165DFF',
+  gradient: `linear-gradient(135deg, ${BRAND_PRIMARY} 0%, #0f766e 100%)`,
+  accent: BRAND_PRIMARY,
 };
 
 const USE_CASE_META_MAP: Record<string, UseCaseMeta> = {

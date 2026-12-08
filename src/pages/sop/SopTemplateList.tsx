@@ -36,7 +36,7 @@ import {
   useUpdateSopTemplate,
 } from '@/api/sop';
 import { useAuthStore } from '@/store/useAuthStore';
-import type { SopIndustry, SopTemplate } from '@/types/sop';
+import type { SopChecklistItem, SopIndustry, SopTemplate } from '@/types/sop';
 import { SOP_SECTION_OPTIONS } from '@/types/sop';
 
 const { Text, Title } = Typography;
@@ -105,7 +105,7 @@ export default function SopTemplateList() {
         ],
       });
     }
-  }, [editing, form, modalOpen]);
+  }, [editing, form, modalOpen, t]);
 
   const openCreate = () => {
     setEditing(undefined);
@@ -134,7 +134,7 @@ export default function SopTemplateList() {
           content: '',
         };
       }),
-      checklistTemplate: (values.checklistItems || []).map((item: any) => ({
+      checklistTemplate: (values.checklistItems || []).map((item: Partial<SopChecklistItem>) => ({
         itemContent: item.itemContent,
         checkType: item.checkType,
         required: item.required !== false,
@@ -372,8 +372,8 @@ export default function SopTemplateList() {
                 <List.Item>
                   <Space>
                     <Tag>{index + 1}</Tag>
-                    <span>{String(item.title || item.key)}</span>
-                    {item.required && <Tag color="red">{t('sop.ui.requiredLabel')}</Tag>}
+                    <span>{String(item.title ?? item.key ?? '-')}</span>
+                    {item.required === true && <Tag color="red">{t('sop.ui.requiredLabel')}</Tag>}
                   </Space>
                 </List.Item>
               )}

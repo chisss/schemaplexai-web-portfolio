@@ -18,7 +18,7 @@ export default function PlaceholderPage({
   icon,
 }: PlaceholderPageProps) {
   const { t } = useTranslation();
-  const defaultIcon = <RocketOutlined style={{ fontSize: 88, color: '#165DFF' }} />;
+  const defaultIcon = <RocketOutlined style={{ fontSize: 88, color: 'var(--color-primary)' }} />;
   const displayDescription = description ?? t('placeholder.description');
 
   return (
@@ -31,7 +31,7 @@ export default function PlaceholderPage({
           </span>
         </div>
 
-        <h2 className="placeholder-shell__title">{title}</h2>
+        <h1 className="placeholder-shell__title">{title}</h1>
         <p className="placeholder-shell__description">{displayDescription}</p>
 
         <div className="placeholder-shell__tag">

@@ -16,13 +16,22 @@ function JsonBlock({ value }: { value?: unknown }) {
   );
 }
 
-function extractMergedFindings(review?: CrossReview) {
-  const mergedResult = review?.mergedResult as Record<string, any> | undefined;
+interface MergedFinding {
+  title?: string;
+  severity?: string;
+  consensus?: string | number;
+  description?: string;
+  summary?: string;
+  suggestion?: string;
+}
+
+function extractMergedFindings(review?: CrossReview): MergedFinding[] {
+  const mergedResult = review?.mergedResult as Record<string, unknown> | undefined;
   if (Array.isArray(mergedResult?.findings)) {
-    return mergedResult.findings;
+    return mergedResult.findings as MergedFinding[];
   }
   if (Array.isArray(mergedResult?.issues)) {
-    return mergedResult.issues;
+    return mergedResult.issues as MergedFinding[];
   }
   return [];
 }
@@ -34,8 +43,8 @@ export default function CrossReviewDetailView({ review }: { review?: CrossReview
   }
 
   const mergedFindings = extractMergedFindings(review);
-  const consensus = (review.summary as Record<string, any> | undefined)?.consensusRate;
-  const criticalCount = mergedFindings.filter((item: any) => (item?.severity || '').toLowerCase() === 'critical').length;
+  const consensus = (review.summary as Record<string, unknown> | undefined)?.consensusRate;
+  const criticalCount = mergedFindings.filter((item) => (item.severity || '').toLowerCase() === 'critical').length;
 
   return (
     <Space orientation="vertical" size="large" style={{ width: '100%' }}>
@@ -73,7 +82,7 @@ export default function CrossReviewDetailView({ review }: { review?: CrossReview
           <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('quality.crossReview.noMergedFindings')} />
         ) : (
           <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-            {mergedFindings.map((item: any, index: number) => (
+            {mergedFindings.map((item, index) => (
               <Card key={`${item?.title || 'finding'}-${index}`} size="small">
                 <Space orientation="vertical" size={8} style={{ width: '100%' }}>
                   <Title level={5} style={{ margin: 0 }}>{item?.title || t('quality.crossReview.findingIndex', { index: index + 1 })}</Title>

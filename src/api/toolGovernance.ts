@@ -56,16 +56,16 @@ export interface SecretMigrationSummary {
 }
 
 export const fetchToolManifests = () =>
-  request.get<any, R<ToolManifest[]>>('/tool-manifests');
+  request.get<unknown, R<ToolManifest[]>>('/tool-manifests');
 
 export const preflightTool = (data: ToolPreflightRequest) =>
-  request.post<any, R<ToolPreflightResult>>('/tool-manifests/preflight', data);
+  request.post<unknown, R<ToolPreflightResult>>('/tool-manifests/preflight', data);
 
 export const dryRunTool = (data: ToolPreflightRequest) =>
-  request.post<any, R<ToolPreflightResult>>('/tool-manifests/dry-run', data);
+  request.post<unknown, R<ToolPreflightResult>>('/tool-manifests/dry-run', data);
 
 export const fetchEmergencyStops = () =>
-  request.get<any, R<EmergencyStop[]>>('/system/tool-emergency-stops');
+  request.get<unknown, R<EmergencyStop[]>>('/system/tool-emergency-stops');
 
 export const setEmergencyStop = (data: {
   scopeType: EmergencyStop['scopeType'];
@@ -73,13 +73,13 @@ export const setEmergencyStop = (data: {
   stopped: boolean;
   targetTenantId?: string;
 }) =>
-  request.post<any, R<void>>('/system/tool-emergency-stops', null, { params: data });
+  request.post<unknown, R<void>>('/system/tool-emergency-stops', null, { params: data });
 
 export const migrateToolSecrets = () =>
-  request.post<any, R<SecretMigrationSummary>>('/system/tool-secrets/migrate');
+  request.post<unknown, R<SecretMigrationSummary>>('/system/tool-secrets/migrate');
 
 export const dryRunToolSecretMigration = () =>
-  request.post<any, R<SecretMigrationSummary>>('/system/tool-secrets/dry-run');
+  request.post<unknown, R<SecretMigrationSummary>>('/system/tool-secrets/dry-run');
 
 export function useToolManifests() {
   return useQuery({

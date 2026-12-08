@@ -138,8 +138,8 @@ export default function WorkflowList() {
           icon: <CheckCircleOutlined style={{ fontSize: 22 }} />,
           label: t('workflow.statsActiveWorkflows'),
           value: statsData?.activeWorkflows ?? '-',
-          color: '#165DFF',
-          bgColor: isDark ? 'rgba(22, 93, 255, 0.15)' : 'rgba(22, 93, 255, 0.08)',
+          color: '#2563EB',
+          bgColor: isDark ? 'rgba(37, 99, 235, 0.15)' : 'rgba(37, 99, 235, 0.08)',
         },
         {
           icon: <PercentageOutlined style={{ fontSize: 22 }} />,
@@ -492,8 +492,8 @@ export default function WorkflowList() {
                         position: 'relative',
                         border: '1px solid var(--color-border)',
                         background: isDark
-                          ? 'linear-gradient(180deg, rgba(22, 93, 255, 0.14), transparent 40%)'
-                          : 'linear-gradient(180deg, rgba(22, 93, 255, 0.08), transparent 40%)',
+                          ? 'linear-gradient(180deg, rgba(37, 99, 235, 0.14), transparent 40%)'
+                          : 'linear-gradient(180deg, rgba(37, 99, 235, 0.08), transparent 40%)',
                       }}
                       styles={{ body: { padding: '20px 20px 16px' } }}
                     >

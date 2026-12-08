@@ -346,7 +346,7 @@ export default function WorkflowTriggerList() {
         onCancel={() => setFireModalOpen(false)}
         confirmLoading={fireMutation.isPending}
         okText={t('trigger.fire')}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={fireForm} layout="vertical">
           <Form.Item name="name" label={t('trigger.instanceName')}>
@@ -454,7 +454,7 @@ function CreateTriggerModal({ open, onClose }: CreateTriggerModalProps) {
       confirmLoading={updateConfigMutation.isPending}
       okText={t('trigger.saveConfig')}
       width={560}
-      destroyOnClose
+      destroyOnHidden
     >
       <Form
         form={form}
@@ -591,7 +591,7 @@ function ConfigDrawer({ record, open, saving, onClose, onSave }: ConfigDrawerPro
       open={open}
       onClose={onClose}
       width={500}
-      destroyOnClose
+      destroyOnHidden
       extra={
         <Button type="primary" loading={saving} onClick={handleSave}>
           {t('trigger.saveConfig')}

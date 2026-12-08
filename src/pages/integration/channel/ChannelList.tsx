@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Row, Col, Card, Button, Input, Select, Badge, Modal, Space, message, Empty } from 'antd';
+import { Row, Col, Card, Button, Input, Select, Badge, Modal, Space, message, Empty, type BadgeProps } from 'antd';
 import {
   PlusOutlined, SearchOutlined, DeleteOutlined, EditOutlined, SendOutlined,
 } from '@ant-design/icons';
@@ -11,7 +11,7 @@ import type { NotificationChannel, NotificationChannelQueryDTO } from '@/types/i
 import { useAuthStore } from '@/store/useAuthStore';
 import { CHANNEL_TYPE_KEYS, ChannelLogo } from './channelMeta';
 
-const statusMap: Record<string, { color: string; textKey: string }> = {
+const statusMap: Record<string, { color: BadgeProps['status']; textKey: string }> = {
   active: { color: 'success', textKey: 'common.active' },
   inactive: { color: 'default', textKey: 'common.inactive' },
   error: { color: 'error', textKey: 'channel.statusError' },
@@ -123,7 +123,7 @@ export default function ChannelList() {
                     </div>
                     {/* 状态 + 描述 — flex:1 撑满保证卡片等高 */}
                     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      <Badge status={st.color as any} text={<span style={{ fontSize: 13 }}>{t(st.textKey)}</span>} />
+                      <Badge status={st.color} text={<span style={{ fontSize: 13 }}>{t(st.textKey)}</span>} />
                       {ch.lastTestAt && (
                         <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)' }}>
                           {t('channel.lastTestPrefix')}: {ch.lastTestAt}

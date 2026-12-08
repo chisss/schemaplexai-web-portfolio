@@ -130,7 +130,7 @@ export default function DatabaseSourceModal({
       commandText: stringifyCommand(initialValue?.command),
       environmentRows: toRows(initialValue?.environment),
     });
-    setTestMessage(null);
+    queueMicrotask(() => setTestMessage(null));
   }, [form, initialValue, open]);
 
   useEffect(() => {
@@ -222,7 +222,7 @@ export default function DatabaseSourceModal({
       open={open}
       title={editing ? '编辑数据源' : '新建数据源'}
       width={980}
-      destroyOnClose
+      destroyOnHidden
       onCancel={onCancel}
       footer={(
         <Space>

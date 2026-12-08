@@ -56,7 +56,7 @@ function FallbackChain({
 }: {
   route: AiModelRoute;
   models: AiModel[];
-  t: (key: string, options?: any) => string;
+  t: (key: string, options?: Record<string, unknown>) => string;
 }) {
   /* 优先使用后端返回的 name 字段，fallback 到本地 models 查找 */
   const primaryName =

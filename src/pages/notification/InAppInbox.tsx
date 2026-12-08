@@ -11,6 +11,9 @@ import {
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageContainer from '@/components/PageContainer/PageContainer';
+import { QueryState } from '@/components/ui';
+import { PERMISSIONS } from '@/config/permissions';
+import { useAuthStore } from '@/store/useAuthStore';
 import {
   useArchiveInAppMessage,
   useInAppInbox,
@@ -43,16 +46,18 @@ export default function InAppInbox() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { t } = useTranslation();
+  const canManage = useAuthStore((state) => state.hasPermission(PERMISSIONS.notificationInboxManage));
   const [keywordDraft, setKeywordDraft] = useState(searchParams.get('keyword') || '');
   const currentStatus = (searchParams.get('status') as InboxFilterStatus) || 'all';
   const currentPage = Number(searchParams.get('page') || 1);
   const keyword = searchParams.get('keyword') || undefined;
-  const { data: inboxData, isLoading } = useInAppInbox({
+  const inboxQuery = useInAppInbox({
     page: currentPage,
     size: PAGE_SIZE,
     status: currentStatus === 'all' ? undefined : currentStatus,
     keyword,
   });
+  const { data: inboxData, isLoading } = inboxQuery;
   const { data: unreadCount = 0 } = useInAppUnreadCount();
   const markRead = useMarkInAppMessageRead();
   const archiveMessage = useArchiveInAppMessage();
@@ -130,7 +135,7 @@ export default function InAppInbox() {
       )}
     >
       <Card variant="borderless" className="shadow-sm">
-        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Text type="secondary">{t('notification.inboxDescription')}</Text>
             <Space wrap>
@@ -150,6 +155,13 @@ export default function InAppInbox() {
             </Space>
           </div>
 
+          <QueryState
+            status={isLoading ? 'loading' : inboxQuery.isError ? 'error' : (inboxData?.records?.length ?? 0) ? 'ready' : 'empty'}
+            title={t('notification.empty')}
+            description={inboxQuery.isError ? t('notification.loadFailed') : undefined}
+            error={inboxQuery.error}
+            onRetry={() => void inboxQuery.refetch()}
+          >
           <List<InAppMessage>
             loading={isLoading}
             dataSource={inboxData?.records || []}
@@ -174,12 +186,12 @@ export default function InAppInbox() {
                   <Button key="open" type="link" icon={<BellOutlined />} onClick={() => void handleOpen(item)}>
                     {t('notification.openAction')}
                   </Button>,
-                  item.status === 'unread' ? (
+                  canManage && item.status === 'unread' ? (
                     <Button key="read" type="link" icon={<ReadOutlined />} onClick={() => void handleMarkRead(item)}>
                       {t('notification.markRead')}
                     </Button>
                   ) : null,
-                  item.status !== 'archived' ? (
+                  canManage && item.status !== 'archived' ? (
                     <Button key="archive" type="link" onClick={() => void handleArchive(item)}>
                       {t('notification.archive')}
                     </Button>
@@ -190,7 +202,7 @@ export default function InAppInbox() {
                   avatar={(() => {
                     const businessType = item.businessType ?? 'unknown';
                     return BUSINESS_TYPE_ICON_MAP[businessType]
-                      || <InboxOutlined style={{ fontSize: 18, color: item.status === 'unread' ? '#1677ff' : '#94a3b8' }} />;
+                      || <InboxOutlined style={{ fontSize: 18, color: item.status === 'unread' ? 'var(--color-primary)' : '#94a3b8' }} />;
                   })()}
                   title={(
                     <Space size={8} wrap>
@@ -202,7 +214,7 @@ export default function InAppInbox() {
                     </Space>
                   )}
                   description={(
-                    <Space direction="vertical" size={6} style={{ width: '100%' }}>
+                    <Space orientation="vertical" size={6} style={{ width: '100%' }}>
                       <Paragraph ellipsis={{ rows: 2 }} style={{ marginBottom: 0 }}>
                         {item.content}
                       </Paragraph>
@@ -213,6 +225,7 @@ export default function InAppInbox() {
               </List.Item>
             )}
           />
+          </QueryState>
         </Space>
       </Card>
     </PageContainer>

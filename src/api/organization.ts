@@ -26,13 +26,13 @@ export interface OrganizationMember {
 }
 
 export const fetchDepartments = (params?: { keyword?: string; enabledOnly?: boolean }) =>
-  request.get<any, R<OrganizationUnit[]>>('/organization/departments', { params });
+  request.get<unknown, R<OrganizationUnit[]>>('/organization/departments', { params });
 
 export const fetchPositions = (params?: { keyword?: string; enabledOnly?: boolean }) =>
-  request.get<any, R<OrganizationUnit[]>>('/organization/positions', { params });
+  request.get<unknown, R<OrganizationUnit[]>>('/organization/positions', { params });
 
 export const fetchOrganizationMembers = (params?: { keyword?: string; size?: number }) =>
-  request.get<any, R<OrganizationMember[]>>('/organization/members', { params });
+  request.get<unknown, R<OrganizationMember[]>>('/organization/members', { params });
 
 export function useDepartments() {
   return useQuery({

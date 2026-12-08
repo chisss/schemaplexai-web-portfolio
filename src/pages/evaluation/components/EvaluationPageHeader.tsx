@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Tag, Typography } from 'antd';
+import { useTranslation } from 'react-i18next';
 
 const { Title, Paragraph } = Typography;
 
@@ -12,21 +13,21 @@ interface EvaluationPageHeaderProps {
 }
 
 export default function EvaluationPageHeader({
-  kicker = 'EVALS CONTROL PLANE',
   title,
   description,
   status,
   actions,
 }: EvaluationPageHeaderProps) {
+  const { t } = useTranslation();
   return (
     <div className="evals-page-header">
       <div>
         <div className="evals-kicker">
           <span className="evals-kicker-dot" />
-          {kicker}
-          {status && <Tag bordered={false}>{status}</Tag>}
+          {t('menu.evaluation')}
+          {status && <Tag variant="filled">{status}</Tag>}
         </div>
-        <Title level={2}>{title}</Title>
+        <Title level={1}>{title}</Title>
         {description && <Paragraph>{description}</Paragraph>}
       </div>
       {actions && <div className="evals-page-actions">{actions}</div>}

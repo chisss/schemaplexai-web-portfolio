@@ -85,7 +85,7 @@ const gateDecisionLabel = (value: string, t: TFunction) => labelOf(GATE_DECISION
 const findingSeverityColor: Record<string, string> = {
   critical: '#cf1322',
   warning: '#fa8c16',
-  info: '#1677ff',
+  info: 'var(--color-primary)',
 };
 
 const QualityIssueDetail: React.FC = () => {

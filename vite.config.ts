@@ -40,9 +40,6 @@ function resolveVendorChunk(id: string) {
     // Ant Design 组件和基础模块相互引用，统一分包以保留模块初始化顺序。
     return 'vendor-antd';
   }
-  if (modulePath.startsWith('@lobehub/icons/')) {
-    return 'vendor-ai-icons';
-  }
   if (modulePath.startsWith('echarts/') || modulePath === 'echarts'
     || modulePath.startsWith('zrender/') || modulePath.startsWith('echarts-for-react/')) {
     return 'vendor-echarts';
@@ -101,6 +98,21 @@ export default defineConfig({
       },
     },
   },
+  preview: {
+    host: '127.0.0.1',
+    port: 5174,
+    strictPort: true,
+    proxy: {
+      '/api': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+      },
+      '/ws': {
+        target: 'ws://localhost:8080',
+        ws: true,
+      },
+    },
+  },
   build: {
     modulePreload: {
       resolveDependencies: (_filename, deps, context) => {
@@ -108,7 +120,7 @@ export default defineConfig({
           return deps;
         }
 
-        return deps.filter((dependency) => !dependency.includes('vendor-ai-icons'));
+        return deps;
       },
     },
     rollupOptions: {

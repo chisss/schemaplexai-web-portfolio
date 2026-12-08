@@ -40,7 +40,11 @@ export default function WorkflowCreate() {
     form.setFieldsValue({ category: 'feature-development' });
   };
 
-  const onFinish = (values: any) => {
+  const onFinish = (values: Record<string, unknown> & {
+    name: string;
+    description?: string;
+    category: string;
+  }) => {
     createTemplate.mutate(
       {
         name: values.name,
@@ -81,12 +85,20 @@ export default function WorkflowCreate() {
                 style={{ border: '2px solid transparent', minHeight: 180 }}
                 styles={{ body: { padding: '32px 24px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' } }}
                 onClick={handleSelectBlank}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    handleSelectBlank();
+                  }
+                }}
               >
                 <div
                   className="flex items-center justify-center mb-4 rounded-xl"
                   style={{
                     width: 56, height: 56,
-                    background: 'linear-gradient(135deg, #165DFF 0%, #0E42D2 100%)',
+                    background: 'linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%)',
                   }}
                 >
                   <FileOutlined style={{ fontSize: 24, color: '#fff' }} />
@@ -106,12 +118,20 @@ export default function WorkflowCreate() {
                 style={{ border: '2px solid transparent', minHeight: 180 }}
                 styles={{ body: { padding: '32px 24px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' } }}
                 onClick={() => setTemplateModalOpen(true)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    setTemplateModalOpen(true);
+                  }
+                }}
               >
                 <div
                   className="flex items-center justify-center mb-4 rounded-xl"
                   style={{
                     width: 56, height: 56,
-                    background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
+                    background: 'linear-gradient(135deg, var(--color-primary-light) 0%, var(--color-primary-dark) 100%)',
                   }}
                 >
                   <AppstoreOutlined style={{ fontSize: 24, color: '#fff' }} />
@@ -137,7 +157,7 @@ export default function WorkflowCreate() {
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <AppstoreOutlined style={{ color: '#1677ff' }} />
+                <AppstoreOutlined style={{ color: 'var(--color-primary)' }} />
                 <Text style={{ fontSize: 13 }}>
                   {t('workflow.basedOnTemplate')}
                   <Text strong style={{ marginLeft: 4 }}>{selectedTemplate.name}</Text>

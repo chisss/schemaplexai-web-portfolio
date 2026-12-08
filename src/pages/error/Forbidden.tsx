@@ -28,7 +28,7 @@ export default function Forbidden() {
           <LockOutlined style={{ fontSize: 56, color: '#ff4d4f' }} />
         </div>
 
-        <h2
+        <h1
           style={{
             fontSize: 28,
             fontWeight: 700,
@@ -37,7 +37,7 @@ export default function Forbidden() {
           }}
         >
           {t('forbidden.title')}
-        </h2>
+        </h1>
         <p style={{ fontSize: 15, color: '#4E5969', marginBottom: 32 }}>
           {t('forbidden.description')}
         </p>

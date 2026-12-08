@@ -13,7 +13,7 @@ interface MonacoEditorProps {
   language?: string;
   height?: string | number;
   readOnly?: boolean;
-  options?: Record<string, any>;
+  options?: Record<string, unknown>;
 }
 
 export default function MonacoEditor({

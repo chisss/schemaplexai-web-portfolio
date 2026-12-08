@@ -144,12 +144,12 @@ export interface CrossReview {
   issueType?: QualityIssueType;
   modelAId: string;
   modelAName?: string;
-  modelAResult?: Record<string, any>;
+  modelAResult?: Record<string, unknown>;
   modelBId?: string;
   modelBName?: string;
-  modelBResult?: Record<string, any>;
-  mergedResult?: Record<string, any>;
-  summary?: Record<string, any>;
+  modelBResult?: Record<string, unknown>;
+  mergedResult?: Record<string, unknown>;
+  summary?: Record<string, unknown>;
   status: string;
   startedAt?: string;
   completedAt?: string;
@@ -211,7 +211,7 @@ export interface QualityProfileConfig {
   triggerModes: string[];
   enabledDimensionCodes: string[];
   enabledRuleCodes: string[];
-  thresholdConfig: Partial<QualityThresholdConfig> | Record<string, any>;
+  thresholdConfig: Partial<QualityThresholdConfig> | Record<string, unknown>;
   status?: string;
   isDefault?: boolean;
   version?: number;
@@ -230,7 +230,7 @@ export interface QualityProfileConfigCreateDTO {
   triggerModes: string[];
   enabledDimensionCodes: string[];
   enabledRuleCodes: string[];
-  thresholdConfig: Partial<QualityThresholdConfig> | Record<string, any>;
+  thresholdConfig: Partial<QualityThresholdConfig> | Record<string, unknown>;
   status?: string;
   isDefault?: boolean;
   modelIds: string[];

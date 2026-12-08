@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import React from 'react';
 import {
   DingtalkOutlined,
@@ -38,7 +39,7 @@ export function ChannelLogo({ type, size = 38 }: { type: string; size?: number }
   };
 
   if (type === 'dingtalk') {
-    return <div style={{ ...base, background: '#1677ff', color: '#fff' }}><DingtalkOutlined /></div>;
+    return <div style={{ ...base, background: 'var(--color-primary)', color: '#fff' }}><DingtalkOutlined /></div>;
   }
   if (type === 'wechat_work') {
     return <div style={{ ...base, background: '#07c160', color: '#fff' }}><WechatWorkFilled /></div>;

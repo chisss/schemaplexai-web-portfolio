@@ -71,7 +71,7 @@ export default function TemplateSelector({ open, onClose, onSelect }: TemplateSe
                   size="small"
                   onClick={() => setSelectedId(tpl.id)}
                   style={{
-                    border: isSelected ? '2px solid #165DFF' : '1px solid #e2e8f0',
+                    border: isSelected ? '2px solid var(--color-primary)' : '1px solid #e2e8f0',
                     borderRadius: 10,
                     position: 'relative',
                     transition: 'all 0.2s',
@@ -84,7 +84,7 @@ export default function TemplateSelector({ open, onClose, onSelect }: TemplateSe
                         position: 'absolute',
                         top: 8,
                         right: 8,
-                        color: '#165DFF',
+                        color: 'var(--color-primary)',
                         fontSize: 18,
                       }}
                     />

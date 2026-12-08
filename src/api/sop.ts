@@ -18,97 +18,97 @@ import type {
 } from '@/types/sop';
 
 export const fetchSopList = (params: SopQueryDTO) =>
-  request.get<any, R<PageResult<Sop>>>('/sops', { params });
+  request.get<unknown, R<PageResult<Sop>>>('/sops', { params });
 
 export const fetchSopDetail = (id: string) =>
-  request.get<any, R<Sop>>(`/sops/${id}`);
+  request.get<unknown, R<Sop>>(`/sops/${id}`);
 
 export const createSop = (data: SopCreateDTO) =>
-  request.post<any, R<Sop>>('/sops', data);
+  request.post<unknown, R<Sop>>('/sops', data);
 
 export const updateSop = (id: string, data: SopUpdateDTO) =>
-  request.put<any, R<Sop>>(`/sops/${id}`, data);
+  request.put<unknown, R<Sop>>(`/sops/${id}`, data);
 
 export const deleteSop = (id: string) =>
-  request.delete<any, R<void>>(`/sops/${id}`);
+  request.delete<unknown, R<void>>(`/sops/${id}`);
 
 export const saveSopSection = (
   sopId: string,
   sectionKey: string,
   data: { sectionTitle?: string; content: string; sortOrder?: number; changeSummary?: string },
-) => request.put<any, R<SopDocument>>(`/sops/${sopId}/sections/${sectionKey}`, data);
+) => request.put<unknown, R<SopDocument>>(`/sops/${sopId}/sections/${sectionKey}`, data);
 
 export const saveSopChecklist = (sopId: string, items: Array<Record<string, unknown>>) =>
-  request.put<any, R<Record<string, unknown>[]>>(`/sops/${sopId}/checklist`, items);
+  request.put<unknown, R<Record<string, unknown>[]>>(`/sops/${sopId}/checklist`, items);
 
 export const assistSop = (data: Record<string, unknown>) =>
-  request.post<any, R<Record<string, any>>>('/sops/ai-assist', data);
+  request.post<unknown, R<Record<string, unknown>>>('/sops/ai-assist', data);
 
 export const inspectSop = (sopId: string) =>
-  request.get<any, R<Record<string, any>>>(`/sops/${sopId}/ai-inspect`);
+  request.get<unknown, R<Record<string, unknown>>>(`/sops/${sopId}/ai-inspect`);
 
 export const fetchSopVersions = (sopId: string, sectionKey?: string) =>
-  request.get<any, R<SopVersion[]>>(`/sops/${sopId}/versions`, { params: { sectionKey } });
+  request.get<unknown, R<SopVersion[]>>(`/sops/${sopId}/versions`, { params: { sectionKey } });
 
 export const fetchSopVersion = (sopId: string, versionId: string) =>
-  request.get<any, R<SopVersion>>(`/sops/${sopId}/versions/${versionId}`);
+  request.get<unknown, R<SopVersion>>(`/sops/${sopId}/versions/${versionId}`);
 
 export const diffSopVersions = (sopId: string, sourceVersionId: string, targetVersionId: string) =>
-  request.post<any, R<SopDiff>>(`/sops/${sopId}/versions/diff`, { sourceVersionId, targetVersionId });
+  request.post<unknown, R<SopDiff>>(`/sops/${sopId}/versions/diff`, { sourceVersionId, targetVersionId });
 
 export const rollbackSopVersion = (sopId: string, versionId: string) =>
-  request.post<any, R<SopVersion>>(`/sops/${sopId}/versions/${versionId}/rollback`);
+  request.post<unknown, R<SopVersion>>(`/sops/${sopId}/versions/${versionId}/rollback`);
 
-export const submitSop = (id: string) => request.post<any, R<void>>(`/sops/${id}/submit`);
-export const approveSop = (id: string) => request.post<any, R<void>>(`/sops/${id}/approve`);
-export const rejectSop = (id: string) => request.post<any, R<void>>(`/sops/${id}/reject`);
-export const publishSop = (id: string) => request.post<any, R<void>>(`/sops/${id}/publish`);
-export const archiveSop = (id: string) => request.post<any, R<void>>(`/sops/${id}/archive`);
+export const submitSop = (id: string) => request.post<unknown, R<void>>(`/sops/${id}/submit`);
+export const approveSop = (id: string) => request.post<unknown, R<void>>(`/sops/${id}/approve`);
+export const rejectSop = (id: string) => request.post<unknown, R<void>>(`/sops/${id}/reject`);
+export const publishSop = (id: string) => request.post<unknown, R<void>>(`/sops/${id}/publish`);
+export const archiveSop = (id: string) => request.post<unknown, R<void>>(`/sops/${id}/archive`);
 
 export const fetchSopTemplates = (params?: Record<string, unknown>) =>
-  request.get<any, R<PageResult<SopTemplate>>>('/sop-templates', { params });
+  request.get<unknown, R<PageResult<SopTemplate>>>('/sop-templates', { params });
 
 export const createSopTemplate = (data: Record<string, unknown>) =>
-  request.post<any, R<SopTemplate>>('/sop-templates', data);
+  request.post<unknown, R<SopTemplate>>('/sop-templates', data);
 
 export const updateSopTemplate = (id: string, data: Record<string, unknown>) =>
-  request.put<any, R<SopTemplate>>(`/sop-templates/${id}`, data);
+  request.put<unknown, R<SopTemplate>>(`/sop-templates/${id}`, data);
 
 export const copySopTemplate = (id: string) =>
-  request.post<any, R<SopTemplate>>(`/sop-templates/${id}/copy`);
+  request.post<unknown, R<SopTemplate>>(`/sop-templates/${id}/copy`);
 
 export const deleteSopTemplate = (id: string) =>
-  request.delete<any, R<void>>(`/sop-templates/${id}`);
+  request.delete<unknown, R<void>>(`/sop-templates/${id}`);
 
 export const fetchSopCategories = (params?: { industry?: string; enabled?: boolean }) =>
-  request.get<any, R<SopCategory[]>>('/sop-categories', { params });
+  request.get<unknown, R<SopCategory[]>>('/sop-categories', { params });
 
 export const createSopCategory = (data: Record<string, unknown>) =>
-  request.post<any, R<SopCategory>>('/sop-categories', data);
+  request.post<unknown, R<SopCategory>>('/sop-categories', data);
 
 export const updateSopCategory = (id: string, data: Record<string, unknown>) =>
-  request.put<any, R<SopCategory>>(`/sop-categories/${id}`, data);
+  request.put<unknown, R<SopCategory>>(`/sop-categories/${id}`, data);
 
 export const deleteSopCategory = (id: string) =>
-  request.delete<any, R<void>>(`/sop-categories/${id}`);
+  request.delete<unknown, R<void>>(`/sop-categories/${id}`);
 
 export const fetchExecutionList = (params?: Record<string, unknown>) =>
-  request.get<any, R<PageResult<SopExecution>>>('/sop-executions', { params });
+  request.get<unknown, R<PageResult<SopExecution>>>('/sop-executions', { params });
 
 export const fetchExecutionDetail = (id: string) =>
-  request.get<any, R<SopExecution>>(`/sop-executions/${id}`);
+  request.get<unknown, R<SopExecution>>(`/sop-executions/${id}`);
 
 export const createSopExecution = (sopId: string, data?: Record<string, unknown>) =>
-  request.post<any, R<SopExecution>>(`/sops/${sopId}/executions`, data || {});
+  request.post<unknown, R<SopExecution>>(`/sops/${sopId}/executions`, data || {});
 
 export const updateSopExecution = (id: string, data: Record<string, unknown>) =>
-  request.put<any, R<SopExecution>>(`/sop-executions/${id}`, data);
+  request.put<unknown, R<SopExecution>>(`/sop-executions/${id}`, data);
 
 export const submitSopExecution = (id: string, data: Record<string, unknown>) =>
-  request.post<any, R<SopExecution>>(`/sop-executions/${id}/submit`, data);
+  request.post<unknown, R<SopExecution>>(`/sop-executions/${id}/submit`, data);
 
 export const cancelSopExecution = (id: string) =>
-  request.post<any, R<SopExecution>>(`/sop-executions/${id}/cancel`);
+  request.post<unknown, R<SopExecution>>(`/sop-executions/${id}/cancel`);
 
 export function useSopList(params: SopQueryDTO) {
   return useQuery({
@@ -193,7 +193,16 @@ export const useDeleteSop = () =>
 
 export const useSaveSopSection = () =>
   useSopMutation(
-    ({ sopId, sectionKey, data }: { sopId: string; sectionKey: string; data: any }) =>
+    ({ sopId, sectionKey, data }: {
+      sopId: string;
+      sectionKey: string;
+      data: {
+        content: string;
+        sectionTitle?: string;
+        sortOrder?: number;
+        changeSummary?: string;
+      };
+    }) =>
       saveSopSection(sopId, sectionKey, data),
     ['sop', 'sop-versions'],
   );

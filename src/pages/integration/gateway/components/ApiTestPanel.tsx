@@ -18,7 +18,7 @@ export default function ApiTestPanel({ gatewayId }: Props) {
   const testMutation = useTestApiGateway();
 
   const handleTest = async () => {
-    const data: any = {};
+    const data: Record<string, unknown> = {};
     if (headersStr) {
       try { data.headers = JSON.parse(headersStr); } catch { /* ignore */ }
     }

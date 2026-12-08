@@ -1,16 +1,12 @@
 import { useMemo, useState } from 'react';
 import {
-  Alert,
   Button,
   Card,
-  Empty,
   Form,
   Input,
   Modal,
-  Popconfirm,
   Select,
   Space,
-  Table,
   Tag,
   Typography,
   message,
@@ -19,6 +15,9 @@ import { DeleteOutlined, EditOutlined, PlusOutlined, SearchOutlined } from '@ant
 import { useTranslation } from 'react-i18next';
 import MarkdownPreview from '@/components/MarkdownPreview/MarkdownPreview';
 import PageContainer from '@/components/PageContainer/PageContainer';
+import { ActionButtons, FieldHelp, FilterBar, QueryState, ResponsiveTable } from '@/components/ui';
+import { PERMISSIONS } from '@/config/permissions';
+import { useAuthStore } from '@/store/useAuthStore';
 import {
   useCreateMessageTemplate,
   useDeleteMessageTemplate,
@@ -56,11 +55,13 @@ export default function MessageTemplateList() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<MessageTemplate | null>(null);
   const [selectedVariableKey, setSelectedVariableKey] = useState<string>();
-  const { data: templateData, isLoading } = useMessageTemplates(query);
+  const templateQuery = useMessageTemplates(query);
+  const { data: templateData, isLoading } = templateQuery;
   const { data: definitions = [] } = useMessageTemplateDefinitions();
   const createMutation = useCreateMessageTemplate();
   const updateMutation = useUpdateMessageTemplate();
   const deleteMutation = useDeleteMessageTemplate();
+  const canManage = useAuthStore((state) => state.hasPermission(PERMISSIONS.notificationTemplateManage));
   const currentTemplateType = Form.useWatch('templateType', form);
   const currentTitleTemplate = Form.useWatch('titleTemplate', form);
   const currentContentTemplate = Form.useWatch('contentTemplate', form);
@@ -156,25 +157,23 @@ export default function MessageTemplateList() {
   return (
     <PageContainer
       title={t('messageTemplate.management')}
-      extra={(
+      extra={canManage ? (
         <Button type="primary" icon={<PlusOutlined />} onClick={openCreateModal}>
           {t('messageTemplate.create')}
         </Button>
-      )}
+      ) : undefined}
     >
       <Card variant="borderless" className="shadow-sm rounded-xl">
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
+        <FilterBar className="mb-4">
           <Input
             allowClear
             prefix={<SearchOutlined />}
             placeholder={t('messageTemplate.namePlaceholder')}
-            style={{ width: 240 }}
             onChange={(e) => setQuery((current) => ({ ...current, name: e.target.value, page: 1 }))}
           />
           <Select
             allowClear
             placeholder={t('common.status')}
-            style={{ width: 160 }}
             options={[
               { value: 'active', label: t('common.active') },
               { value: 'inactive', label: t('common.inactive') },
@@ -184,15 +183,18 @@ export default function MessageTemplateList() {
           <Input
             allowClear
             placeholder={t('messageTemplate.createdByPlaceholder')}
-            style={{ width: 220 }}
             onChange={(e) => setQuery((current) => ({ ...current, createdByKeyword: e.target.value, page: 1 }))}
           />
-        </div>
+        </FilterBar>
 
-        {templates.length === 0 ? (
-          <Empty description={t('messageTemplate.empty')} />
-        ) : (
-          <Table<MessageTemplate>
+        <QueryState
+          status={isLoading ? 'loading' : templateQuery.isError ? 'error' : templates.length ? 'ready' : 'empty'}
+          title={t('messageTemplate.empty')}
+          description={templateQuery.isError ? t('messageTemplate.loadFailed') : undefined}
+          error={templateQuery.error}
+          onRetry={() => void templateQuery.refetch()}
+        >
+          <ResponsiveTable<MessageTemplate>
             rowKey="id"
             loading={isLoading}
             dataSource={templates}
@@ -252,20 +254,31 @@ export default function MessageTemplateList() {
                 title: t('common.actions'),
                 width: 150,
                 render: (_value, record) => (
-                  <Space>
-                    <Button type="text" icon={<EditOutlined />} onClick={() => openEditModal(record)} />
-                    <Popconfirm
-                      title={t('common.confirmDelete')}
-                      onConfirm={() => deleteMutation.mutate(record.id)}
-                    >
-                      <Button type="text" danger icon={<DeleteOutlined />} />
-                    </Popconfirm>
-                  </Space>
+                  <ActionButtons
+                    items={[
+                      {
+                        key: 'edit',
+                        label: t('common.edit'),
+                        icon: <EditOutlined />,
+                        onClick: () => openEditModal(record),
+                        permission: PERMISSIONS.notificationTemplateManage,
+                      },
+                      {
+                        key: 'delete',
+                        label: t('common.delete'),
+                        icon: <DeleteOutlined />,
+                        danger: true,
+                        confirmTitle: t('common.confirmDelete'),
+                        onClick: () => deleteMutation.mutate(record.id),
+                        permission: PERMISSIONS.notificationTemplateManage,
+                      },
+                    ]}
+                  />
                 ),
               },
             ]}
           />
-        )}
+        </QueryState>
       </Card>
 
       <Modal
@@ -274,9 +287,9 @@ export default function MessageTemplateList() {
         onCancel={() => setModalOpen(false)}
         onOk={() => form.submit()}
         confirmLoading={createMutation.isPending || updateMutation.isPending}
-        width="80%"
+        width="min(1080px, 94vw)"
       >
-        <div style={{ display: 'grid', gridTemplateColumns: '1.45fr 1fr', gap: 20 }}>
+        <div className="message-template-editor-grid">
           <Form form={form} layout="vertical" onFinish={handleSubmit}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
               <Form.Item name="name" label={t('messageTemplate.name')} rules={[{ required: true }]}>
@@ -310,13 +323,28 @@ export default function MessageTemplateList() {
               </Form.Item>
             </div>
 
-            <Alert showIcon type="info" message={t('messageTemplate.variableHint')} style={{ marginBottom: 12 }} />
-            <Alert showIcon type="success" message={t('messageTemplate.markdownHint')} style={{ marginBottom: 16 }} />
-
-            <Form.Item name="titleTemplate" label={t('messageTemplate.titleTemplate')} rules={[{ required: true }]}>
+            <Form.Item
+              name="titleTemplate"
+              label={(
+                <Space size={4}>
+                  {t('messageTemplate.titleTemplate')}
+                  <FieldHelp title={t('messageTemplate.titleTemplate')} content={t('messageTemplate.variableHint')} />
+                </Space>
+              )}
+              rules={[{ required: true }]}
+            >
               <Input placeholder={t('messageTemplate.titlePlaceholder')} />
             </Form.Item>
-            <Form.Item name="contentTemplate" label={t('messageTemplate.contentTemplate')} rules={[{ required: true }]}>
+            <Form.Item
+              name="contentTemplate"
+              label={(
+                <Space size={4}>
+                  {t('messageTemplate.contentTemplate')}
+                  <FieldHelp title={t('messageTemplate.contentTemplate')} content={t('messageTemplate.markdownHint')} />
+                </Space>
+              )}
+              rules={[{ required: true }]}
+            >
               <TextArea
                 rows={16}
                 placeholder={t('messageTemplate.contentPlaceholder')}

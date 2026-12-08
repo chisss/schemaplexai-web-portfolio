@@ -11,7 +11,7 @@ interface ToolConfigState {
   // 工具配置模板
   template: ToolConfigTemplate | null;
   // 配置值
-  configValues: Record<string, any>;
+  configValues: Record<string, unknown>;
   // 敏感字段列表
   sensitiveFields: string[];
   // 是否已修改
@@ -21,9 +21,9 @@ interface ToolConfigState {
   // 设置配置模板
   setTemplate: (template: ToolConfigTemplate | null) => void;
   // 更新配置值
-  updateConfigValue: (key: string, value: any) => void;
+  updateConfigValue: (key: string, value: unknown) => void;
   // 批量更新配置值
-  setConfigValues: (values: Record<string, any>) => void;
+  setConfigValues: (values: Record<string, unknown>) => void;
   // 重置配置
   resetConfig: () => void;
   // 标记为已修改
@@ -44,7 +44,8 @@ export const useToolConfigStore = create<ToolConfigState>()((set, get) => ({
   setTemplate: (template) => {
     const sensitiveFields: string[] = [];
     if (template?.schema?.properties) {
-      Object.entries(template.schema.properties).forEach(([key, prop]: [string, any]) => {
+      Object.entries(template.schema.properties).forEach(([key, propValue]) => {
+        const prop = propValue as { sensitive?: boolean };
         if (prop.sensitive || /password|secret|token|key|credential/i.test(key)) {
           sensitiveFields.push(key);
         }
@@ -63,10 +64,11 @@ export const useToolConfigStore = create<ToolConfigState>()((set, get) => ({
 
   resetConfig: () => {
     const { template } = get();
-    const defaultValues: Record<string, any> = {};
+    const defaultValues: Record<string, unknown> = {};
 
     if (template?.schema?.properties) {
-      Object.entries(template.schema.properties).forEach(([key, prop]: [string, any]) => {
+      Object.entries(template.schema.properties).forEach(([key, propValue]) => {
+        const prop = propValue as { default?: unknown };
         if (prop.default !== undefined) {
           defaultValues[key] = prop.default;
         }

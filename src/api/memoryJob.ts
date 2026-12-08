@@ -16,11 +16,11 @@ export interface MemoryJob {
 }
 
 export function fetchMemoryJobs(status?: string) {
-  return request.get<any, R<MemoryJob[]>>('/memory-jobs', { params: { status, limit: 100 } });
+  return request.get<unknown, R<MemoryJob[]>>('/memory-jobs', { params: { status, limit: 100 } });
 }
 
 export function replayMemoryJob(id: string) {
-  return request.post<any, R<boolean>>(`/memory-jobs/${id}/replay`);
+  return request.post<unknown, R<boolean>>(`/memory-jobs/${id}/replay`);
 }
 
 export function useMemoryJobs(status?: string) {

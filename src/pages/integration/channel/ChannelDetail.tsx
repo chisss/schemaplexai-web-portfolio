@@ -7,6 +7,8 @@ import PageContainer from '@/components/PageContainer/PageContainer';
 import { useChannelDetail, useUpdateChannel, useDeleteChannel, useTestChannel } from '@/api/channel';
 import { buildChannelConfig, ChannelConfigFields, extractChannelConfigValues } from './channelConfigFields';
 import { CHANNEL_TYPE_KEYS } from './channelMeta';
+import type { BadgeProps } from 'antd';
+import type { NotificationChannelUpdateDTO } from '@/types/integration';
 
 const { TextArea } = Input;
 
@@ -14,7 +16,7 @@ const typeColorMap: Record<string, string> = {
   dingtalk: 'blue', wechat_work: 'green', feishu: 'purple',
   slack: 'orange', email: 'cyan', sms: 'magenta',
 };
-const statusMap: Record<string, { color: string; textKey: string }> = {
+const statusMap: Record<string, { color: BadgeProps['status']; textKey: string }> = {
   active: { color: 'success', textKey: 'common.active' },
   inactive: { color: 'default', textKey: 'common.inactive' },
   error: { color: 'error', textKey: 'common.error' },
@@ -47,9 +49,14 @@ export default function ChannelDetail() {
     setEditOpen(true);
   };
 
-  const handleUpdate = async (values: any) => {
+  const handleUpdate = async (values: Record<string, unknown> & {
+    name: string;
+    status?: string;
+    description?: string;
+    notificationRules?: string;
+  }) => {
     try {
-      const data: any = {
+      const data: NotificationChannelUpdateDTO = {
         name: values.name,
         status: values.status,
         description: values.description,
@@ -59,8 +66,8 @@ export default function ChannelDetail() {
       await updateMutation.mutateAsync({ id: id!, data });
       message.success(t('common.updateSuccess'));
       setEditOpen(false);
-    } catch (e: any) {
-      if (e instanceof SyntaxError) message.error(t('common.jsonParseError'));
+    } catch (error) {
+      if (error instanceof SyntaxError) message.error(t('common.jsonParseError'));
     }
   };
 
@@ -101,7 +108,7 @@ export default function ChannelDetail() {
         <Descriptions.Item label={t('channel.type')}>
           <Tag color={typeColorMap[channel.channelType]}>{t(CHANNEL_TYPE_KEYS[channel.channelType] || channel.channelType)}</Tag>
         </Descriptions.Item>
-        <Descriptions.Item label={t('common.status')}><Badge status={st.color as any} text={t(st.textKey)} /></Descriptions.Item>
+        <Descriptions.Item label={t('common.status')}><Badge status={st.color} text={t(st.textKey)} /></Descriptions.Item>
         <Descriptions.Item label={t('common.createdAt')}>{channel.createdAt}</Descriptions.Item>
         <Descriptions.Item label={t('channel.lastTestAt')}>{channel.lastTestAt || '-'}</Descriptions.Item>
         <Descriptions.Item label={t('common.createdBy')}>{channel.createdByName || '-'}</Descriptions.Item>

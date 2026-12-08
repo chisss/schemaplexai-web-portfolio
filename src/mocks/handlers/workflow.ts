@@ -3,7 +3,7 @@
  */
 import { http, HttpResponse } from 'msw';
 import { mockWorkflowTemplates } from '../data/workflow';
-import type { WorkflowTemplateCreateDTO } from '@/types/workflow';
+import type { WorkflowTemplate, WorkflowTemplateCreateDTO } from '@/types/workflow';
 
 const templates = [...mockWorkflowTemplates];
 let idCounter = 100;
@@ -32,8 +32,8 @@ export const workflowHandlers = [
         { status: 404 },
       );
     }
-    (tpl as any).status = (tpl as any).status === 'published' ? 'archived' : 'published';
-    (tpl as any).updatedAt = new Date().toISOString();
+    tpl.status = tpl.status === 'published' ? 'archived' : 'published';
+    tpl.updatedAt = new Date().toISOString();
     return HttpResponse.json({ code: 200, message: '操作成功', data: tpl });
   }),
 
@@ -104,7 +104,7 @@ export const workflowHandlers = [
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
-    templates.push(newTpl as any);
+    templates.push(newTpl as WorkflowTemplate);
     return HttpResponse.json({ code: 200, message: '创建成功', data: newTpl });
   }),
 
@@ -123,7 +123,7 @@ export const workflowHandlers = [
         { status: 403 },
       );
     }
-    const body = (await request.json()) as Record<string, any>;
+    const body = (await request.json()) as Record<string, unknown>;
     Object.assign(tpl, body, { updatedAt: new Date().toISOString() });
     return HttpResponse.json({ code: 200, message: '更新成功', data: tpl });
   }),

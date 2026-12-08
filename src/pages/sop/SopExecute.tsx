@@ -29,6 +29,9 @@ import {
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageContainer from '@/components/PageContainer/PageContainer';
+import ImageUpload from '@/components/SopExecution/ImageUpload';
+import ScanInput from '@/components/SopExecution/ScanInput';
+import SignaturePad from '@/components/SopExecution/SignaturePad';
 import {
   useCreateSopExecution,
   useExecutionDetail,
@@ -67,12 +70,14 @@ export default function SopExecute() {
 
   useEffect(() => {
     if (!execution) return;
-    setChecklist((execution.checklistResult || []).map((item) => ({ ...item })));
-    setStepProgress(execution.stepProgress || {});
-    setExceptions(execution.exceptionRecords || []);
-    setSignatures(execution.signatures || []);
-    setRemark(execution.remark || '');
-  }, [execution?.id]);
+    queueMicrotask(() => {
+      setChecklist((execution.checklistResult || []).map((item) => ({ ...item })));
+      setStepProgress(execution.stepProgress || {});
+      setExceptions(execution.exceptionRecords || []);
+      setSignatures(execution.signatures || []);
+      setRemark(execution.remark || '');
+    });
+  }, [execution]);
 
   const completedRequired = checklist.filter((item) => item.required && item.completed).length;
   const requiredTotal = checklist.filter((item) => item.required).length;
@@ -272,7 +277,7 @@ export default function SopExecute() {
                           className="w-full"
                         />
                       )}
-                      {['text', 'photo', 'scan', 'signature'].includes(item.checkType) && (
+                      {item.checkType === 'text' && (
                         <Input
                           disabled={!open}
                           value={String(item.value || '')}
@@ -280,15 +285,37 @@ export default function SopExecute() {
                             value: event.target.value,
                             completed: Boolean(event.target.value.trim()),
                           })}
-                          placeholder={
-                            item.checkType === 'photo'
-                              ? t('sop.ui.photoPlaceholder')
-                              : item.checkType === 'scan'
-                                ? t('sop.ui.scanPlaceholder')
-                                : item.checkType === 'signature'
-                                  ? t('sop.ui.signaturePlaceholder')
-                                  : t('sop.ui.resultPlaceholder')
-                          }
+                          placeholder={t('sop.ui.resultPlaceholder')}
+                        />
+                      )}
+                      {item.checkType === 'photo' && (
+                        <ImageUpload
+                          disabled={!open}
+                          value={String(item.value || '')}
+                          onChange={(value) => updateChecklist(index, {
+                            value,
+                            completed: Boolean(value),
+                          })}
+                        />
+                      )}
+                      {item.checkType === 'scan' && (
+                        <ScanInput
+                          disabled={!open}
+                          value={String(item.value || '')}
+                          onChange={(value) => updateChecklist(index, {
+                            value,
+                            completed: Boolean(value.trim()),
+                          })}
+                        />
+                      )}
+                      {item.checkType === 'signature' && (
+                        <SignaturePad
+                          disabled={!open}
+                          value={String(item.value || '')}
+                          onChange={(value) => updateChecklist(index, {
+                            value,
+                            completed: Boolean(value),
+                          })}
                         />
                       )}
                       <Input

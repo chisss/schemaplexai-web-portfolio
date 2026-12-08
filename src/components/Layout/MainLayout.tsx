@@ -11,6 +11,7 @@ import SideMenu from './SideMenu';
 import HeaderBar from './HeaderBar';
 import BreadcrumbNav from './BreadcrumbNav';
 import { useAppStore } from '@/store/useAppStore';
+import { resolveRouteContext } from '@/utils/routeContext';
 
 const { Sider, Header, Content } = Layout;
 
@@ -35,6 +36,35 @@ function SidebarBrand({ collapsed, isMobile, subtitle }: SidebarBrandProps) {
       )}
     </div>
   );
+}
+
+/** 为自定义页面补齐唯一 h1；页面自身出现 h1 后自动移除兜底标题。 */
+function RouteHeadingFallback() {
+  const location = useLocation();
+  const { t } = useTranslation();
+  const [needsFallback, setNeedsFallback] = useState(false);
+  const title = resolveRouteContext(location.pathname, t).pageLabel;
+
+  useEffect(() => {
+    const content = document.querySelector('.app-content');
+    if (!content) return undefined;
+    let frame = 0;
+    const checkHeading = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        setNeedsFallback(!content.querySelector('h1:not(.route-auto-h1)'));
+      });
+    };
+    const observer = new MutationObserver(checkHeading);
+    observer.observe(content, { childList: true, subtree: true });
+    checkHeading();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [location.pathname]);
+
+  return needsFallback ? <h1 className="sr-only route-auto-h1">{title}</h1> : null;
 }
 
 export default function MainLayout() {
@@ -115,6 +145,7 @@ export default function MainLayout() {
           className={`app-content ${isImmersivePage ? 'app-content--immersive' : ''}`}
           style={{ minHeight: 'calc(100vh - 82px)' }}
         >
+          <RouteHeadingFallback />
           {!isImmersivePage && <BreadcrumbNav />}
 
           {isImmersivePage ? (

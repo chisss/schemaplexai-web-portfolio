@@ -8,7 +8,6 @@ import {
   Input,
   Select,
   Space,
-  Table,
   Tag,
   Typography,
 } from 'antd';
@@ -16,6 +15,7 @@ import type { ColumnsType } from 'antd/es/table';
 import { SearchOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import PageContainer from '@/components/PageContainer/PageContainer';
+import { FilterBar, QueryState, ResponsiveTable } from '@/components/ui';
 import MarkdownPreview from '@/components/MarkdownPreview/MarkdownPreview';
 import { useNotificationRecords } from '@/api/notificationRecord';
 import { useMessageTemplateDefinitions } from '@/api/messageTemplate';
@@ -35,7 +35,8 @@ export default function NotificationRecordList() {
   const { t } = useTranslation();
   const [query, setQuery] = useState<NotificationRecordQueryDTO>({ page: 1, size: 10 });
   const [selectedRecord, setSelectedRecord] = useState<NotificationRecord | null>(null);
-  const { data, isLoading } = useNotificationRecords(query);
+  const recordsQuery = useNotificationRecords(query);
+  const { data, isLoading } = recordsQuery;
   const { data: definitions = [] } = useMessageTemplateDefinitions();
 
   const templateTypeOptions = useMemo(
@@ -124,32 +125,28 @@ export default function NotificationRecordList() {
   return (
     <PageContainer title={t('notificationRecord.management')}>
       <Card variant="borderless" className="shadow-sm rounded-xl">
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
+        <FilterBar className="mb-4">
           <Input
             allowClear
             prefix={<SearchOutlined />}
             placeholder={t('notificationRecord.keywordPlaceholder')}
-            style={{ width: 280 }}
             onChange={(e) => setQuery((current) => ({ ...current, keyword: e.target.value, page: 1 }))}
           />
           <Select
             allowClear
             placeholder={t('channel.type')}
-            style={{ width: 160 }}
             options={getChannelTypeOptions(t)}
             onChange={(value) => setQuery((current) => ({ ...current, channelType: value, page: 1 }))}
           />
           <Select
             allowClear
             placeholder={t('notificationRecord.templateType')}
-            style={{ width: 180 }}
             options={templateTypeOptions}
             onChange={(value) => setQuery((current) => ({ ...current, templateType: value, page: 1 }))}
           />
           <Select
             allowClear
             placeholder={t('notificationRecord.sourceType')}
-            style={{ width: 180 }}
             options={Object.entries(SOURCE_TYPE_KEYS).map(([value, labelKey]) => ({
               value,
               label: t(labelKey),
@@ -159,7 +156,6 @@ export default function NotificationRecordList() {
           <Select
             allowClear
             placeholder={t('common.status')}
-            style={{ width: 160 }}
             options={[
               { value: 'success', label: t('notificationRecord.statusSuccess') },
               { value: 'failed', label: t('notificationRecord.statusFailed') },
@@ -168,7 +164,6 @@ export default function NotificationRecordList() {
           />
           <RangePicker
             showTime
-            style={{ width: 360 }}
             placeholder={[t('notificationRecord.sentAtStart'), t('notificationRecord.sentAtEnd')]}
             onChange={(_, dateStrings) => setQuery((current) => ({
               ...current,
@@ -177,9 +172,16 @@ export default function NotificationRecordList() {
               page: 1,
             }))}
           />
-        </div>
+        </FilterBar>
 
-        <Table<NotificationRecord>
+        <QueryState
+          status={isLoading ? 'loading' : recordsQuery.isError ? 'error' : (data?.records?.length ?? 0) ? 'ready' : 'empty'}
+          title={t('notificationRecord.emptyTitle')}
+          description={recordsQuery.isError ? t('notificationRecord.loadFailed') : t('notificationRecord.emptyDescription')}
+          error={recordsQuery.error}
+          onRetry={() => void recordsQuery.refetch()}
+        >
+        <ResponsiveTable<NotificationRecord>
           rowKey="id"
           loading={isLoading}
           columns={columns}
@@ -193,6 +195,7 @@ export default function NotificationRecordList() {
             showTotal: (total) => t('common.total', { total }),
           }}
         />
+        </QueryState>
       </Card>
 
       <Drawer

@@ -13,85 +13,86 @@ import type {
   WorkflowTemplateStats,
   TriggerConfigVO, TriggerStatsVO, ManualTriggerResultVO,
   ManualTriggerRequest, TriggerConfigUpdateRequest, TriggerQueryDTO,
+  WorkflowDefinition,
 } from '@/types/workflow';
 
 // ============ 模板管理 ============
 
 /** 分页查询工作流模板 */
 export const fetchWorkflowTemplates = (params: WorkflowTemplateQueryDTO) =>
-  request.get<any, R<PageResult<WorkflowTemplate>>>('/workflows/templates', { params });
+  request.get<unknown, R<PageResult<WorkflowTemplate>>>('/workflows/templates', { params });
 
 /** 获取工作流模板详情 */
 export const fetchWorkflowTemplate = (id: string) =>
-  request.get<any, R<WorkflowTemplate>>(`/workflows/templates/${id}`);
+  request.get<unknown, R<WorkflowTemplate>>(`/workflows/templates/${id}`);
 
 /** 创建工作流模板 */
 export const createWorkflowTemplate = (data: WorkflowTemplateCreateDTO) =>
-  request.post<any, R<WorkflowTemplate>>('/workflows/templates', data);
+  request.post<unknown, R<WorkflowTemplate>>('/workflows/templates', data);
 
 /** 更新工作流模板 */
 export const updateWorkflowTemplate = (id: string, data: WorkflowTemplateUpdateDTO) =>
-  request.put<any, R<WorkflowTemplate>>(`/workflows/templates/${id}`, data);
+  request.put<unknown, R<WorkflowTemplate>>(`/workflows/templates/${id}`, data);
 
 /** 删除工作流模板 */
 export const deleteWorkflowTemplate = (id: string) =>
-  request.delete<any, R<void>>(`/workflows/templates/${id}`);
+  request.delete<unknown, R<void>>(`/workflows/templates/${id}`);
 
 /** 获取工作流模板统计数据 */
 export const fetchWorkflowTemplateStats = () =>
-  request.get<any, R<WorkflowTemplateStats>>('/workflows/templates/stats');
+  request.get<unknown, R<WorkflowTemplateStats>>('/workflows/templates/stats');
 
 /** 切换模板启用/停用状态 */
 export const toggleWorkflowTemplateStatus = (id: string) =>
-  request.put<any, R<WorkflowTemplate>>(`/workflows/templates/${id}/toggle-status`);
+  request.put<unknown, R<WorkflowTemplate>>(`/workflows/templates/${id}/toggle-status`);
 
 // ============ 实例管理 ============
 
 /** 分页查询工作流实例 */
 export const fetchWorkflowInstances = (params: WorkflowInstanceQueryDTO) =>
-  request.get<any, R<PageResult<WorkflowInstance>>>('/workflows/instances', { params });
+  request.get<unknown, R<PageResult<WorkflowInstance>>>('/workflows/instances', { params });
 
 /** 获取工作流实例详情 */
 export const fetchWorkflowInstance = (id: string) =>
-  request.get<any, R<WorkflowInstance>>(`/workflows/instances/${id}`);
+  request.get<unknown, R<WorkflowInstance>>(`/workflows/instances/${id}`);
 
 /** 创建工作流实例 */
 export const createWorkflowInstance = (data: WorkflowInstanceCreateDTO) =>
-  request.post<any, R<WorkflowInstance>>('/workflows/instances', data);
+  request.post<unknown, R<WorkflowInstance>>('/workflows/instances', data);
 
 /** 启动工作流实例 */
 export const startWorkflowInstance = (id: string) =>
-  request.post<any, R<WorkflowInstance>>(`/workflows/instances/${id}/start`);
+  request.post<unknown, R<WorkflowInstance>>(`/workflows/instances/${id}/start`);
 
 /** 暂停工作流实例 */
 export const pauseWorkflowInstance = (id: string) =>
-  request.post<any, R<WorkflowInstance>>(`/workflows/instances/${id}/pause`);
+  request.post<unknown, R<WorkflowInstance>>(`/workflows/instances/${id}/pause`);
 
 /** 恢复工作流实例 */
 export const resumeWorkflowInstance = (id: string) =>
-  request.post<any, R<WorkflowInstance>>(`/workflows/instances/${id}/resume`);
+  request.post<unknown, R<WorkflowInstance>>(`/workflows/instances/${id}/resume`);
 
 /** 终止工作流实例 */
 export const terminateWorkflowInstance = (id: string) =>
-  request.post<any, R<void>>(`/workflows/instances/${id}/terminate`);
+  request.post<unknown, R<void>>(`/workflows/instances/${id}/terminate`);
 
 // ============ 节点操作 ============
 
 /** 获取节点执行记录 */
 export const fetchNodeExecutions = (instanceId: string) =>
-  request.get<any, R<WorkflowNodeExecution[]>>(`/workflows/instances/${instanceId}/nodes`);
+  request.get<unknown, R<WorkflowNodeExecution[]>>(`/workflows/instances/${instanceId}/nodes`);
 
 /** 审批通过节点 */
 export const approveNode = (instanceId: string, nodeId: string, comment?: string) =>
-  request.post<any, R<void>>(`/workflows/instances/${instanceId}/nodes/${nodeId}/approve`, null, { params: { comment } });
+  request.post<unknown, R<void>>(`/workflows/instances/${instanceId}/nodes/${nodeId}/approve`, null, { params: { comment } });
 
 /** 审批拒绝节点 */
 export const rejectNode = (instanceId: string, nodeId: string, comment?: string, rollbackToNodeId?: string) =>
-  request.post<any, R<void>>(`/workflows/instances/${instanceId}/nodes/${nodeId}/reject`, null, { params: { comment, rollbackToNodeId } });
+  request.post<unknown, R<void>>(`/workflows/instances/${instanceId}/nodes/${nodeId}/reject`, null, { params: { comment, rollbackToNodeId } });
 
 /** 请求修改节点 */
 export const modifyNode = (instanceId: string, nodeId: string, modifyInstruction: string) =>
-  request.post<any, R<void>>(`/workflows/instances/${instanceId}/nodes/${nodeId}/modify`, null, { params: { modifyInstruction } });
+  request.post<unknown, R<void>>(`/workflows/instances/${instanceId}/nodes/${nodeId}/modify`, null, { params: { modifyInstruction } });
 
 // ============ TanStack Query Hooks ============
 
@@ -247,7 +248,7 @@ export function useTerminateWorkflowInstance() {
 
 /** AI自动编排工作流节点 */
 export const aiArrangeWorkflow = (templateId: string, data: { prompt: string; specId?: string }) =>
-  request.post<any, R<any>>(`/workflows/templates/${templateId}/ai-arrange`, data, {
+  request.post<unknown, R<WorkflowDefinition & { explanation?: string }>>(`/workflows/templates/${templateId}/ai-arrange`, data, {
     // AI 编排依赖模型推理，真实场景下可能超过通用 30 秒超时阈值。
     timeout: 90000,
   });
@@ -261,11 +262,11 @@ export function useAiArrangeWorkflow() {
 
 /** 获取工作流实例节点执行列表 */
 export const fetchWorkflowNodeExecutions = (instanceId: string) =>
-  request.get<any, R<WorkflowNodeExecution[]>>(`/workflows/instances/${instanceId}/nodes`);
+  request.get<unknown, R<WorkflowNodeExecution[]>>(`/workflows/instances/${instanceId}/nodes`);
 
 /** 获取模板节点最近执行日志 */
 export const fetchWorkflowTemplateNodeExecutions = (templateId: string, nodeId: string, size = 10) =>
-  request.get<any, R<WorkflowTemplateNodeExecution[]>>(`/workflows/templates/${templateId}/nodes/${nodeId}/executions`, { params: { size } });
+  request.get<unknown, R<WorkflowTemplateNodeExecution[]>>(`/workflows/templates/${templateId}/nodes/${nodeId}/executions`, { params: { size } });
 
 export function useWorkflowNodeExecutions(instanceId: string) {
   return useQuery({
@@ -288,25 +289,25 @@ export function useWorkflowTemplateNodeExecutions(templateId: string, nodeId: st
 // ============ 触发管理 ============
 
 export const fetchTriggerStats = () =>
-  request.get<any, R<TriggerStatsVO>>('/workflows/triggers/stats');
+  request.get<unknown, R<TriggerStatsVO>>('/workflows/triggers/stats');
 
 export const fetchTriggerConfigs = (params: TriggerQueryDTO) =>
-  request.get<any, R<PageResult<TriggerConfigVO>>>('/workflows/triggers', { params });
+  request.get<unknown, R<PageResult<TriggerConfigVO>>>('/workflows/triggers', { params });
 
 export const fetchTriggerConfig = (templateId: string) =>
-  request.get<any, R<TriggerConfigVO>>(`/workflows/triggers/${templateId}`);
+  request.get<unknown, R<TriggerConfigVO>>(`/workflows/triggers/${templateId}`);
 
 export const updateTriggerConfig = (templateId: string, data: TriggerConfigUpdateRequest) =>
-  request.put<any, R<TriggerConfigVO>>(`/workflows/triggers/${templateId}/config`, data);
+  request.put<unknown, R<TriggerConfigVO>>(`/workflows/triggers/${templateId}/config`, data);
 
 export const toggleTrigger = (templateId: string, enabled: boolean) =>
-  request.put<any, R<TriggerConfigVO>>(`/workflows/triggers/${templateId}/toggle`, null, { params: { enabled } });
+  request.put<unknown, R<TriggerConfigVO>>(`/workflows/triggers/${templateId}/toggle`, null, { params: { enabled } });
 
 export const fireTrigger = (templateId: string, data?: ManualTriggerRequest) =>
-  request.post<any, R<ManualTriggerResultVO>>(`/workflows/triggers/${templateId}/fire`, data ?? {});
+  request.post<unknown, R<ManualTriggerResultVO>>(`/workflows/triggers/${templateId}/fire`, data ?? {});
 
 export const fetchRecentExecutions = (templateId: string, limit = 5) =>
-  request.get<any, R<WorkflowInstance[]>>(`/workflows/triggers/${templateId}/recent-executions`, { params: { limit } });
+  request.get<unknown, R<WorkflowInstance[]>>(`/workflows/triggers/${templateId}/recent-executions`, { params: { limit } });
 
 export function useTriggerStats() {
   return useQuery({

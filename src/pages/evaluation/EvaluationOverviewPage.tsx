@@ -2,10 +2,12 @@ import { Button, Card, Col, Empty, Progress, Row, Statistic, Tag, Typography } f
 import { ArrowRightOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { BRAND_PRIMARY } from '@/theme/tokens';
 import { useEvaluationOverview } from '@/api/evaluation';
 import EvaluationPageHeader from './components/EvaluationPageHeader';
 import EvaluationExperimentTable from './components/EvaluationExperimentTable';
 import { CAPABILITY_META } from './components/capabilityMeta';
+import { QueryState } from '@/components/ui';
 import type { EvalCapability } from '@/types/evaluation';
 
 const { Text, Paragraph } = Typography;
@@ -34,6 +36,13 @@ export default function EvaluationOverviewPage() {
         }
       />
 
+      <QueryState
+        status={overview.isLoading ? 'loading' : overview.isError ? 'error' : 'ready'}
+        title={t('evaluation.console.overview.loadFailed')}
+        description={t('evaluation.console.overview.loadFailedDescription')}
+        error={overview.error}
+        onRetry={() => void overview.refetch()}
+      >
       <div className="evals-hero">
         <div>
           <span className="evals-hero-label">{t('evaluation.console.overview.heroLabel')}</span>
@@ -59,9 +68,17 @@ export default function EvaluationOverviewPage() {
                 className="evals-capability-card"
                 hoverable
                 onClick={() => navigate(`/evaluation/${capability.toLowerCase()}`)}
+                role="link"
+                tabIndex={0}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    navigate(`/evaluation/${capability.toLowerCase()}`);
+                  }
+                }}
               >
                 <div className="evals-capability-top">
-                  <Tag color={meta.tone} bordered={false}>
+                  <Tag color={meta.tone} variant="filled">
                     {meta.short}
                   </Tag>
                   <ArrowRightOutlined />
@@ -72,7 +89,7 @@ export default function EvaluationOverviewPage() {
                   <Text type="secondary">{t('evaluation.console.overview.healthLabel')}</Text>
                   <Text strong>{health}%</Text>
                 </div>
-                <Progress percent={health} showInfo={false} strokeColor="#1677ff" />
+                <Progress percent={health} showInfo={false} strokeColor={BRAND_PRIMARY} />
               </Card>
             </Col>
           );
@@ -118,6 +135,7 @@ export default function EvaluationOverviewPage() {
           </Card>
         </Col>
       </Row>
+      </QueryState>
     </div>
   );
 }

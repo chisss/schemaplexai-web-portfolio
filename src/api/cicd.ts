@@ -9,22 +9,22 @@ import type { CicdPipeline, CicdPipelineCreateDTO, CicdPipelineUpdateDTO, CicdPi
 // ============ 基础请求函数 ============
 
 export const createPipeline = (data: CicdPipelineCreateDTO) =>
-  request.post<any, R<CicdPipeline>>('/cicd-pipelines', data);
+  request.post<unknown, R<CicdPipeline>>('/cicd-pipelines', data);
 
 export const fetchPipelines = (params: CicdPipelineQueryDTO) =>
-  request.get<any, R<PageResult<CicdPipeline>>>('/cicd-pipelines', { params });
+  request.get<unknown, R<PageResult<CicdPipeline>>>('/cicd-pipelines', { params });
 
 export const fetchPipelineDetail = (id: string) =>
-  request.get<any, R<CicdPipeline>>(`/cicd-pipelines/${id}`);
+  request.get<unknown, R<CicdPipeline>>(`/cicd-pipelines/${id}`);
 
 export const updatePipeline = (id: string, data: CicdPipelineUpdateDTO) =>
-  request.put<any, R<CicdPipeline>>(`/cicd-pipelines/${id}`, data);
+  request.put<unknown, R<CicdPipeline>>(`/cicd-pipelines/${id}`, data);
 
 export const deletePipeline = (id: string) =>
-  request.delete<any, R<void>>(`/cicd-pipelines/${id}`);
+  request.delete<unknown, R<void>>(`/cicd-pipelines/${id}`);
 
 export const triggerPipeline = (id: string) =>
-  request.post<any, R<Record<string, any>>>(`/cicd-pipelines/${id}/trigger`);
+  request.post<unknown, R<Record<string, unknown>>>(`/cicd-pipelines/${id}/trigger`);
 
 // ============ TanStack Query Hooks ============
 

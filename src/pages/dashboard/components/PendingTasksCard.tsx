@@ -43,7 +43,7 @@ export default function PendingTasksCard() {
   const getTypeIcon = (type: string) => {
     switch (type) {
       case 'spec':
-        return <FileTextOutlined style={{ color: '#165DFF' }} />;
+        return <FileTextOutlined style={{ color: 'var(--color-primary)' }} />;
       case 'agent':
         return <RobotOutlined style={{ color: '#22c55e' }} />;
       case 'workflow':
@@ -155,7 +155,7 @@ export default function PendingTasksCard() {
                         width: 36,
                         height: 36,
                         borderRadius: 8,
-                        background: 'rgba(22, 93, 255, 0.08)',
+                        background: 'rgba(37, 99, 235, 0.08)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',

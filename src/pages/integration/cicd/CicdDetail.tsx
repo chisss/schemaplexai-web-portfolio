@@ -1,21 +1,22 @@
 import { useState } from 'react';
-import { Descriptions, Button, Space, Tag, Badge, Modal, Form, Input, Select, message, Spin } from 'antd';
+import { Descriptions, Button, Space, Tag, Badge, Modal, Form, Input, Select, message, Spin, type BadgeProps } from 'antd';
 import { EditOutlined, DeleteOutlined, PlayCircleOutlined } from '@ant-design/icons';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageContainer from '@/components/PageContainer/PageContainer';
 import { usePipelineDetail, useUpdatePipeline, useDeletePipeline, useTriggerPipeline } from '@/api/cicd';
+import type { CicdPipelineUpdateDTO } from '@/types/integration';
 
 const { TextArea } = Input;
 
 const typeColorMap: Record<string, string> = {
   jenkins: 'red', gitlab_ci: 'orange', github_actions: 'blue',
 };
-const statusMap: Record<string, { color: string; textKey: string }> = {
+const statusMap: Record<string, { color: BadgeProps['status']; textKey: string }> = {
   inactive: { color: 'default', textKey: 'common.inactive' },
   active: { color: 'success', textKey: 'common.active' },
 };
-const runStatusMap: Record<string, { color: string; textKey: string }> = {
+const runStatusMap: Record<string, { color: BadgeProps['status']; textKey: string }> = {
   pending: { color: 'default', textKey: 'cicd.runStatusPending' },
   running: { color: 'processing', textKey: 'cicd.runStatusRunning' },
   success: { color: 'success', textKey: 'cicd.runStatusSuccess' },
@@ -51,16 +52,26 @@ export default function CicdDetail() {
     setEditOpen(true);
   };
 
-  const handleUpdate = async (values: any) => {
+  const handleUpdate = async (values: Record<string, unknown> & {
+    name: string;
+    status?: string;
+    description?: string;
+    config?: string;
+    triggerRules?: string;
+  }) => {
     try {
-      const data: any = { ...values };
+      const data: CicdPipelineUpdateDTO = {
+        name: values.name,
+        status: values.status,
+        description: values.description,
+      };
       if (values.config) data.config = JSON.parse(values.config);
       if (values.triggerRules) data.triggerRules = JSON.parse(values.triggerRules);
       await updateMutation.mutateAsync({ id: id!, data });
       message.success(t('common.updateSuccess'));
       setEditOpen(false);
-    } catch (e: any) {
-      if (e instanceof SyntaxError) message.error(t('common.jsonParseError'));
+    } catch (error) {
+      if (error instanceof SyntaxError) message.error(t('common.jsonParseError'));
     }
   };
 
@@ -102,11 +113,11 @@ export default function CicdDetail() {
           <Tag color={typeColorMap[pipeline.pipelineType]}>{pipeline.pipelineType}</Tag>
         </Descriptions.Item>
         <Descriptions.Item label={t('common.status')}>
-          <Badge status={st.color as any} text={t(st.textKey)} />
+          <Badge status={st.color} text={t(st.textKey)} />
         </Descriptions.Item>
         <Descriptions.Item label={t('common.createdAt')}>{pipeline.createdAt}</Descriptions.Item>
         <Descriptions.Item label={t('cicd.lastRunStatus')}>
-          {runSt ? <Badge status={runSt.color as any} text={t(runSt.textKey)} /> : '-'}
+          {runSt ? <Badge status={runSt.color} text={t(runSt.textKey)} /> : '-'}
         </Descriptions.Item>
         <Descriptions.Item label={t('cicd.lastRunAt')}>{pipeline.lastRunAt || '-'}</Descriptions.Item>
         <Descriptions.Item label={t('common.createdBy')}>{pipeline.createdByName || '-'}</Descriptions.Item>

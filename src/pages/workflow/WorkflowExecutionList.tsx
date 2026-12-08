@@ -240,7 +240,7 @@ export default function WorkflowExecutionList() {
         width="85%"
         style={{ top: 16 }}
         styles={{ body: { maxHeight: 'calc(100vh - 110px)', overflowY: 'auto', padding: '20px 32px' } }}
-        destroyOnClose
+        destroyOnHidden
       >
         {activeInstanceId && <WorkflowInstanceDetailContent instanceId={activeInstanceId} />}
       </Modal>

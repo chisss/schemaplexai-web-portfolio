@@ -28,7 +28,7 @@ export default function RecentActivityPanel() {
       subtitle: item.currentTaskId ? `任务 ${item.currentTaskId}` : '运行中的 Agent',
       tag: 'Agent 执行',
       time: item.startTime,
-      icon: <DeploymentUnitOutlined style={{ color: '#165DFF' }} />,
+      icon: <DeploymentUnitOutlined style={{ color: 'var(--color-primary)' }} />,
     })),
     ...pendingReviews.slice(0, 2).map((item, index) => ({
       key: `review-${item.id}-${item.createdAt ?? 'unknown'}-${index}`,

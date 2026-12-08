@@ -3,7 +3,7 @@
  */
 
 /** 统一响应体（与后端 R<T> 对应） */
-export interface R<T = any> {
+export interface R<T = unknown> {
   code: number;
   message: string;
   data: T;

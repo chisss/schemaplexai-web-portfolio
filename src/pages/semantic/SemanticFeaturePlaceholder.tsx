@@ -19,8 +19,8 @@ export default function SemanticFeaturePlaceholder() {
       description={t(`semantic.placeholder.${feature}.description`)}
       icon={
         isQuery
-          ? <SearchOutlined style={{ fontSize: 88, color: '#1677ff' }} />
-          : <ApartmentOutlined style={{ fontSize: 88, color: '#1677ff' }} />
+          ? <SearchOutlined style={{ fontSize: 88, color: 'var(--color-primary)' }} />
+          : <ApartmentOutlined style={{ fontSize: 88, color: 'var(--color-primary)' }} />
       }
     />
   );

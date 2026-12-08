@@ -115,8 +115,8 @@ function ModelCard({
         style={{
           padding: '20px 20px 16px',
           background: isDark
-            ? 'linear-gradient(135deg, rgba(14,66,210,0.15) 0%, rgba(14,66,210,0.1) 100%)'
-            : 'linear-gradient(135deg, rgba(22,93,255,0.08) 0%, rgba(14,66,210,0.06) 100%)',
+            ? 'linear-gradient(135deg, rgba(29,78,216,0.15) 0%, rgba(29,78,216,0.1) 100%)'
+            : 'linear-gradient(135deg, rgba(37,99,235,0.08) 0%, rgba(29,78,216,0.06) 100%)',
           borderRadius: '12px 12px 0 0',
         }}
       >

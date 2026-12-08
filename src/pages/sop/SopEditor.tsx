@@ -35,6 +35,7 @@ import PageContainer from '@/components/PageContainer/PageContainer';
 import MonacoEditor from '@/components/MonacoEditor/MonacoEditor';
 import MarkdownPreview from '@/components/MarkdownPreview/MarkdownPreview';
 import StatusTag from '@/components/StatusTag/StatusTag';
+import { ActionButtons, PersonDisplay } from '@/components/ui';
 import {
   useApproveSop,
   useAssistSop,
@@ -44,9 +45,11 @@ import {
   useSaveSopChecklist,
   useSaveSopSection,
   useSopDetail,
+  useSopCategories,
   useSopVersions,
   useSubmitSop,
 } from '@/api/sop';
+import { useOrganizationMembers } from '@/api/organization';
 import { useAuthStore } from '@/store/useAuthStore';
 import { formatDateTime } from '@/utils/date';
 
@@ -61,6 +64,8 @@ export default function SopEditor() {
   const { hasPermission } = useAuthStore();
   const { data: sop, isLoading } = useSopDetail(id);
   const { data: versions = [] } = useSopVersions(id);
+  const { data: members = [] } = useOrganizationMembers();
+  const { data: categories = [] } = useSopCategories(sop?.industry);
   const saveSection = useSaveSopSection();
   const saveChecklist = useSaveSopChecklist();
   const assistSop = useAssistSop();
@@ -78,24 +83,27 @@ export default function SopEditor() {
   const [sectionForm] = Form.useForm();
   const [checklistForm] = Form.useForm();
 
-  const documents = sop?.documents || [];
+  const documents = useMemo(() => sop?.documents ?? [], [sop?.documents]);
   const currentDocument = useMemo(
     () => documents.find((item) => item.sectionKey === activeSection),
     [activeSection, documents],
   );
   const editable = Boolean(sop && ['draft', 'review'].includes(sop.status) && hasPermission('sop:update'));
-  const canSubmit = Boolean(sop?.status === 'draft' && hasPermission('sop:submit'));
-  const canApprove = Boolean(sop?.status === 'review' && hasPermission('sop:approve'));
+  const ownerMember = members.find((member) => member.id === sop?.owner);
+  const categoryLabel = categories.find((item) => item.code === sop?.category)?.name || sop?.category;
+  const industryLabel = sop?.industry
+    ? t(`sop.industry${sop.industry.split('_').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join('')}`)
+    : '-';
 
   useEffect(() => {
     if (!documents.length) return;
     if (!documents.some((item) => item.sectionKey === activeSection)) {
-      setActiveSection(documents[0].sectionKey);
+      queueMicrotask(() => setActiveSection(documents[0].sectionKey));
     }
   }, [activeSection, documents]);
 
   useEffect(() => {
-    setContent(currentDocument?.content || '');
+    queueMicrotask(() => setContent(currentDocument?.content || ''));
   }, [currentDocument?.id, currentDocument?.content]);
 
   const save = async () => {
@@ -154,8 +162,8 @@ export default function SopEditor() {
       sectionKey: activeSection,
       currentContent: content,
     });
-    const sections = response.data.sections || [];
-    const generated = sections.find((item: any) => item.key === activeSection) || sections[0];
+    const sections = (response.data.sections || []) as Array<{ key?: string; content?: string }>;
+    const generated = sections.find((item) => item.key === activeSection) || sections[0];
     if (!generated?.content) {
       message.warning(t('sop.ui.aiNoContent'));
       return;
@@ -166,7 +174,7 @@ export default function SopEditor() {
 
   const inspectCompleteness = async () => {
     const response = await inspectSop.mutateAsync(id);
-    const warnings = response.data.completenessWarnings || [];
+    const warnings = (response.data.completenessWarnings || []) as string[];
     modal.info({
       title: warnings.length ? t('sop.ui.inspectWarnings') : t('sop.ui.inspectPassed'),
       content: warnings.length ? (
@@ -259,38 +267,83 @@ export default function SopEditor() {
   return (
     <PageContainer
       title={sop.name}
-      description={`${sop.code} · v${sop.version} · ${sop.industry}`}
+      description={`${sop.code} · v${sop.version} · ${industryLabel}`}
       extra={
-        <Space wrap>
-          <Button icon={<ArrowLeftOutlined />} onClick={() => navigate(`/sop/${id}`)}>{t('sop.ui.backToDetail')}</Button>
-          <Button icon={<HistoryOutlined />} onClick={() => setHistoryOpen(true)}>{t('sop.ui.versionHistory')}</Button>
-          {editable && (
-            <Button type="primary" icon={<SaveOutlined />} loading={saveSection.isPending} onClick={save}>
-              {t('sop.ui.saveChapter')}
-            </Button>
-          )}
-          {canSubmit && (
-            <Popconfirm title={t('sop.ui.submitBeforeCheck')} onConfirm={submitReview}>
-              <Button icon={<SendOutlined />} loading={submitSop.isPending}>{t('sop.submit')}</Button>
-            </Popconfirm>
-          )}
-          {canApprove && (
-            <>
-              <Popconfirm title={t('sop.ui.approveConfirm')} onConfirm={approve}>
-                <Button type="primary" icon={<CheckCircleOutlined />} loading={approveSop.isPending}>
-                  {sop.workflowInstanceId ? t('sop.ui.approveWorkflow') : t('sop.ui.approveDirect')}
-                </Button>
-              </Popconfirm>
-              <Button danger icon={<CloseCircleOutlined />} loading={rejectSop.isPending} onClick={reject}>{t('sop.reject')}</Button>
-            </>
-          )}
-        </Space>
+        <ActionButtons
+          items={[
+            {
+              key: 'back',
+              label: t('sop.ui.backToDetail'),
+              icon: <ArrowLeftOutlined />,
+              size: 'middle',
+              onClick: () => navigate(`/sop/${id}`),
+            },
+            {
+              key: 'history',
+              label: t('sop.ui.versionHistory'),
+              icon: <HistoryOutlined />,
+              size: 'middle',
+              onClick: () => setHistoryOpen(true),
+            },
+            {
+              key: 'save',
+              label: t('sop.ui.saveChapter'),
+              icon: <SaveOutlined />,
+              type: 'primary',
+              size: 'middle',
+              disabled: !editable,
+              loading: saveSection.isPending,
+              onClick: save,
+            },
+            {
+              key: 'submit',
+              label: t('sop.submit'),
+              icon: <SendOutlined />,
+              size: 'middle',
+              permission: 'sop:submit',
+              disabled: sop.status !== 'draft',
+              loading: submitSop.isPending,
+              confirmTitle: t('sop.ui.submitBeforeCheck'),
+              onClick: submitReview,
+            },
+            {
+              key: 'approve',
+              label: sop.workflowInstanceId ? t('sop.ui.approveWorkflow') : t('sop.ui.approveDirect'),
+              icon: <CheckCircleOutlined />,
+              type: 'primary',
+              size: 'middle',
+              permission: 'sop:approve',
+              disabled: sop.status !== 'review',
+              loading: approveSop.isPending,
+              confirmTitle: t('sop.ui.approveConfirm'),
+              onClick: approve,
+            },
+            {
+              key: 'reject',
+              label: t('sop.reject'),
+              icon: <CloseCircleOutlined />,
+              danger: true,
+              size: 'middle',
+              permission: 'sop:approve',
+              disabled: sop.status !== 'review',
+              loading: rejectSop.isPending,
+              onClick: reject,
+            },
+          ]}
+        />
       }
     >
       <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <StatusTag status={sop.status} type="sop" />
-        <Tag color="blue">{sop.category || t('sop.ui.unclassified')}</Tag>
-        <Text type="secondary">{t('sop.owner')}: {sop.ownerName || sop.owner || '-'}</Text>
+        <Tag color="blue">{categoryLabel || t('sop.ui.unclassified')}</Tag>
+        <PersonDisplay
+          compact
+          person={{
+            id: sop.owner,
+            name: sop.ownerName || ownerMember?.realName,
+            username: ownerMember?.username,
+          }}
+        />
         <Text type="secondary">{t('sop.ui.effectiveLabelShort')}: {sop.effectiveDate ? formatDateTime(sop.effectiveDate) : '-'}</Text>
         {!editable && <Alert className="ml-auto" type="warning" showIcon message={t('sop.ui.readonly')} />}
       </div>

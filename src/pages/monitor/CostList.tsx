@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import LightweightECharts from '@/components/ECharts/LightweightECharts';
 import PageContainer from '@/components/PageContainer/PageContainer';
+import { QueryState } from '@/components/ui';
 import { MetricCard, ReportSectionCard } from '@/components/analytics/AnalyticsCards';
 import {
   useBudgetAlerts,
@@ -73,19 +74,43 @@ export default function CostList() {
   const [budgetModalOpen, setBudgetModalOpen] = useState(false);
   const [budgetForm] = Form.useForm();
 
-  const { data: overview, isLoading: overviewLoading } = useCostOverview('30d');
-  const { data: trend, isLoading: trendLoading } = useCostTrend({ timeRange: '30d', groupBy: 'day' });
-  const { data: projectCosts, isLoading: projectLoading } = useCostByProject({ timeRange: '30d' });
-  const { data: modelCosts, isLoading: modelLoading } = useCostByModel({ timeRange: '30d' });
-  const { data: agentCosts, isLoading: agentLoading } = useCostByAgent({ timeRange: '30d' });
-  const { data: currentBudget, isLoading: budgetLoading } = useCurrentBudget();
-  const { data: budgetUsage, isLoading: budgetUsageLoading } = useCurrentBudgetUsage();
-  const { data: budgetAlerts, isLoading: alertLoading } = useBudgetAlerts({ page: 1, size: 10 });
-  const { data: admissionStatus, isLoading: admissionLoading } = useBudgetAdmissionStatus();
-  const { data: budgetBlockEvents, isLoading: blockEventsLoading } = useBudgetBlockEvents(5);
+  const overviewQuery = useCostOverview('30d');
+  const trendQuery = useCostTrend({ timeRange: '30d', groupBy: 'day' });
+  const projectQuery = useCostByProject({ timeRange: '30d' });
+  const modelQuery = useCostByModel({ timeRange: '30d' });
+  const agentQuery = useCostByAgent({ timeRange: '30d' });
+  const budgetQuery = useCurrentBudget();
+  const budgetUsageQuery = useCurrentBudgetUsage();
+  const alertQuery = useBudgetAlerts({ page: 1, size: 10 });
+  const admissionQuery = useBudgetAdmissionStatus();
+  const blockEventsQuery = useBudgetBlockEvents(5);
+  const { data: overview, isLoading: overviewLoading } = overviewQuery;
+  const { data: trend, isLoading: trendLoading } = trendQuery;
+  const { data: projectCosts, isLoading: projectLoading } = projectQuery;
+  const { data: modelCosts, isLoading: modelLoading } = modelQuery;
+  const { data: agentCosts, isLoading: agentLoading } = agentQuery;
+  const { data: currentBudget, isLoading: budgetLoading } = budgetQuery;
+  const { data: budgetUsage, isLoading: budgetUsageLoading } = budgetUsageQuery;
+  const { data: budgetAlerts, isLoading: alertLoading } = alertQuery;
+  const { data: admissionStatus, isLoading: admissionLoading } = admissionQuery;
+  const { data: budgetBlockEvents, isLoading: blockEventsLoading } = blockEventsQuery;
   const updateCurrentBudgetMutation = useUpdateCurrentBudget();
 
   const loading = overviewLoading || trendLoading || projectLoading || modelLoading || agentLoading || budgetLoading || budgetUsageLoading || alertLoading || admissionLoading || blockEventsLoading;
+  const costQueries = [
+    overviewQuery,
+    trendQuery,
+    projectQuery,
+    modelQuery,
+    agentQuery,
+    budgetQuery,
+    budgetUsageQuery,
+    alertQuery,
+    admissionQuery,
+    blockEventsQuery,
+  ];
+  const failedCostQueries = costQueries.filter((query) => query.isError);
+  const lastSuccessfulCostUpdate = Math.max(0, ...costQueries.map((query) => query.dataUpdatedAt ?? 0));
   const activeBudget = currentBudget || undefined;
   const trendCostData = useMemo(() => trend?.costTrend || [], [trend?.costTrend]);
   const trendTokenData = useMemo(() => trend?.tokenTrend || [], [trend?.tokenTrend]);
@@ -286,6 +311,16 @@ export default function CostList() {
         </Button>
       )}
     >
+      <QueryState
+        status={failedCostQueries.length ? 'error' : 'ready'}
+        title={t('cost.dataUnavailableTitle')}
+        description={t('cost.dataUnavailableDescription', { count: failedCostQueries.length })}
+        error={failedCostQueries[0]?.error}
+        onRetry={() => failedCostQueries.forEach((query) => void query.refetch())}
+        lastUpdated={lastSuccessfulCostUpdate
+          ? formatDateTime(new Date(lastSuccessfulCostUpdate).toISOString())
+          : undefined}
+      >
       <Spin spinning={loading}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <Alert
@@ -495,6 +530,7 @@ export default function CostList() {
           </Row>
         </div>
       </Spin>
+      </QueryState>
 
       <Modal
         title={t('cost.configureBudget')}

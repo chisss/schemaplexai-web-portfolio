@@ -10,28 +10,28 @@ import type {
 } from '@/types/database';
 
 export const fetchDatabaseSources = (params: DatabaseSourceQueryDTO) =>
-  request.get<any, R<PageResult<DatabaseSource>>>('/database-sources', { params });
+  request.get<unknown, R<PageResult<DatabaseSource>>>('/database-sources', { params });
 
 export const fetchDatabaseSourceDetail = (id: string) =>
-  request.get<any, R<DatabaseSource>>(`/database-sources/${id}`);
+  request.get<unknown, R<DatabaseSource>>(`/database-sources/${id}`);
 
 export const createDatabaseSource = (data: DatabaseSourceSaveDTO) =>
-  request.post<any, R<DatabaseSource>>('/database-sources', data);
+  request.post<unknown, R<DatabaseSource>>('/database-sources', data);
 
 export const updateDatabaseSource = (id: string, data: DatabaseSourceSaveDTO) =>
-  request.put<any, R<DatabaseSource>>(`/database-sources/${id}`, data);
+  request.put<unknown, R<DatabaseSource>>(`/database-sources/${id}`, data);
 
 export const deleteDatabaseSource = (id: string) =>
-  request.delete<any, R<void>>(`/database-sources/${id}`);
+  request.delete<unknown, R<void>>(`/database-sources/${id}`);
 
 export const testDraftDatabaseSource = (data: DatabaseSourceSaveDTO) =>
-  request.post<any, R<DatabaseSourceTestResult>>('/database-sources/test-draft', data);
+  request.post<unknown, R<DatabaseSourceTestResult>>('/database-sources/test-draft', data);
 
 export const testDatabaseSource = (id: string) =>
-  request.post<any, R<DatabaseSourceTestResult>>(`/database-sources/${id}/test`);
+  request.post<unknown, R<DatabaseSourceTestResult>>(`/database-sources/${id}/test`);
 
 export const executeDatabaseQuery = (id: string, data: { sql: string; limit?: number }) =>
-  request.post<any, R<DatabaseQueryResult>>(`/database-sources/${id}/query`, data);
+  request.post<unknown, R<DatabaseQueryResult>>(`/database-sources/${id}/query`, data);
 
 export function useDatabaseSources(params: DatabaseSourceQueryDTO) {
   return useQuery({

@@ -16,37 +16,37 @@ const scopePath = (tenantId?: string | null) =>
   tenantId ? `/system/sandbox-policy/tenants/${tenantId}` : '/system/sandbox-policy/global';
 
 export const fetchSandboxPolicy = (tenantId?: string | null) =>
-  request.get<any, R<SandboxPolicyScope>>(scopePath(tenantId));
+  request.get<unknown, R<SandboxPolicyScope>>(scopePath(tenantId));
 
 export const saveSandboxDraft = (tenantId: string | null | undefined, data: SandboxPolicyDraftRequest) =>
-  request.put<any, R<SandboxPolicyScope>>(`${scopePath(tenantId)}/draft`, data);
+  request.put<unknown, R<SandboxPolicyScope>>(`${scopePath(tenantId)}/draft`, data);
 
 export const publishSandboxPolicy = (tenantId: string | null | undefined, data: SandboxPolicyPublishRequest) =>
-  request.post<any, R<SandboxPolicyScope>>(`${scopePath(tenantId)}/publish`, data);
+  request.post<unknown, R<SandboxPolicyScope>>(`${scopePath(tenantId)}/publish`, data);
 
 export const createSandboxReview = (
   tenantId: string | null | undefined,
   data: { baseVersion: number; comment?: string },
-) => request.post<any, R<SandboxPolicyReview>>(`${scopePath(tenantId)}/reviews`, data);
+) => request.post<unknown, R<SandboxPolicyReview>>(`${scopePath(tenantId)}/reviews`, data);
 
 export const validateSandboxPolicy = (data: SandboxPolicyDocument) =>
-  request.post<any, R<SandboxPolicyDocument>>('/system/sandbox-policy/validate', data);
+  request.post<unknown, R<SandboxPolicyDocument>>('/system/sandbox-policy/validate', data);
 
 export const simulateSandboxPolicy = (data: SandboxPolicySimulationRequest) =>
-  request.post<any, R<SandboxPolicySimulation>>('/system/sandbox-policy/simulate', data);
+  request.post<unknown, R<SandboxPolicySimulation>>('/system/sandbox-policy/simulate', data);
 
 export const fetchSandboxRuntimeStatus = (tenantId?: string | null) =>
-  request.get<any, R<SandboxRuntimeStatus>>('/system/sandbox-policy/runtime-status', {
+  request.get<unknown, R<SandboxRuntimeStatus>>('/system/sandbox-policy/runtime-status', {
     params: tenantId ? { tenantId } : undefined,
   });
 
 export const fetchSandboxRevisions = (tenantId?: string | null) =>
-  request.get<any, R<Array<SandboxPolicyScope>>>('/system/sandbox-policy/revisions', {
+  request.get<unknown, R<Array<SandboxPolicyScope>>>('/system/sandbox-policy/revisions', {
     params: tenantId ? { tenantId } : undefined,
   });
 
 export const fetchSandboxReviews = (tenantId?: string | null) =>
-  request.get<any, R<Array<SandboxPolicyReview>>>('/system/sandbox-policy/reviews', {
+  request.get<unknown, R<Array<SandboxPolicyReview>>>('/system/sandbox-policy/reviews', {
     params: tenantId ? { tenantId } : undefined,
   });
 

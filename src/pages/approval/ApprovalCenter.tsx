@@ -27,6 +27,7 @@ import {
 } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { BRAND_PRIMARY } from '@/theme/tokens';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import LightweightECharts from '@/components/ECharts/LightweightECharts';
 import PageContainer from '@/components/PageContainer/PageContainer';
@@ -96,7 +97,7 @@ const TYPE_OPTIONS: Array<{ labelKey: string; value: ApprovalCenterType }> = [
 ];
 
 const TYPE_COLOR_MAP: Record<ApprovalCenterType, string> = {
-  workflow_review: '#1677ff',
+  workflow_review: BRAND_PRIMARY,
   quality_issue: '#fa8c16',
   security_incident: '#13c2c2',
 };

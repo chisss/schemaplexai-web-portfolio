@@ -7,7 +7,6 @@ import { Spin } from 'antd';
 import type { ComponentType, LazyExoticComponent } from 'react';
 import MainLayout from '@/components/Layout/MainLayout';
 import AuthGuard from '@/components/Layout/AuthGuard';
-import RoutePlaceholder from './RoutePlaceholder';
 import LazyRouteErrorBoundary from './LazyRouteErrorBoundary';
 import RouteErrorBoundary from './RouteErrorBoundary';
 import LegacyEvaluationTaskRedirect from './LegacyEvaluationTaskRedirect';
@@ -15,6 +14,7 @@ import LegacySpecRedirect from './LegacySpecRedirect';
 
 // 懒加载组件
 const Login = lazy(() => import('@/pages/auth/Login'));
+const NotFoundPage = lazy(() => import('@/pages/error/NotFoundPage'));
 const Dashboard = lazy(() => import('@/pages/dashboard/Dashboard'));
 const AgentList = lazy(() => import('@/pages/agent/AgentList'));
 const AgentCreate = lazy(() => import('@/pages/agent/AgentCreate'));
@@ -89,6 +89,7 @@ const EvaluationDatasetListPage = lazy(() => import('@/pages/evaluation/Evaluati
 const EvaluationDatasetDetailPage = lazy(() => import('@/pages/evaluation/EvaluationDatasetDetailPage'));
 const ExperimentListPage = lazy(() => import('@/pages/evaluation/ExperimentListPage'));
 const ExperimentDetailPage = lazy(() => import('@/pages/evaluation/ExperimentDetailPage'));
+const EvaluationReportListPage = lazy(() => import('@/pages/evaluation/EvaluationReportListPage'));
 const EvaluationReportPage = lazy(() => import('@/pages/evaluation/EvaluationReportPage'));
 const EvaluationSettingsPage = lazy(() => import('@/pages/evaluation/EvaluationSettingsPage'));
 const ApprovalCenter = lazy(() => import('@/pages/approval/ApprovalCenter'));
@@ -102,6 +103,7 @@ const SystemRag = lazy(() => import('@/pages/system/SystemRag'));
 const SandboxPolicy = lazy(() => import('@/pages/system/SandboxPolicy'));
 const SecurityComplianceCenter = lazy(() => import('@/pages/security/SecurityComplianceCenter'));
 const UserMemoryPreferences = lazy(() => import('@/pages/profile/UserMemoryPreferences'));
+const AccountSettings = lazy(() => import('@/pages/settings/AccountSettings'));
 const ToolGovernance = lazy(() => import('@/pages/integration/tool-governance/ToolGovernance'));
 
 // 懒加载包装器
@@ -197,7 +199,7 @@ const router = createBrowserRouter([
       { path: 'evaluation/tasks', element: <Navigate to="/evaluation/experiments" replace /> },
       { path: 'evaluation/experiments', element: renderLazy(ExperimentListPage) },
       { path: 'evaluation/experiments/:experimentId', element: renderLazy(ExperimentDetailPage) },
-      { path: 'evaluation/reports', element: renderLazy(ExperimentListPage) },
+      { path: 'evaluation/reports', element: renderLazy(EvaluationReportListPage) },
       { path: 'evaluation/reports/:experimentId', element: renderLazy(EvaluationReportPage) },
       { path: 'evaluation/settings', element: renderLazy(EvaluationSettingsPage) },
       { path: 'evaluation/:taskId', element: <LegacyEvaluationTaskRedirect /> },
@@ -261,8 +263,8 @@ const router = createBrowserRouter([
       { path: 'notification/message-template', element: renderLazy(MessageTemplateList) },
       { path: 'notification/record', element: renderLazy(NotificationRecordList) },
       { path: 'profile', element: renderLazy(UserMemoryPreferences) },
-      { path: 'settings', element: <RoutePlaceholder i18nKey="route.accountSettings" /> },
-      { path: '*', element: <RoutePlaceholder i18nKey="route.notFound" /> },
+      { path: 'settings', element: renderLazy(AccountSettings) },
+      { path: '*', element: renderLazy(NotFoundPage) },
     ],
   },
 ]);

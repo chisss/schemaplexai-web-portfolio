@@ -20,6 +20,7 @@ import {
   Typography,
 } from 'antd';
 import PageContainer from '@/components/PageContainer/PageContainer';
+import { QueryState } from '@/components/ui';
 import OntologyDatasetAccess from '@/pages/semantic/components/OntologyDatasetAccess';
 import QueryResultValidation from '@/pages/semantic/components/QueryResultValidation';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -388,6 +389,18 @@ export default function DatabaseText2Sql() {
     <PageContainer title={t('workbenchTitle')} extra={
       canViewSources && canManageSources ? <OntologyDatasetAccess /> : undefined
     }>
+      {datasets.isError ? (
+        <QueryState
+          status="error"
+          title={t('datasetCatalogUnavailable')}
+          description={t('datasetCatalogUnavailableDescription')}
+          error={datasets.error}
+          onRetry={() => void datasets.refetch()}
+          lastUpdated={datasets.dataUpdatedAt
+            ? new Date(datasets.dataUpdatedAt).toLocaleString()
+            : undefined}
+        />
+      ) : (
       <Row gutter={[20, 20]}>
         <Col xs={24} xl={9}>
           <Card title={t('questionTitle')}>
@@ -405,7 +418,7 @@ export default function DatabaseText2Sql() {
                 type="primary"
                 icon={<ThunderboltOutlined />}
                 loading={planning}
-                disabled={!canInterpret || !question.trim()}
+                disabled={!canInterpret || datasets.isLoading || !question.trim()}
                 onClick={() => void preparePlan(question)}
                 block
               >
@@ -441,7 +454,7 @@ export default function DatabaseText2Sql() {
                       plan={plan}
                       explain={entry.explain}
                       execution={entry.execution}
-                      canQuery={canExecute && !!plan?.datasetId && (dataset?.canQuery ?? true)}
+                      canQuery={canExecute && !!plan?.datasetId && !!dataset?.canQuery}
                       datasetLabel={plan?.datasetName ?? dataset?.name}
                       routeLabel={plan?.queryPath ? routeLabels[plan.queryPath] : undefined}
                       explainLoading={entry.pending === 'explain'}
@@ -465,6 +478,7 @@ export default function DatabaseText2Sql() {
           </Space>
         </Col>
       </Row>
+      )}
     </PageContainer>
   );
 }

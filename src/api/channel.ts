@@ -12,22 +12,22 @@ import type {
 // ============ 基础请求函数 ============
 
 export const createChannel = (data: NotificationChannelCreateDTO) =>
-  request.post<any, R<NotificationChannel>>('/notification-channels', data);
+  request.post<unknown, R<NotificationChannel>>('/notification-channels', data);
 
 export const fetchChannels = (params: NotificationChannelQueryDTO) =>
-  request.get<any, R<PageResult<NotificationChannel>>>('/notification-channels', { params });
+  request.get<unknown, R<PageResult<NotificationChannel>>>('/notification-channels', { params });
 
 export const fetchChannelDetail = (id: string) =>
-  request.get<any, R<NotificationChannel>>(`/notification-channels/${id}`);
+  request.get<unknown, R<NotificationChannel>>(`/notification-channels/${id}`);
 
 export const updateChannel = (id: string, data: NotificationChannelUpdateDTO) =>
-  request.put<any, R<NotificationChannel>>(`/notification-channels/${id}`, data);
+  request.put<unknown, R<NotificationChannel>>(`/notification-channels/${id}`, data);
 
 export const deleteChannel = (id: string) =>
-  request.delete<any, R<void>>(`/notification-channels/${id}`);
+  request.delete<unknown, R<void>>(`/notification-channels/${id}`);
 
 export const testChannel = (id: string) =>
-  request.post<any, R<NotificationChannel>>(`/notification-channels/${id}/test`);
+  request.post<unknown, R<NotificationChannel>>(`/notification-channels/${id}/test`);
 
 // ============ TanStack Query Hooks ============
 

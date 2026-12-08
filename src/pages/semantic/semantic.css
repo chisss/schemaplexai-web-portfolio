@@ -224,7 +224,7 @@
 }
 
 .semantic-node-item.is-selected button {
-  box-shadow: inset 3px 0 #1677ff;
+  box-shadow: inset 3px 0 var(--color-primary);
 }
 
 .semantic-node-kind {
@@ -367,7 +367,7 @@
 
 .semantic-issues .is-error { color: #dc2626; }
 .semantic-issues .is-warning { color: #d97706; }
-.semantic-issues .is-info { color: #1677ff; }
+.semantic-issues .is-info { color: var(--color-primary); }
 
 .semantic-issues__success {
   padding: 22px;

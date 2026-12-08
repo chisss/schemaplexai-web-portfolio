@@ -45,9 +45,9 @@ export interface TaskQueue {
 /** 报表数据（对应后端 ReportDataVO） */
 export interface ReportData {
   columns: string[];
-  rows: any[][];
-  summary: Record<string, any>;
-  trend: Array<Record<string, any>>;
+  rows: Array<Array<string | number | boolean | null | undefined>>;
+  summary: Record<string, unknown>;
+  trend: Array<Record<string, unknown>>;
 }
 
 /** 报表模板（对应后端 ReportTemplateVO） */
@@ -55,9 +55,9 @@ export interface ReportTemplate {
   id: string;
   name: string;
   reportType: string;
-  config: Record<string, any>;
+  config: Record<string, unknown>;
   scheduleCron?: string;
-  notifyChannels?: any[];
+  notifyChannels?: unknown[];
   createdAt: string;
 }
 
@@ -88,9 +88,9 @@ export interface ReportQueryDTO {
 export interface ReportTemplateCreateDTO {
   name: string;
   reportType: string;
-  config: Record<string, any>;
+  config: Record<string, unknown>;
   scheduleCron?: string;
-  notifyChannels?: Array<Record<string, any>>;
+  notifyChannels?: Array<Record<string, unknown>>;
 }
 
 /** 审计日志查询参数（对应后端 AuditLogQueryRequest） */

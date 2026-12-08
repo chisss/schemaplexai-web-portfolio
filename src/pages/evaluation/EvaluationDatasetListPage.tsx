@@ -7,8 +7,6 @@ import {
   InputNumber,
   Modal,
   Select,
-  Space,
-  Table,
   Tag,
   Typography,
   message,
@@ -22,6 +20,7 @@ import {
   useEvaluationDatasets,
 } from '@/api/evaluation';
 import { formatDateTime } from '@/utils/date';
+import { FilterBar, QueryState, ResponsiveTable } from '@/components/ui';
 import type { EvalCapability, EvalDataset, EvalDatasetCreateDTO } from '@/types/evaluation';
 import EvaluationPageHeader from './components/EvaluationPageHeader';
 import { CapabilityPill } from './components/EvaluationPrimitives';
@@ -99,6 +98,8 @@ export default function EvaluationDatasetListPage() {
         <Button
           type="text"
           icon={<EyeOutlined />}
+          aria-label={t('evaluation.console.datasetList.viewDetails')}
+          title={t('evaluation.console.datasetList.viewDetails')}
           onClick={() => navigate(`/evaluation/datasets/${record.id}`)}
         />
       ),
@@ -128,21 +129,22 @@ export default function EvaluationDatasetListPage() {
       />
 
       <Card className="evals-panel">
-        <Space wrap style={{ marginBottom: 16 }}>
+        <FilterBar
+          className="mb-4"
+          actions={<Tag>{t('evaluation.console.datasetList.count', { count: records.length })}</Tag>}
+        >
           <Input
             allowClear
             prefix={<SearchOutlined />}
             placeholder={t('evaluation.console.datasetList.searchPlaceholder')}
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
-            style={{ width: 280 }}
           />
           <Select
             allowClear
             placeholder={t('evaluation.console.datasetList.capabilityFilter')}
             value={capability}
             onChange={setCapability}
-            style={{ width: 180 }}
             options={[
               { value: 'MODEL', label: t('evaluation.console.capability.model.label') },
               { value: 'AGENT', label: t('evaluation.console.capability.agent.label') },
@@ -150,9 +152,17 @@ export default function EvaluationDatasetListPage() {
               { value: 'RAG', label: t('evaluation.console.capability.rag.label') },
             ]}
           />
-          <Tag>{t('evaluation.console.datasetList.count', { count: records.length })}</Tag>
-        </Space>
-        <Table
+        </FilterBar>
+        <QueryState
+          status={query.isLoading ? 'loading' : query.isError ? 'error' : records.length ? 'ready' : 'empty'}
+          title={t('evaluation.console.datasetList.emptyTitle')}
+          description={query.isError
+            ? t('evaluation.console.datasetList.loadFailed')
+            : t('evaluation.console.datasetList.emptyDescription')}
+          error={query.error}
+          onRetry={() => void query.refetch()}
+        >
+        <ResponsiveTable
           rowKey="id"
           dataSource={records}
           columns={columns}
@@ -161,8 +171,8 @@ export default function EvaluationDatasetListPage() {
           onRow={(record) => ({
             onDoubleClick: () => navigate(`/evaluation/datasets/${record.id}`),
           })}
-          scroll={{ x: 980 }}
         />
+        </QueryState>
       </Card>
 
       <Modal

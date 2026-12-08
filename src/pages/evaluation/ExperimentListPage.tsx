@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Button, Card, Select, Space, Tag } from 'antd';
+import { Button, Card, Select, Tag } from 'antd';
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useEvaluationExperiments } from '@/api/evaluation';
 import EvaluationPageHeader from './components/EvaluationPageHeader';
 import EvaluationExperimentTable from './components/EvaluationExperimentTable';
+import { FilterBar, QueryState } from '@/components/ui';
 
 export default function ExperimentListPage() {
   const navigate = useNavigate();
@@ -32,13 +33,15 @@ export default function ExperimentListPage() {
         }
       />
       <Card className="evals-panel">
-        <Space wrap style={{ marginBottom: 16 }}>
+        <FilterBar
+          className="mb-4"
+          actions={<Tag>{t('evaluation.console.experimentList.count', { count: query.data?.total || 0 })}</Tag>}
+        >
           <Select
             allowClear
             placeholder={t('evaluation.console.experimentList.capabilityPlaceholder')}
             value={capability}
             onChange={setCapability}
-            style={{ width: 180 }}
             options={[
               { value: 'MODEL', label: t('evaluation.console.capability.model.label') },
               { value: 'AGENT', label: t('evaluation.console.capability.agent.label') },
@@ -51,18 +54,26 @@ export default function ExperimentListPage() {
             placeholder={t('evaluation.console.experimentList.statusPlaceholder')}
             value={status}
             onChange={setStatus}
-            style={{ width: 180 }}
             options={['PENDING', 'RUNNING', 'DONE', 'PARTIAL', 'FAILED', 'CANCELLED'].map((value) => ({
               value,
-              label: value,
+              label: t(`evaluation.console.primitives.status.${value.toLowerCase()}`),
             }))}
           />
-          <Tag>{t('evaluation.console.experimentList.count', { count: query.data?.total || 0 })}</Tag>
-        </Space>
+        </FilterBar>
+        <QueryState
+          status={query.isLoading ? 'loading' : query.isError ? 'error' : (query.data?.records?.length ?? 0) ? 'ready' : 'empty'}
+          title={t('evaluation.console.experimentList.emptyTitle')}
+          description={query.isError
+            ? t('evaluation.console.experimentList.loadFailed')
+            : t('evaluation.console.experimentList.emptyDescription')}
+          error={query.error}
+          onRetry={() => void query.refetch()}
+        >
         <EvaluationExperimentTable
           experiments={query.data?.records || []}
           loading={query.isLoading}
         />
+        </QueryState>
       </Card>
     </div>
   );

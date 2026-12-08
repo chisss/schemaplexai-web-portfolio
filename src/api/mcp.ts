@@ -9,25 +9,25 @@ import type { McpServer, McpServerCreateDTO, McpServerUpdateDTO, McpServerQueryD
 // ============ 基础请求函数 ============
 
 export const createMcpServer = (data: McpServerCreateDTO) =>
-  request.post<any, R<McpServer>>('/mcp-servers', data);
+  request.post<unknown, R<McpServer>>('/mcp-servers', data);
 
 export const fetchMcpServers = (params: McpServerQueryDTO) =>
-  request.get<any, R<PageResult<McpServer>>>('/mcp-servers', { params });
+  request.get<unknown, R<PageResult<McpServer>>>('/mcp-servers', { params });
 
 export const fetchMcpServerDetail = (id: string) =>
-  request.get<any, R<McpServer>>(`/mcp-servers/${id}`);
+  request.get<unknown, R<McpServer>>(`/mcp-servers/${id}`);
 
 export const updateMcpServer = (id: string, data: McpServerUpdateDTO) =>
-  request.put<any, R<McpServer>>(`/mcp-servers/${id}`, data);
+  request.put<unknown, R<McpServer>>(`/mcp-servers/${id}`, data);
 
 export const deleteMcpServer = (id: string) =>
-  request.delete<any, R<void>>(`/mcp-servers/${id}`);
+  request.delete<unknown, R<void>>(`/mcp-servers/${id}`);
 
 export const healthCheckMcpServer = (id: string) =>
-  request.post<any, R<McpServer>>(`/mcp-servers/${id}/health-check`);
+  request.post<unknown, R<McpServer>>(`/mcp-servers/${id}/health-check`);
 
 export const discoverMcpServerTools = (id: string) =>
-  request.post<any, R<McpServer>>(`/mcp-servers/${id}/discover-tools`);
+  request.post<unknown, R<McpServer>>(`/mcp-servers/${id}/discover-tools`);
 
 // ============ TanStack Query Hooks ============
 

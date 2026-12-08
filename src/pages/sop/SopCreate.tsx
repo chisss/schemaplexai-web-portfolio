@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Alert,
   App as AntApp,
   Button,
   Card,
@@ -27,14 +26,20 @@ import dayjs from 'dayjs';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageContainer from '@/components/PageContainer/PageContainer';
+import { FieldHelp } from '@/components/ui';
 import { useAssistSop, useCreateSop, useSopCategories, useSopTemplates } from '@/api/sop';
 import { useWorkflowTemplates } from '@/api/workflow';
 import { useDepartments, useOrganizationMembers, usePositions } from '@/api/organization';
-import type { SopIndustry, SopTemplate } from '@/types/sop';
+import type { SopCreateDTO, SopIndustry, SopTemplate } from '@/types/sop';
 
 const { Paragraph, Text, Title } = Typography;
 
 type CreateMode = 'manual' | 'template' | 'ai';
+type SopCreateFormValues = SopCreateDTO & {
+  jiraTicket?: string;
+  targetBranch?: string;
+  workspaceIds?: string[];
+};
 
 const INDUSTRIES: SopIndustry[] = [
   'general',
@@ -66,8 +71,8 @@ export default function SopCreate() {
   const { data: departments = [] } = useDepartments();
   const { data: positions = [] } = usePositions();
   const { data: members = [] } = useOrganizationMembers();
-  const templates = templatePage?.records || [];
-  const workflowOptions = (workflowPage?.records || []).map((item: any) => ({
+  const templates = useMemo(() => templatePage?.records ?? [], [templatePage?.records]);
+  const workflowOptions = (workflowPage?.records || []).map((item) => ({
     label: item.name,
     value: item.id,
   }));
@@ -119,7 +124,7 @@ export default function SopCreate() {
     message.success(t('sop.ui.aiGenerated'));
   };
 
-  const submit = async (values: any) => {
+  const submit = async (values: SopCreateFormValues) => {
     if (createMode === 'template' && !selectedTemplateId) {
       message.warning(t('sop.ui.templateRequired'));
       return;
@@ -144,8 +149,8 @@ export default function SopCreate() {
       priority: values.priority || 'medium',
       owner: values.owner,
       reviewerIds: values.reviewerIds || [],
-      effectiveDate: values.effectiveDate?.toISOString(),
-      expiryDate: values.expiryDate?.toISOString(),
+      effectiveDate: values.effectiveDate ? dayjs(values.effectiveDate).toISOString() : undefined,
+      expiryDate: values.expiryDate ? dayjs(values.expiryDate).toISOString() : undefined,
       tags: values.tags || [],
       description: values.description,
       workflowId: values.workflowId,
@@ -379,8 +384,10 @@ export default function SopCreate() {
             {industry === 'rd' && (
               <>
                 <Divider />
-                <Title level={5}>{t('sop.ui.rdExtension')}</Title>
-                <Alert type="info" showIcon className="mb-4" message={t('sop.ui.rdHint')} />
+                <Title level={5}>
+                  {t('sop.ui.rdExtension')}
+                  <FieldHelp title={t('sop.ui.rdExtension')} content={t('sop.ui.rdHint')} />
+                </Title>
                 <Row gutter={20}>
                   <Col xs={24} md={8}>
                     <Form.Item name="jiraTicket" label={t('sop.ui.jira')}>

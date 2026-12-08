@@ -15,6 +15,6 @@ export interface InAppMessage {
   status: 'unread' | 'read' | 'archived' | string;
   readAt?: string;
   archivedAt?: string;
-  payload?: Record<string, any>;
+  payload?: Record<string, unknown>;
   createdAt: string;
 }

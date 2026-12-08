@@ -11,8 +11,8 @@ export interface DatabaseSource {
   url?: string;
   transportType?: DatabaseTransportType;
   authType?: string;
-  authConfig?: Record<string, any>;
-  headers?: Record<string, any>;
+  authConfig?: Record<string, unknown>;
+  headers?: Record<string, unknown>;
   host?: string;
   port?: string;
   database?: string;
@@ -26,9 +26,9 @@ export interface DatabaseSource {
   tags?: string[];
   command?: string[];
   environment?: Record<string, string>;
-  connectionConfig?: Record<string, any>;
-  transportConfig?: Record<string, any>;
-  tools?: Array<Record<string, any>>;
+  connectionConfig?: Record<string, unknown>;
+  transportConfig?: Record<string, unknown>;
+  tools?: Array<Record<string, unknown>>;
   toolCount?: number;
   status: string;
   lastHealthCheck?: string;
@@ -54,8 +54,8 @@ export interface DatabaseSourceSaveDTO {
   transportType?: DatabaseTransportType;
   url?: string;
   authType?: string;
-  authConfig?: Record<string, any>;
-  headers?: Record<string, any>;
+  authConfig?: Record<string, unknown>;
+  headers?: Record<string, unknown>;
   host?: string;
   port?: string;
   database?: string;
@@ -76,17 +76,17 @@ export interface DatabaseSourceTestResult {
   message?: string;
   recommendedQueryTool?: string;
   toolCount?: number;
-  tools?: Array<Record<string, any>>;
+  tools?: Array<Record<string, unknown>>;
 }
 
 export interface DatabaseQueryResult {
   toolName?: string;
   columns: string[];
-  rows: Array<Record<string, any>>;
+  rows: Array<Record<string, unknown>>;
   rowCount: number;
   truncated?: boolean;
   elapsedMs?: number;
-  rawPayload?: Record<string, any>;
+  rawPayload?: Record<string, unknown>;
   rawText?: string;
   warnings?: string[];
 }

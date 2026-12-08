@@ -4,6 +4,8 @@
 import { Card, Progress, Row, Col, Typography } from 'antd';
 import { DashboardOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
+import { BRAND_PRIMARY } from '@/theme/tokens';
+import './SystemStatusCard.css';
 
 const { Text } = Typography;
 
@@ -13,41 +15,35 @@ interface SystemStatusCardProps {
     memoryUsage?: number;
     diskUsage?: number;
   };
-  isDark: boolean;
 }
 
-export default function SystemStatusCard({ systemHealth, isDark }: SystemStatusCardProps) {
+export default function SystemStatusCard({ systemHealth }: SystemStatusCardProps) {
   const { t } = useTranslation();
 
   const statusItems = [
-    { label: t('dashboard.cpuUsage'), value: systemHealth?.cpuUsage ?? 0, color: '#165DFF' },
+    { label: t('dashboard.cpuUsage'), value: systemHealth?.cpuUsage ?? 0, color: BRAND_PRIMARY },
     { label: t('dashboard.memoryUsage'), value: systemHealth?.memoryUsage ?? 0, color: '#F53F3F' },
-    { label: t('dashboard.storageUsage'), value: systemHealth?.diskUsage ?? 0, color: '#165DFF' },
+    { label: t('dashboard.storageUsage'), value: systemHealth?.diskUsage ?? 0, color: BRAND_PRIMARY },
   ];
 
   return (
     <Card
       title={
-        <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <DashboardOutlined style={{ color: '#165DFF' }} />
-          <span style={{ fontWeight: 600 }}>{t('dashboard.systemStatus')}</span>
+        <span className="system-status-card__title">
+          <DashboardOutlined style={{ color: 'var(--color-primary)' }} />
+          <strong>{t('dashboard.systemStatus')}</strong>
         </span>
       }
-      style={{
-        border: isDark ? '1px solid #313233' : '1px solid #e5e7eb',
-        borderRadius: 12,
-        height: '100%',
-      }}
-      styles={{ body: { padding: '16px 20px' } }}
+      className="system-status-card"
     >
       <Row gutter={[0, 16]}>
         {statusItems.map((item, index) => (
           <Col span={24} key={index}>
-            <div style={{ marginBottom: 4, display: 'flex', justifyContent: 'space-between' }}>
-              <Text style={{ fontSize: 13, color: isDark ? '#86909C' : '#4E5969', fontWeight: 500 }}>
+            <div className="system-status-card__row">
+              <Text className="system-status-card__label">
                 {item.label}
               </Text>
-              <Text style={{ fontSize: 13, color: isDark ? '#F2F3F5' : '#1D2129' }}>
+              <Text className="system-status-card__value">
                 {item.value}%
               </Text>
             </div>
@@ -55,7 +51,7 @@ export default function SystemStatusCard({ systemHealth, isDark }: SystemStatusC
               percent={item.value}
               strokeColor={item.color}
               showInfo={false}
-              trailColor={isDark ? '#3D3E40' : '#e5e7eb'}
+              trailColor="var(--color-border)"
               size="small"
             />
           </Col>

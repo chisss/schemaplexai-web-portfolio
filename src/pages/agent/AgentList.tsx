@@ -4,7 +4,7 @@
  */
 import { useState } from 'react';
 import {
-  Table, Button, Input, Space, Card, Tag, Popconfirm, message,
+  Table, Button, Input, Space, Card, Tag, message,
   Radio, Row, Col, Typography, Avatar, Badge, Pagination,
 } from 'antd';
 import {
@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { useAgentList, useDeleteAgent } from '@/api/agent';
 import PageContainer from '@/components/PageContainer/PageContainer';
 import EmptyState from '@/components/EmptyState/EmptyState';
+import { ActionButtons, FilterBar } from '@/components/ui';
 import { useAuthStore } from '@/store/useAuthStore';
 import type { Agent } from '@/types/agent';
 import type { ColumnsType } from 'antd/es/table';
@@ -47,7 +48,6 @@ export default function AgentList() {
   const navigate = useNavigate();
   const { hasPermission } = useAuthStore();
   const canCreate = hasPermission('agent:create');
-  const canDelete = hasPermission('agent:delete');
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(20);
@@ -98,7 +98,7 @@ export default function AgentList() {
       key: 'agentType',
       width: 90,
       render: (type: string) => (
-          <Tag color={type === 'team' ? 'blue' : 'purple'} style={{ borderRadius: 12 }}>
+          <Tag color={type === 'team' ? 'blue' : 'purple'} className="rounded-xl">
             {type === 'team' ? t('agent.teamAgent') : t('agent.soloAgent')}
           </Tag>
       ),
@@ -124,9 +124,9 @@ export default function AgentList() {
       width: 180,
       render: (agentTag: string, record: Agent) => (
         <Space size={4} wrap>
-          {record.builtin && <Tag color="gold" style={{ borderRadius: 10, fontSize: 11 }}>{t('agent.builtinTag')}</Tag>}
+          {record.builtin && <Tag color="gold" className="rounded-xl text-xs">{t('agent.builtinTag')}</Tag>}
           {agentTag?.split(',').filter(Boolean).map(tag => (
-            <Tag key={tag} style={{ borderRadius: 10, fontSize: 11 }}>{tag}</Tag>
+            <Tag key={tag} className="rounded-xl text-xs">{tag}</Tag>
           ))}
         </Space>
       ),
@@ -160,28 +160,27 @@ export default function AgentList() {
       width: 140,
       fixed: 'right',
       render: (_, record) => (
-        <Space size="small">
-          <Button
-            type="link"
-            size="small"
-            icon={<EditOutlined />}
-            onClick={() => navigate(`/agent/${record.id}`)}
-          >
-            {t('agent.detail')}
-          </Button>
-          {canDelete && (
-            <Popconfirm
-              title={t('agent.deleteConfirm')}
-              onConfirm={() => handleDelete(record.id)}
-              okText={t('common.confirm')}
-              cancelText={t('common.cancel')}
-            >
-              <Button type="link" size="small" danger icon={<DeleteOutlined />}>
-                {t('common.delete')}
-              </Button>
-            </Popconfirm>
-          )}
-        </Space>
+        <ActionButtons
+          items={[
+            {
+              key: 'detail',
+              label: t('agent.detail'),
+              icon: <EditOutlined />,
+              type: 'link',
+              onClick: () => navigate(`/agent/${record.id}`),
+            },
+            {
+              key: 'delete',
+              label: t('common.delete'),
+              icon: <DeleteOutlined />,
+              type: 'link',
+              danger: true,
+              permission: 'agent:delete',
+              confirmTitle: t('agent.deleteConfirm'),
+              onClick: () => void handleDelete(record.id),
+            },
+          ]}
+        />
       ),
     },
   ];
@@ -190,30 +189,38 @@ export default function AgentList() {
     <PageContainer
       title={t('agent.center')}
       extra={
-        <Space>
-          <Input.Search
-            placeholder={t('agent.searchPlaceholder')}
-            allowClear
-            onSearch={handleSearch}
-            style={{ width: 280 }}
-            prefix={<SearchOutlined />}
-          />
-          <Radio.Group value={viewMode} onChange={e => setViewMode(e.target.value)}>
-            <Radio.Button value="card"><AppstoreOutlined /></Radio.Button>
-            <Radio.Button value="list"><UnorderedListOutlined /></Radio.Button>
-          </Radio.Group>
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => navigate('/agent/create')}
-            disabled={!canCreate}
-            style={{ background: canCreate ? 'var(--color-primary)' : undefined, border: 'none' }}
-          >
-            {t('agent.createAgent')}
-          </Button>
-        </Space>
+        <ActionButtons
+          items={[
+            {
+              key: 'create',
+              label: t('agent.createAgent'),
+              icon: <PlusOutlined />,
+              type: 'primary',
+              size: 'middle',
+              permission: 'agent:create',
+              onClick: () => navigate('/agent/create'),
+            },
+          ]}
+          ariaLabel={t('common.actions')}
+        />
       }
     >
+      <FilterBar
+        className="mb-5"
+        actions={(
+          <Radio.Group value={viewMode} onChange={event => setViewMode(event.target.value)} optionType="button">
+            <Radio.Button value="card" aria-label={t('sop.ui.cardView')}><AppstoreOutlined /></Radio.Button>
+            <Radio.Button value="list" aria-label={t('sop.ui.listView')}><UnorderedListOutlined /></Radio.Button>
+          </Radio.Group>
+        )}
+      >
+        <Input.Search
+          placeholder={t('agent.searchPlaceholder')}
+          allowClear
+          onSearch={handleSearch}
+          prefix={<SearchOutlined />}
+        />
+      </FilterBar>
       {viewMode === 'list' ? (
         <Card variant="borderless" className="shadow-sm">
           <Table
@@ -244,18 +251,12 @@ export default function AgentList() {
               <Col xs={24} sm={12} lg={8} xl={6} key={agent.id}>
                 <Card
                   hoverable
-                  className="h-full rounded-xl"
-                  style={{
-                    boxShadow: '0 2px 12px rgba(0,0,0,0.08)',
-                    transition: 'box-shadow 0.2s',
-                    height: '100%',
-                  }}
-                  styles={{ body: { padding: '20px 24px', display: 'flex', flexDirection: 'column', height: '100%' } }}
+                  className="agent-card h-full rounded-xl shadow-md transition-shadow"
                 >
                   {/* 卡片内容区域 */}
-                  <div style={{ flex: 1 }}>
+                  <div className="flex-1 p-5">
                     {/* 头部：头像 + 名称 + 状态 */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+                    <div className="mb-3 flex items-center gap-3">
                       <Avatar
                         size={44}
                         icon={agent.agentType === 'team' ? <TeamOutlined /> : <RobotOutlined />}
@@ -267,78 +268,71 @@ export default function AgentList() {
                           flexShrink: 0,
                         }}
                       />
-                      <div style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
-                        <div
-                          style={{
-                            fontWeight: 600, fontSize: 16, lineHeight: 1.3, cursor: 'pointer',
-                            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                          }}
+                      <div className="min-w-0 flex-1 overflow-hidden">
+                        <Button
+                          type="link"
+                          className="agent-card__name"
                           onClick={() => navigate(`/agent/${agent.id}`)}
                         >
                           {agent.name}
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
+                        </Button>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
                           <Tag
                             color={agent.agentType === 'team' ? 'blue' : 'purple'}
-                            style={{ margin: 0, borderRadius: 10, fontSize: 11 }}
+                            className="m-0 rounded-xl text-xs"
                           >
                             {agent.agentType === 'team' ? t('agent.teamAgent') : t('agent.soloAgent')}
                           </Tag>
                           {agent.builtin && (
-                            <Tag color="gold" style={{ margin: 0, borderRadius: 10, fontSize: 11 }}>{t('agent.isBuiltin')}</Tag>
+                            <Tag color="gold" className="m-0 rounded-xl text-xs">{t('agent.isBuiltin')}</Tag>
                           )}
                         </div>
                       </div>
                       {/* 状态点 */}
-                      <Badge status={statusCfg.badge} style={{ flexShrink: 0 }} />
+                      <Badge status={statusCfg.badge} className="shrink-0" />
                     </div>
 
                     {/* 描述 */}
                     <Paragraph
-                      className="text-gray-400"
-                      style={{
-                        fontSize: 12, margin: '0 0 12px',
-                        overflow: 'hidden', textOverflow: 'ellipsis',
-                        display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
-                      }}
+                      className="mb-3 line-clamp-2 text-xs text-gray-400"
                       ellipsis={{ rows: 2 }}
                     >
                       {agent.description || t('common.noDescription')}
                     </Paragraph>
 
                     {/* 元信息 */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 12, borderTop: '1px solid var(--color-border)' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12 }}>
+                    <div className="flex flex-col gap-1.5 border-t border-slate-200 pt-3">
+                      <div className="flex items-center justify-between text-xs">
                         <Text type="secondary">{t('common.status')}</Text>
                         <span style={{ color: statusCfg.color, fontWeight: 500 }}>{t(statusCfg.labelKey)}</span>
                       </div>
                       {agent.workType && (
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12 }}>
+                        <div className="flex items-center justify-between text-xs">
                           <Text type="secondary">{t('agent.create.workType')}</Text>
-                          <Tag style={{ margin: 0, fontSize: 11 }}>{agent.templateName ?? agent.workType}</Tag>
+                          <Tag className="m-0 text-xs">{agent.templateName ?? agent.workType}</Tag>
                         </div>
                       )}
                       {agent.agentTag && (
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', fontSize: 12 }}>
-                          <Text type="secondary" style={{ flexShrink: 0 }}>{t('agent.agentTag')}</Text>
-                          <Space size={2} wrap style={{ justifyContent: 'flex-end' }}>
+                        <div className="flex items-start justify-between text-xs">
+                          <Text type="secondary" className="shrink-0">{t('agent.agentTag')}</Text>
+                          <Space size={2} wrap className="justify-end">
                             {agent.agentTag.split(',').filter(Boolean).map((tag: string) => (
-                              <Tag key={tag} style={{ margin: 0, fontSize: 10, borderRadius: 8 }}>{tag}</Tag>
+                              <Tag key={tag} className="m-0 rounded-lg text-[10px]">{tag}</Tag>
                             ))}
                           </Space>
                         </div>
                       )}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12 }}>
+                      <div className="flex items-center justify-between text-xs">
                         <Text type="secondary">{t('agent.configStatus')}</Text>
                         {agent.configCompleted
-                          ? <span style={{ color: 'var(--color-success)', fontSize: 11 }}>✓ {t('agent.configCompleted')}</span>
-                          : <span style={{ color: 'var(--color-warning)', fontSize: 11 }}>⚠ {t('agent.configPending')}</span>
+                          ? <span className="text-xs text-emerald-600">✓ {t('agent.configCompleted')}</span>
+                          : <span className="text-xs text-amber-600">⚠ {t('agent.configPending')}</span>
                         }
                       </div>
                       {agent.aiModel && (
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, overflow: 'hidden' }}>
-                          <Text type="secondary" style={{ flexShrink: 0 }}>{t('agent.modelLabel')}</Text>
-                          <Text style={{ fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginLeft: 8 }}>
+                        <div className="flex items-center justify-between overflow-hidden text-xs">
+                          <Text type="secondary" className="shrink-0">{t('agent.modelLabel')}</Text>
+                          <Text className="ml-2 truncate text-xs">
                             {agent.aiModel}
                           </Text>
                         </div>
@@ -347,27 +341,26 @@ export default function AgentList() {
                   </div>
 
                   {/* 底部操作区 — ant-card-actions 保证多卡片横向对齐 */}
-                  <div className="ant-card-actions" style={{ justifyContent: 'flex-end', gap: 8 }}>
-                    <Button
-                      type="text"
-                      size="small"
-                      icon={<EditOutlined />}
-                      onClick={() => navigate(`/agent/${agent.id}`)}
-                      style={{ fontSize: 12 }}
-                    >
-                      {t('agent.detail')}
-                    </Button>
-                    {canDelete && (
-                      <Popconfirm
-                        title={t('common.deleteConfirm')}
-                        onConfirm={() => handleDelete(agent.id)}
-                      >
-                        <Button type="text" size="small" danger icon={<DeleteOutlined />} style={{ fontSize: 12 }}>
-                          {t('common.delete')}
-                        </Button>
-                      </Popconfirm>
-                    )}
-                  </div>
+                  <ActionButtons
+                    className="justify-end"
+                    items={[
+                      {
+                        key: 'detail',
+                        label: t('agent.detail'),
+                        icon: <EditOutlined />,
+                        onClick: () => navigate(`/agent/${agent.id}`),
+                      },
+                      {
+                        key: 'delete',
+                        label: t('common.delete'),
+                        icon: <DeleteOutlined />,
+                        danger: true,
+                        permission: 'agent:delete',
+                        confirmTitle: t('common.deleteConfirm'),
+                        onClick: () => void handleDelete(agent.id),
+                      },
+                    ]}
+                  />
                 </Card>
               </Col>
             );
@@ -390,7 +383,7 @@ export default function AgentList() {
             )}
           </Row>
           {(data?.total || 0) > 0 && (
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 24 }}>
+            <div className="mt-6 flex justify-end">
               <Pagination
                 current={page}
                 pageSize={size}

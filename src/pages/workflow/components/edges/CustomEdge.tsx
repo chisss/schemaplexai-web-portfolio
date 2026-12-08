@@ -34,7 +34,7 @@ function CustomEdge({
 
   // 根据条件确定连线颜色
   const condition = (data as CustomEdgeData | undefined)?.condition;
-  let strokeColor = selected ? '#165DFF' : '#b4bfcc';
+  let strokeColor = selected ? 'var(--color-primary)' : '#b4bfcc';
   if (condition === 'true') strokeColor = '#10b981';
   if (condition === 'false') strokeColor = '#F53F3F';
 

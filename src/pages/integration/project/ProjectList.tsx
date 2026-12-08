@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Card, Button, Input, Select, Tag, Badge, Modal, message, Empty, Space, Tooltip, Pagination } from 'antd';
+import { Card, Button, Input, Select, Tag, Badge, Modal, message, Space, Tooltip, Pagination } from 'antd';
 import {
   PlusOutlined, SearchOutlined, DeleteOutlined, SyncOutlined, BranchesOutlined, ApartmentOutlined,
   GithubOutlined, GitlabOutlined, FolderOutlined,
@@ -7,6 +7,8 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageContainer from '@/components/PageContainer/PageContainer';
+import { ActionButtons, FilterBar, QueryState } from '@/components/ui';
+import { PERMISSIONS } from '@/config/permissions';
 import { useWorkspaces, useDeleteWorkspace, useSyncWorkspace } from '@/api/workspace';
 import type { Workspace, WorkspaceQueryDTO } from '@/types/integration';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -58,8 +60,8 @@ const SourceLogo = ({ gitPlatform, size = 38 }: { gitPlatform?: string; size?: n
 export default function ProjectList() {
   const { t } = useTranslation();
   const { hasPermission } = useAuthStore();
-  const canCreate = hasPermission('integration:project:create');
-  const canDelete = hasPermission('integration:project:delete');
+  const canCreate = hasPermission(PERMISSIONS.projectCreate);
+  const canDelete = hasPermission(PERMISSIONS.projectDelete);
 
   const statusMap: Record<string, { color: WorkspaceBadgeStatus; text: string }> = {
     cloning: { color: WORKSPACE_STATUS_COLORS.cloning, text: t('workspace.status.cloning') },
@@ -85,7 +87,8 @@ export default function ProjectList() {
 
   const navigate = useNavigate();
   const [query, setQuery] = useState<WorkspaceQueryDTO>({ page: 1, size: 20 });
-  const { data, isLoading } = useWorkspaces(query);
+  const workspaceQuery = useWorkspaces(query);
+  const { data, isLoading } = workspaceQuery;
   const deleteMutation = useDeleteWorkspace();
   const syncMutation = useSyncWorkspace();
 
@@ -126,19 +129,17 @@ export default function ProjectList() {
     >
       <Card variant="borderless" className="shadow-sm rounded-xl">
         {/* 搜索筛选栏 */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 20, paddingBottom: 16, borderBottom: '1px solid var(--color-border)' }}>
+        <FilterBar className="mb-4">
           <Input
             placeholder={t('common.search')}
             prefix={<SearchOutlined />}
             allowClear
             onChange={(e) => setQuery((q) => ({ ...q, keyword: e.target.value, page: 1 }))}
-            style={{ width: 240 }}
           />
           <Select
             placeholder={t('workspace.sourceType')}
             allowClear
             onChange={(val) => setQuery((q) => ({ ...q, sourceType: val, page: 1 }))}
-            style={{ width: 150 }}
             options={[
               { label: 'Git', value: 'git' },
               { label: t('workspace.sourceLocal'), value: 'local' },
@@ -149,13 +150,18 @@ export default function ProjectList() {
             placeholder={t('common.status')}
             allowClear
             onChange={(val) => setQuery((q) => ({ ...q, workspaceStatus: val, page: 1 }))}
-            style={{ width: 150 }}
             options={Object.entries(statusMap).map(([value, { text }]) => ({ value, label: text }))}
           />
-        </div>
+        </FilterBar>
 
         {/* 卡片网格 */}
-        {isLoading || records.length > 0 ? (
+        <QueryState
+          status={isLoading ? 'loading' : workspaceQuery.isError ? 'error' : records.length ? 'ready' : 'empty'}
+          title={t('workspace.emptyTitle')}
+          description={workspaceQuery.isError ? t('workspace.loadFailed') : t('workspace.emptyDescription')}
+          error={workspaceQuery.error}
+          onRetry={() => void workspaceQuery.refetch()}
+        >
           <>
             <div
               style={{
@@ -170,15 +176,35 @@ export default function ProjectList() {
               return (
                 <div key={ws.id} style={{ minWidth: 0, display: 'flex' }}>
                   <Card
-                    hoverable
                     style={{ flex: 1, display: 'flex', flexDirection: 'column', border: '1px solid var(--color-border)', minWidth: 0 }}
                     styles={{ body: { flex: 1, display: 'flex', flexDirection: 'column' } }}
-                    onClick={() => navigate(`/project/workspaces/${ws.id}`)}
                     actions={[
-                      ...(ws.sourceType === 'git' ? [
-                        <SyncOutlined key="sync" onClick={(e) => { e.stopPropagation(); handleSync(ws.id); }} />,
-                      ] : []),
-                      ...(canDelete ? [<DeleteOutlined key="delete" onClick={(e) => { e.stopPropagation(); handleDelete(ws.id, ws.name); }} />] : []),
+                      <ActionButtons
+                        key="workspace-actions"
+                        items={[
+                          {
+                            key: 'open',
+                            label: t('common.detail'),
+                            onClick: () => navigate(`/project/workspaces/${ws.id}`),
+                          },
+                          ...(ws.sourceType === 'git' ? [{
+                            key: 'sync',
+                            label: t('workspace.sync'),
+                            icon: <SyncOutlined />,
+                            onClick: () => handleSync(ws.id),
+                            permission: PERMISSIONS.projectSync,
+                          }] : []),
+                          ...(canDelete ? [{
+                            key: 'delete',
+                            label: t('common.delete'),
+                            icon: <DeleteOutlined />,
+                            danger: true,
+                            confirmTitle: t('common.confirmDelete'),
+                            onClick: () => handleDelete(ws.id, ws.name),
+                            permission: PERMISSIONS.projectDelete,
+                          }] : []),
+                        ]}
+                      />,
                     ]}
                   >
                     {/* 标题区：Logo + 名称 + 来源 */}
@@ -186,9 +212,13 @@ export default function ProjectList() {
                       <SourceLogo gitPlatform={ws.gitPlatform} />
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <Tooltip title={ws.name}>
-                          <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--color-text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <Button
+                            type="link"
+                            className="!h-auto !p-0 !text-left"
+                            onClick={() => navigate(`/project/workspaces/${ws.id}`)}
+                          >
                             {ws.name}
-                          </div>
+                          </Button>
                         </Tooltip>
                         <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 2 }}>
                           {sourceTypeLabel[ws.sourceType] || ws.sourceType}
@@ -240,9 +270,7 @@ export default function ProjectList() {
               </div>
             )}
           </>
-        ) : (
-          <Empty description={t('common.noData')} />
-        )}
+        </QueryState>
       </Card>
     </PageContainer>
   );

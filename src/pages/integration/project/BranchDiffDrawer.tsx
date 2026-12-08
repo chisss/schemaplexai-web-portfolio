@@ -50,7 +50,7 @@ export default function BranchDiffDrawer(props: BranchDiffDrawerProps) {
       width="78vw"
       open={open}
       onClose={onClose}
-      destroyOnClose
+      destroyOnHidden
     >
       <Spin spinning={!!loading}>
         {errorMessage && (

@@ -1,12 +1,10 @@
-/** @type {import('tailwindcss').Config} */
+/**
+ * @type {import('tailwindcss').Config}
+ * Tailwind v4 通过 src/index.css 的 @config 加载此文件。
+ * 默认主题完整保留，页面可直接使用 p-4、rounded-2xl、border-slate-200 等工具类。
+ */
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
-  // 暗色模式：匹配 App.tsx 的 data-theme="dark" 属性
-  darkMode: ['selector', '[data-theme="dark"]'],
-  // 避免与 Ant Design 冲突
-  corePlugins: {
-    preflight: false,
-  },
   theme: {
     extend: {
       // 语义化设计 Token（与 index.css :root CSS 变量对应）
@@ -46,8 +44,19 @@ export default {
         subtle: 'var(--color-border-secondary)',
       },
       fontFamily: {
-        sans: ['Inter', 'Noto Sans SC', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Microsoft YaHei', 'sans-serif'],
+        sans: ['Fira Sans', 'Noto Sans SC', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Microsoft YaHei', 'sans-serif'],
         mono: ['JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', 'monospace'],
+      },
+      borderRadius: {
+        sm: 'var(--radius-sm)',
+        DEFAULT: 'var(--radius-sm)',
+        md: 'var(--radius-md)',
+        lg: 'var(--radius-lg)',
+        xl: 'var(--radius-xl)',
+      },
+      spacing: {
+        section: '24px',
+        page: '32px',
       },
     },
   },
